@@ -1,0 +1,503 @@
+"""Watson Pilot: one process, one page, for pilot-testing the document assistant from a browser.
+
+    python -m docqa.server --data data --port 8301 [--no-speak] [--host 0.0.0.0]
+
+Runs on the Pi (it also speaks the answers there); the Mac only runs the browser.
+  GET  /                       the page (docqa/ui/pilot.html)
+  GET  /api/dbs                collections = subfolders of --data holding docs.sqlite
+  POST /api/dbs/select         {name}
+  POST /api/ingest             multipart zip upload -> `python -m docqa.ingest` subprocess (one at a time)
+  GET  /api/ingest/progress    latest progress + phase; per-type table once finished
+  POST /api/ask                {question, session} -> Server-Sent Events: turn, say, step, show, done,
+                               speaking (start/end of each spoken sentence), stopped, final
+  POST /api/stop               cancel the running answer and silence the speaker
+  GET  /api/media/<collection>/<file>   image from that collection's media folder
+  GET  /api/chunk/<id>         chunk text + file + loc + image;  GET /api/cite?label=  same, by citation label
+  POST /api/rate               {turn_id, rating: up|down, note}
+Every answered turn and every rating is appended to <data>/pilot_log.jsonl.
+
+A voice input (stage B) can plug in by calling Pilot.ask(question, session) the same way /api/ask does.
+"""
+import argparse
+import asyncio
+import collections
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+
+from docqa import harness, llm, store, type_report
+from docqa.speak import Speaker
+
+log = logging.getLogger("docqa.server")
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # holds the docqa package
+UI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui")
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+HISTORY_TURNS = 4
+MAX_QUESTION = 2000
+SPEECH_DRAIN_S = 120
+
+
+def now_iso():
+    return time.strftime("%Y-%m-%dT%H:%M:%S%z")
+
+
+def spawn_ingest(zip_path, db_path, log_path):
+    """Start `python -m docqa.ingest`.  Its progress lines go to log_path, its errors to <log_path>.err."""
+    out = open(log_path, "wb")
+    err = open(log_path + ".err", "wb")
+    try:
+        return subprocess.Popen([sys.executable, "-m", "docqa.ingest", zip_path, "--db", db_path],
+                                cwd=ROOT, stdout=out, stderr=err, stdin=subprocess.DEVNULL)
+    finally:
+        out.close()
+        err.close()
+
+
+class Turn:
+    """One question: its event queue (for the SSE stream), its task, and what gets logged."""
+
+    def __init__(self, question, session, db_name):
+        self.id = uuid.uuid4().hex[:12]
+        self.question, self.session, self.db_name = question, session, db_name
+        self.events = asyncio.Queue()
+        self.task = None
+        self.t0 = time.monotonic()
+        self.first_audio_ms = None
+        self.record = {}
+
+    def ms(self):
+        return round((time.monotonic() - self.t0) * 1000)
+
+    def emit(self, ev):
+        self.events.put_nowait(ev)
+
+
+class Pilot:
+    def __init__(self, data_dir, speak=True, speaker=None):
+        self.data = os.path.abspath(data_dir)
+        os.makedirs(self.data, exist_ok=True)
+        self.log_path = os.path.join(self.data, "pilot_log.jsonl")
+        self.turn = None                          # the current (or last) Turn
+        self.turns = collections.OrderedDict()    # turn_id -> logged record, for ratings
+        self.sessions = collections.OrderedDict()  # session id -> [{"question", "say"}]
+        self.selected = None
+        self.ingest = None
+        self.loop = None
+        self.speaker = speaker or Speaker(enabled=speak)
+        self.speaker.on_event = self._speaker_event
+        self.select_default()
+
+    # ---------------------------------------------------------- collections
+
+    def db_path(self, name):
+        return os.path.join(self.data, name, "docs.sqlite")
+
+    def valid_name(self, name):
+        return bool(name) and NAME_RE.match(name) is not None and os.path.isfile(self.db_path(name))
+
+    def collections(self):
+        out = []
+        for name in sorted(os.listdir(self.data)):
+            if not NAME_RE.match(name) or not os.path.isfile(self.db_path(name)):
+                continue
+            path = self.db_path(name)
+            st = os.stat(path)
+            row = {"name": name, "files": 0, "chunks": 0, "created": getattr(st, "st_birthtime", st.st_mtime),
+                   "ingesting": bool(self.ingest and self.ingest.name == name and self.ingest.running())}
+            try:
+                conn = store.connect_ro(path)
+                try:
+                    row["files"] = conn.execute("SELECT COUNT(*) FROM files WHERE status != 'unpacked'").fetchone()[0]
+                    row["chunks"] = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+                finally:
+                    conn.close()
+            except Exception as e:                  # a db that is still being created
+                row["error"] = str(e)
+            out.append(row)
+        return out
+
+    def select_default(self):
+        if self.selected and self.valid_name(self.selected):
+            return
+        rows = self.collections()
+        self.selected = max(rows, key=lambda r: r["created"])["name"] if rows else None
+
+    # ---------------------------------------------------------- speech
+
+    def _speaker_event(self, ev):
+        """Called from the speaker's playback thread."""
+        loop, turn = self.loop, self.turn
+        if loop is None or turn is None:
+            return
+        loop.call_soon_threadsafe(self._on_speaking, turn, ev)
+
+    def _on_speaking(self, turn, ev):
+        if ev["state"] == "start" and turn.first_audio_ms is None:
+            turn.first_audio_ms = turn.ms()
+        turn.emit({"type": "speaking", "state": ev["state"], "text": ev.get("text", "")})
+
+    # ---------------------------------------------------------- ask
+
+    async def ask(self, question, session="default"):
+        """Start answering; returns the Turn whose .events queue yields the SSE events, ending with 'final'."""
+        self.loop = asyncio.get_running_loop()
+        await self.stop()                                          # a new question silences the old one
+        db_name = self.selected
+        turn = Turn(question, session, db_name)
+        history = list(self.sessions.get(session, []))[-HISTORY_TURNS:]
+        self.turn = turn
+        turn.task = asyncio.create_task(self._run(turn, history))
+        return turn
+
+    async def stop(self):
+        turn = self.turn
+        stopped = False
+        if turn is not None and turn.task is not None and not turn.task.done():
+            turn.task.cancel()
+            try:
+                await turn.task
+            except asyncio.CancelledError:
+                pass
+            stopped = True
+        self.speaker.stop()
+        return stopped
+
+    async def _run(self, turn, history):
+        status, done, error = "ok", None, None
+        steps = []
+
+        def on_event(ev):
+            if ev["type"] == "say":
+                self.speaker.say(ev["text"])
+            if ev["type"] == "step":
+                steps.append(ev)
+            turn.emit(ev)
+
+        turn.emit({"type": "turn", "turn_id": turn.id, "question": turn.question, "db": turn.db_name,
+                   "speaking": self.speaker.enabled})
+        try:
+            done = await harness.answer(self.db_path(turn.db_name), turn.question, history=history, on_event=on_event)
+            deadline = time.monotonic() + SPEECH_DRAIN_S
+            while self.speaker.busy and time.monotonic() < deadline:
+                await asyncio.sleep(0.05)
+        except asyncio.CancelledError:
+            status = "stopped"
+            self.speaker.stop()
+            turn.emit({"type": "stopped"})
+        except Exception as e:                                     # never leave the stream hanging
+            status, error = "error", "%s: %s" % (type(e).__name__, e)
+            log.exception("answer failed")
+            turn.emit({"type": "error", "message": error})
+            self.speaker.stop()
+        finally:
+            timings = dict((done or {}).get("timings") or {})
+            timings["first_audio_queued_ms"] = timings.pop("first_audio_ms", None)   # when the text was ready
+            timings["first_audio_ms"] = turn.first_audio_ms         # when the speaker really began (None: silent)
+            timings["wall_ms"] = turn.ms()
+            rec = {
+                "kind": "turn", "t": now_iso(), "turn_id": turn.id, "session": turn.session, "db": turn.db_name,
+                "model": llm.default_model(), "question": turn.question, "status": status, "error": error,
+                "say": (done or {}).get("say", ""), "show": (done or {}).get("show", ""),
+                "steps": (done or {}).get("steps") or steps, "timings": timings,
+                "cost_usd": (done or {}).get("cost_usd", 0.0), "citations": (done or {}).get("citations", []),
+                "used_web": (done or {}).get("used_web", False), "rounds": (done or {}).get("rounds", 0),
+            }
+            if done and status == "ok" and not done.get("error"):
+                hist = self.sessions.setdefault(turn.session, [])
+                hist.append({"question": turn.question, "say": done["say"]})
+                del hist[:-HISTORY_TURNS]
+                while len(self.sessions) > 50:
+                    self.sessions.popitem(last=False)
+            self.turns[turn.id] = rec
+            while len(self.turns) > 300:
+                self.turns.popitem(last=False)
+            self.append_log(rec)
+            turn.emit({"type": "final", "turn_id": turn.id, "status": status, "timings": timings,
+                       "cost_usd": rec["cost_usd"]})
+
+    def append_log(self, rec):
+        with open(self.log_path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+    def rate(self, turn_id, rating, note):
+        rec = dict(self.turns.get(turn_id) or {})
+        rec.update({"kind": "rating", "t": now_iso(), "turn_id": turn_id, "rating": rating, "note": note,
+                    "known_turn": turn_id in self.turns})
+        self.append_log(rec)
+
+    # ---------------------------------------------------------- ingest
+
+    def start_ingest(self, upload):
+        if self.ingest is not None and self.ingest.running():
+            raise HTTPException(409, "an ingest is already running")
+        filename = os.path.basename(upload.filename or "upload.zip")
+        stem, ext = os.path.splitext(filename)
+        if ext.lower() != ".zip":
+            raise HTTPException(400, "upload a .zip file")
+        stem = re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("._-")[:60] or "upload"
+        name = "%s-%s" % (stem, time.strftime("%Y%m%d-%H%M%S"))
+        folder = os.path.join(self.data, name)
+        os.makedirs(folder, exist_ok=False)
+        zip_path = os.path.join(folder, "source.zip")
+        with open(zip_path, "wb") as f:                            # copied in chunks, never held in memory
+            shutil.copyfileobj(upload.file, f, 1 << 20)
+        job = IngestJob(name, folder, zip_path, spawn_ingest)
+        job.start(self.db_path(name))
+        self.ingest = job
+        return job
+
+
+class IngestJob:
+    def __init__(self, name, folder, zip_path, spawn):
+        self.name, self.folder, self.zip_path = name, folder, zip_path
+        self.spawn = spawn
+        self.log_path = os.path.join(folder, "ingest.jsonl")
+        self.db = None
+        self.proc = None
+        self.t0 = time.time()
+        self.types = None
+        self.error = None
+
+    def start(self, db_path):
+        self.db = db_path
+        self.proc = self.spawn(self.zip_path, db_path, self.log_path)
+
+    def running(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def last_progress(self):
+        """Newest progress: the db's progress row, else the last JSON line of the log."""
+        if os.path.exists(self.db):
+            try:
+                p = store.get_progress(self.db)
+                if p:
+                    return p
+            except Exception:
+                pass
+        try:
+            with open(self.log_path, encoding="utf-8", errors="replace") as f:
+                lines = [ln for ln in f.read().splitlines() if ln.startswith("{")]
+            return json.loads(lines[-1]) if lines else {}
+        except (OSError, ValueError):
+            return {}
+
+    def status(self):
+        p = self.last_progress()
+        running = self.running()
+        out = {"name": self.name, "running": running, "progress": p, "phase": p.get("phase") or "starting",
+               "elapsed_s": round(time.time() - self.t0, 1) if running else p.get("elapsed_s")}
+        if not running:
+            rc = self.proc.returncode if self.proc is not None else None
+            if rc == 0 and p.get("phase") == "done":
+                out["phase"] = "done"
+                if self.types is None:
+                    self.types = self.type_table()
+                    try:
+                        os.unlink(self.zip_path)               # keep the disk free; the db has everything
+                    except OSError:
+                        pass
+                out["types"] = self.types
+            else:
+                out["phase"] = "error"
+                out["error"] = self.error_text()
+        return out
+
+    def error_text(self):
+        try:
+            with open(self.log_path + ".err", encoding="utf-8", errors="replace") as f:
+                return f.read()[-1500:].strip() or "ingest exited with code %s" % self.proc.returncode
+        except OSError:
+            return "ingest exited with code %s" % (self.proc.returncode if self.proc else "?")
+
+    def type_table(self):
+        """Per-type rows from docqa.type_report (no gold questions here, so the type is the file extension)."""
+        try:
+            header, rows, _ = type_report.build_rows(self.db, self.log_path, [], None)
+        except Exception as e:
+            log.warning("type report failed: %s", e)
+            return {"header": [], "rows": [], "error": str(e)}
+        header, rows = header[:-1], [r[:-1] for r in rows]          # drop recall@k: there are no questions
+        for r in rows:
+            m = re.match(r"other\((.*)\)$", r[0])
+            r[0] = m.group(1) if m else r[0].strip("*")
+        return {"header": header, "rows": rows}
+
+
+# ---------------------------------------------------------------- the app
+
+def create_app(data_dir="data", speak=True, speaker=None):
+    pilot = Pilot(data_dir, speak=speak, speaker=speaker)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        pilot.loop = asyncio.get_running_loop()
+        yield
+        await pilot.stop()
+        await llm.close_default()
+
+    app = FastAPI(title="Watson Pilot", lifespan=lifespan)
+    app.state.pilot = pilot
+
+    def read_page(name, media_type):
+        return FileResponse(os.path.join(UI_DIR, name), media_type=media_type,
+                            headers={"Cache-Control": "no-store"})
+
+    @app.get("/")
+    def index():
+        return read_page("pilot.html", "text/html")
+
+    @app.get("/marked.min.js")
+    def marked_js():
+        return read_page("marked.min.js", "text/javascript")
+
+    @app.get("/api/dbs")
+    def list_dbs():
+        pilot.select_default()
+        return {"selected": pilot.selected, "collections": pilot.collections(), "speaking": pilot.speaker.enabled}
+
+    @app.post("/api/dbs/select")
+    async def select_db(body: dict):
+        name = body.get("name")
+        if not pilot.valid_name(name):
+            raise HTTPException(404, "no such collection")
+        pilot.selected = name
+        return {"selected": name}
+
+    @app.post("/api/ingest")
+    def ingest(file: UploadFile = File(...)):
+        job = pilot.start_ingest(file)
+        return {"name": job.name}
+
+    @app.get("/api/ingest/progress")
+    def ingest_progress():
+        if pilot.ingest is None:
+            return {"running": False, "phase": "idle"}
+        return pilot.ingest.status()
+
+    @app.post("/api/ask")
+    async def ask(body: dict):
+        question = str(body.get("question") or "").strip()
+        if not question:
+            raise HTTPException(400, "empty question")
+        if len(question) > MAX_QUESTION:
+            raise HTTPException(400, "question too long")
+        pilot.select_default()
+        if not pilot.selected:
+            raise HTTPException(409, "no collection yet: upload a zip first")
+        turn = await pilot.ask(question, str(body.get("session") or "default"))
+
+        async def stream():
+            try:
+                while True:
+                    ev = await turn.events.get()
+                    yield "data: %s\n\n" % json.dumps(ev, ensure_ascii=False)
+                    if ev["type"] == "final":
+                        return
+            finally:                                              # the browser went away mid-answer
+                if turn.task is not None and not turn.task.done():
+                    turn.task.cancel()
+                    pilot.speaker.stop()
+
+        return StreamingResponse(stream(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+    @app.post("/api/stop")
+    async def stop():
+        return {"stopped": await pilot.stop()}
+
+    def collection_dir(name):
+        if not NAME_RE.match(name or "") or not os.path.isdir(os.path.join(pilot.data, name)):
+            raise HTTPException(404, "no such collection")
+        return os.path.join(pilot.data, name)
+
+    @app.get("/api/media/{collection}/{file:path}")
+    def media(collection: str, file: str):
+        media_dir = os.path.realpath(os.path.join(collection_dir(collection), "media"))
+        path = os.path.realpath(os.path.join(media_dir, file))
+        if os.path.commonpath([media_dir, path]) != media_dir or not os.path.isfile(path):
+            raise HTTPException(404, "not found")
+        return FileResponse(path, headers={"Cache-Control": "max-age=3600"})
+
+    def chunk_json(row, collection):
+        cid, file, loc, kind, text, image = row
+        url = None
+        if image:
+            url = "/api/media/%s/%s" % (collection, image[len("media/"):] if image.startswith("media/") else image)
+        return {"id": cid, "file": file, "loc": loc, "kind": kind, "text": text, "image": url}
+
+    SELECT_CHUNK = ("SELECT c.id, f.name, c.loc, c.kind, c.text, c.image_path FROM chunks c "
+                    "JOIN files f ON f.id = c.file_id ")
+
+    def ro(collection):
+        collection = collection or pilot.selected
+        collection_dir(collection)
+        return collection, store.connect_ro(pilot.db_path(collection))
+
+    @app.get("/api/chunk/{chunk_id}")
+    def chunk(chunk_id: int, collection: str = None):
+        collection, conn = ro(collection)
+        try:
+            row = conn.execute(SELECT_CHUNK + "WHERE c.id = ?", (chunk_id,)).fetchone()
+        finally:
+            conn.close()
+        if row is None:
+            raise HTTPException(404, "no such chunk")
+        return chunk_json(tuple(row), collection)
+
+    @app.get("/api/cite")
+    def cite(label: str, collection: str = None):
+        """Chunks behind a citation label such as "report.pdf p.3" (file name, then the chunk's loc)."""
+        collection, conn = ro(collection)
+        try:
+            files = [r[0] for r in conn.execute("SELECT name FROM files")]
+            out = []
+            for name in sorted(files, key=len, reverse=True):      # longest name wins
+                if label == name or label.startswith(name + " "):
+                    loc = label[len(name):].strip()
+                    rows = conn.execute(SELECT_CHUNK + "WHERE f.name = ? AND c.loc = ? ORDER BY c.id LIMIT 3",
+                                        (name, loc)).fetchall()
+                    out = [chunk_json(tuple(r), collection) for r in rows]
+                    break
+        finally:
+            conn.close()
+        return {"label": label, "chunks": out}
+
+    @app.post("/api/rate")
+    def rate(body: dict):
+        rating = body.get("rating")
+        if rating not in ("up", "down"):
+            raise HTTPException(400, "rating must be up or down")
+        turn_id = str(body.get("turn_id") or "")
+        if not turn_id:
+            raise HTTPException(400, "turn_id missing")
+        pilot.rate(turn_id, rating, str(body.get("note") or "")[:2000])
+        return {"ok": True}
+
+    return app
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Watson Pilot web server")
+    ap.add_argument("--data", default="data", help="folder of collections (subfolders holding docs.sqlite)")
+    ap.add_argument("--port", type=int, default=8301)
+    ap.add_argument("--host", default="0.0.0.0", help="0.0.0.0 so the Mac can reach the Pi; there is no login")
+    ap.add_argument("--no-speak", action="store_true", help="do not speak answers on this machine")
+    a = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    import uvicorn
+    uvicorn.run(create_app(a.data, speak=not a.no_speak), host=a.host, port=a.port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()
