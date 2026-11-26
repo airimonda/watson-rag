@@ -198,6 +198,22 @@ li+li{margin-top:4px}
   <p>Costs almost nothing: 1.5 s extra ingest for 12,244 chunks, about 2 ms per search, +7 MB on disk. Our 480-file set is hundreds of near-identical files that differ only by place name, which meaning-based search cannot separate, so it is a poor stand-in for real documents. Next: a held-out set of 60 natural questions over 20 real arXiv papers (never used for tuning) decides the fusion: keyword only, equal RRF, or “quota” (keep the keyword top 5, add 3 meaning hits).</p>
 </section>
 
+<section id="report6">
+  <span class="eyebrow">Report 6 · held-out test on fresh real documents (never tuned on)</span>
+  <h2>85% correct on 20 unseen arXiv papers; latency is now the weak point</h2>
+  <p>60 naturally worded questions written by an LLM from random passages of 20 real arXiv papers (cs.CL, q-bio, econ, physics, stat), in different words from the text. Hybrid search (keyword + Model2Vec, equal RRF) is the default.</p>
+  <div class="scroll"><table>
+    <tr><th>Measure</th><th>Result</th></tr>
+    <tr><td>Answers correct, judged by meaning (LLM judge)</td><td class="num"><strong>51/60 (85%)</strong></td></tr>
+    <tr><td>Answers correct, strict string match</td><td class="num">36/60 (60%), too strict for natural questions</td></tr>
+    <tr><td>Real misses</td><td>5 not found · 2 picked a different figure · 2 too vague</td></tr>
+    <tr><td>Right file in top 3: keyword / hybrid</td><td class="num">48 / <strong>51</strong></td></tr>
+    <tr><td>Answer chunk in top 8 (raw question only)</td><td class="num">25/60 for every fusion variant</td></tr>
+    <tr><td>First spoken sentence (Mac)</td><td class="num">median 6.8 s · p95 29.6 s</td></tr>
+    <tr><td>“Let me check” filler (first audio)</td><td class="num">median 3.2 s</td></tr>
+  </table></div>
+</section>
+
 <section id="next">
   <span class="eyebrow">Plan from here</span>
   <h2>Fix what measured weak, in this order</h2>
