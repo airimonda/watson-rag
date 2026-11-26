@@ -125,7 +125,7 @@ li+li{margin-top:4px}
     <li>Fix 2: xlsx now uses python-calamine, 0.5 s instead of 10.4 s per workbook (<code>d74ed48</code>). Expected phase A after the fix: about 7 min. Re-measure next.</li>
   </ul>
 
-  <span class="eyebrow">Report 2 · answers on the Pi, 10 questions per type (114 of 120 done)</span>
+  <span class="eyebrow">Report 2 · answers on the Pi, 10 questions per type (complete: 120)</span>
   <h2>docx and csv answers are weak even when search finds the file</h2>
   <div class="scroll"><table>
     <tr><th>Type</th><th>Correct</th><th>Median time</th><th>Slowest</th></tr>
@@ -140,8 +140,8 @@ li+li{margin-top:4px}
     <tr><td>html</td><td><span class="pill ok">10/10</span></td><td class="num">5.4 s</td><td class="num">15.5 s</td></tr>
     <tr><td>json</td><td><span class="pill ok">10/10</span></td><td class="num">4.5 s</td><td class="num">23.6 s</td></tr>
     <tr><td>png</td><td><span class="pill ok">10/10</span></td><td class="num">3.4 s</td><td class="num">21.4 s</td></tr>
-    <tr><td>jpg (4 so far)</td><td><span class="pill ok">4/4</span></td><td class="num">4.7 s</td><td class="num">15.0 s</td></tr>
-    <tr><td><strong>all so far</strong></td><td><strong>91/114 (80%)</strong></td><td colspan="2">many answers take 3–4 search rounds</td></tr>
+    <tr><td>jpg</td><td><span class="pill ok">10/10</span></td><td class="num">4.7 s</td><td class="num">15.0 s</td></tr>
+    <tr><td><strong>all</strong></td><td><strong>97/120 (81%)</strong></td><td colspan="2">first spoken sentence: median 7.6 s, p95 32.6 s · rounds median 2, p95 4 · cost $0.23</td></tr>
   </table></div>
   <p>Small 25-file demo set on the Mac: 60/60 correct, first spoken sentence 3.5 s median. On the Pi pilot: retrieval 12 ms, first SAY 2.6 s, first audio 4.9 s (Piper cold start). OpenRouter first byte varied from 0.85 s to 9.3 s on trivial calls.</p>
 </section>
