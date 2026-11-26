@@ -214,6 +214,28 @@ li+li{margin-top:4px}
   </table></div>
 </section>
 
+<section id="report7">
+  <span class="eyebrow">Report 7 · latency grid (28 runs, Mac, held-out + scale check)</span>
+  <h2>First spoken sentence 8.0 s → 3.8 s median, same accuracy</h2>
+  <p>Root cause found: the model (minimax-m3.1-flash) refuses “reasoning off”, so the old client dropped the setting and the model reasoned without limit. On the forced final answer it often spent all its tokens thinking and returned nothing, then 3 retries and a fallback model followed: 20–30 s on those questions. Fix: ask for reasoning effort “medium”.</p>
+  <div class="scroll"><table>
+    <tr><th>Setting</th><th>Fresh papers correct /60</th><th>First SAY median / p90</th><th>Template set /60</th></tr>
+    <tr><td>Old baseline (two runs)</td><td class="num">50 / 46</td><td class="num">8.0 / 19.0 s · 6.0 / 18.9 s</td><td class="num">51 / 50</td></tr>
+    <tr><td>At most 2 rounds</td><td class="num">45</td><td class="num">5.7 / 17.3 s</td><td>—</td></tr>
+    <tr><td>Reasoning low, 2 rounds</td><td class="num">47</td><td class="num">3.7 / 7.2 s</td><td class="num">44</td></tr>
+    <tr><td><strong>Reasoning medium, 4 rounds (chosen)</strong></td><td class="num"><strong>50</strong></td><td class="num"><strong>3.8 / 12.0 s</strong></td><td class="num"><strong>50</strong></td></tr>
+    <tr><td>Chosen + fastest-provider routing</td><td class="num">52</td><td class="num">4.7 / 10.8 s</td><td class="num">48</td></tr>
+  </table></div>
+  <ul>
+    <li>Capping at 2–3 rounds or low reasoning loses 4–7 template-set answers (SQL retries cut off), so 4 rounds stay.</li>
+    <li>12 chunks instead of 8 in the first prompt was worse twice and not faster. Provider routing showed no clear gain.</li>
+    <li>Other models were faster or similar but less accurate: haiku-5.5 44, gemini-3.5-flash-lite 40, llama-4-scout 27.</li>
+    <li>Run-to-run noise: 4 questions and 2 s between two identical baseline runs.</li>
+    <li>A 1-round answer takes 2.4 s to first SAY; 88% of the model call is waiting for the first token. Retrieval is under 0.2 s. The rest is the model provider.</li>
+    <li>Still slow: the 30% of questions that need 3–4 rounds (~11 s). Next lever is prompt and tool design, not settings.</li>
+  </ul>
+</section>
+
 <section id="next">
   <span class="eyebrow">Plan from here</span>
   <h2>Fix what measured weak, in this order</h2>
