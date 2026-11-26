@@ -1,7 +1,7 @@
 """Score Watson's harness on the gold questions.
 
     python -m docqa.run_eval --db data/docs.sqlite --questions eval/questions.jsonl \\
-        [--types chart,table] [--limit N] [--out results/harness_eval.json]
+        [--types chart,table] [--per-type N] [--limit N] [--out results/harness_eval.json]
 
 Questions run one after another (so timings are not disturbed by each other).  The JSON file
 keeps every reply, the tools used and pass/fail so the misses can be read one by one.
@@ -153,6 +153,8 @@ def main():
     ap.add_argument("--questions", default="eval/questions.jsonl")
     ap.add_argument("--types", help="comma-separated question types to run")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--per-type", type=int, help="keep only the first N questions of each type "
+                                                 "(applied before --limit)")
     ap.add_argument("--out", default="results/harness_eval.json")
     args = ap.parse_args()
     with open(args.questions, encoding="utf-8") as f:
@@ -160,6 +162,14 @@ def main():
     if args.types:
         wanted = set(args.types.split(","))
         questions = [q for q in questions if q["type"] in wanted]
+    if args.per_type:
+        seen = {}
+        kept = []
+        for q in questions:
+            seen[q["type"]] = seen.get(q["type"], 0) + 1
+            if seen[q["type"]] <= args.per_type:
+                kept.append(q)
+        questions = kept
     if args.limit:
         questions = questions[:args.limit]
     asyncio.run(run_all(args.db, questions, args.out, llm.default_model()))
