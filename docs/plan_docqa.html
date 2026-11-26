@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: single reading column (~72ch); tables and the diagram scroll inside their own boxes */
+/* Layout: one reading column (~72ch); tables and the diagram scroll inside their own boxes; archive collapsed at the end */
 :root{
   --bg:#f6f7f9; --surface:#ffffff; --fg:#16191f; --muted:#5b6472; --line:#dde1e7;
   --accent:#2f5bd3; --accent-soft:#e7edfb;
@@ -24,7 +24,7 @@
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--font-body);
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:40px 80px}
-.wrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:44px}
+.wrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:48px}
 h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0;line-height:1.2}
 h1{font-size:2.1rem;font-weight:700;letter-spacing:-.01em}
 h2{font-size:1.35rem;font-weight:600}
@@ -40,35 +40,38 @@ header{display:flex;flex-direction:column;gap:12px}
 .pill.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
 blockquote{margin:0;padding:12px 16px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0;max-width:72ch}
 code,.mono{font-family:var(--font-mono);font-size:.86em}
+pre{margin:0;font:400 .82rem/1.5 var(--font-mono);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre}
 .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 table{border-collapse:collapse;width:100%;font-size:.88rem}
 th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
 th{font:600 .74rem/1.3 var(--font-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);background:var(--bg)}
 tr:last-child td{border-bottom:0}
 td.num{font-variant-numeric:tabular-nums;font-family:var(--font-mono);white-space:nowrap}
-td.gone{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--bad)}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
-.box ul{margin:0;padding-left:18px}
+.box ul,.box ol{margin:0;padding-left:18px}
 ul,ol{margin:0;padding-left:20px;max-width:72ch}
 li+li{margin-top:4px}
-.diagram{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto}
-.diagram svg{display:block;min-width:640px;width:100%;height:auto}
-.say{font-family:var(--font-mono);font-size:.85rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-x:auto}
-.big{display:flex;flex-wrap:wrap;gap:12px}
-.big .box{flex:1 1 150px;align-items:flex-start}
-.big .n{font:700 2rem/1 var(--font-display);font-variant-numeric:tabular-nums}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.big .box{gap:4px}
+.big .n{font:700 1.9rem/1.1 var(--font-display);font-variant-numeric:tabular-nums}
 .big .l{font-size:.82rem;color:var(--muted)}
-.steps{counter-reset:s;list-style:none;padding:0;display:flex;flex-direction:column;gap:10px}
-.steps li{counter-increment:s;display:grid;grid-template-columns:2.2rem 1fr auto;gap:10px;align-items:baseline;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0}
-.steps li::before{content:counter(s);font:600 .95rem var(--font-display);color:var(--accent)}
-.steps .t{font:500 .78rem var(--font-mono);color:var(--muted);white-space:nowrap}
-.steps .d{display:block;color:var(--muted);font-size:.86rem;margin-top:2px}
-.gate{color:var(--warn);font-weight:600}
-.rule{border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.diagram{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto}
+.diagram svg{display:block;min-width:660px;width:100%;height:auto}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.8rem;color:var(--muted)}
 .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-@media (max-width:560px){h1{font-size:1.65rem}.steps li{grid-template-columns:1.8rem 1fr}.steps .t{grid-column:2}}
+.stage{display:grid;grid-template-columns:2.4rem 1fr;gap:12px;align-items:start}
+.stage .k{font:700 1.1rem var(--font-display);color:var(--accent);background:var(--accent-soft);border-radius:8px;text-align:center;padding:6px 0}
+.say{font-family:var(--font-mono);font-size:.85rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-x:auto}
+details.archive{border:1px dashed var(--line);border-radius:10px;padding:12px 16px;background:var(--surface)}
+details.archive>summary{cursor:pointer;font:600 1rem var(--font-display);color:var(--muted)}
+details.archive[open]>summary{margin-bottom:14px}
+details.archive .inner{display:flex;flex-direction:column;gap:22px}
+details.archive h3{color:var(--muted)}
+.toc{display:flex;flex-wrap:wrap;gap:8px}
+.toc a{font:500 .8rem var(--font-mono);color:var(--accent);text-decoration:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 10px}
+.toc a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:560px){h1{font-size:1.65rem}.stage{grid-template-columns:1fr}.stage .k{width:2.4rem}}
 </style>
 
 <div class="wrap">
@@ -76,250 +79,44 @@ li+li{margin-top:4px}
 <header>
   <span class="eyebrow">AI 231 · next ME · builds on ME3 “Watson”</span>
   <h1>Watson Document QA Plan</h1>
-  <p>A voice assistant on a Raspberry Pi 4B (4 GB). It answers questions from an unseen zip of documents and adds web sources when the documents are not enough. The display shows the full answer; Watson speaks only the short part.</p>
+  <p>A voice assistant on a Raspberry Pi 4B (4 GB) that answers questions about an unseen zip of documents, and uses the web when the documents are not enough. Everything runs on the Pi except the language model. The full answer appears on a screen; Watson speaks short answers in full and only the gist of long ones.</p>
   <div class="meta">
-    <span class="pill ok">v3 · approved 2026-11-25</span>
-    <span class="pill warn">Status updated 2026-11-26 13:40</span>
-    <span class="pill">2026-11-25</span>
-    <span class="pill">v3: realtime ingest, display on Mac, cost cap</span>
+    <span class="pill ok">Pilot live · typed questions</span>
+    <span class="pill warn">Spoken questions · not built yet</span>
+    <span class="pill">Updated 2026-11-26 evening</span>
+    <span class="pill">branch worktree-docqa · local commits</span>
   </div>
+  <nav class="toc" aria-label="Sections">
+    <a href="#glance">At a glance</a><a href="#how">How it works</a><a href="#ingest">Ingest</a><a href="#search">Search</a><a href="#answer">Answer</a><a href="#speak">Speak vs show</a><a href="#pilot">Use the pilot</a><a href="#settings">Settings</a><a href="#code">Code map</a><a href="#results">Results</a><a href="#next">Next</a><a href="#decisions">Decisions</a><a href="#archive">Archive</a>
+  </nav>
 </header>
-
-<section id="status">
-  <span class="eyebrow">Where we are · 2026-11-26</span>
-  <h2>Steps 1–5 done, pilot live, two weak spots found</h2>
-  <div class="scroll"><table>
-    <tr><th>Step</th><th>State</th><th>Result</th></tr>
-    <tr><td>1 Speech gate on the Pi</td><td><span class="pill ok">done</span></td><td>Piper lessac-medium + whisper tiny.en (Kokoro failed)</td></tr>
-    <tr><td>2 Strip ME3</td><td><span class="pill ok">done</span></td><td>4,470 lines of smart-home and task code removed; ME3 kept as tag <code>me3-final</code></td></tr>
-    <tr><td>3 Eval set</td><td><span class="pill ok">done</span></td><td>25-file demo corpus, 60 questions; plus a 480-file per-type scale corpus</td></tr>
-    <tr><td>4 Ingest + index</td><td><span class="pill ok">done</span></td><td>One SQLite file; 2 speed fixes found on the Pi (PDF tables, xlsx)</td></tr>
-    <tr><td>5 Agent harness</td><td><span class="pill ok">done</span></td><td>3 tools, SAY/SHOW; short answers now spoken in full</td></tr>
-    <tr><td>Pilot UI, stage A (typed questions)</td><td><span class="pill ok">live</span></td><td><code>http://localhost:8301</code> through the SSH tunnel; Piper speaks on the Pi. Deployed 2026-11-26 evening: hybrid search, reasoning effort medium, haiku fallback. Collections: demo (25 files) and scale (480 files). Pi check: 3 reworded questions all right, first SAY 1.9–3.5 s</td></tr>
-    <tr><td>Latency fix + hybrid search + haiku fallback</td><td><span class="pill ok">done</span></td><td>Reports 5–7; 12,707 chunks embedded on the Pi in 26 s</td></tr>
-    <tr><td>Fix docx/csv answers + latency</td><td><span class="pill warn">next</span></td><td>See the answer report below</td></tr>
-    <tr><td>6 LLM probe from the Pi</td><td><span class="pill warn">next</span></td><td>First-token time swings 0.85–9.3 s</td></tr>
-    <tr><td>Pilot stage B: spoken questions (Pi mic, Whisper, barge-in)</td><td><span class="pill">on hold</span></td><td>Paused by you</td></tr>
-    <tr><td>8 Rehearsal</td><td><span class="pill">later</span></td><td>Unseen zip, spoken questions, full report</td></tr>
-  </table></div>
-</section>
-
-<section id="reports">
-  <span class="eyebrow">Report 1 · ingest on the Pi, 480 files, 40 per type (740 MB zip)</span>
-  <h2>xlsx was 55% of ingest time; fixed</h2>
-  <div class="scroll"><table>
-    <tr><th>Type</th><th>MB</th><th>Parse s</th><th>s per file</th><th>Right file in top 8</th></tr>
-    <tr><td><strong>xlsx</strong></td><td class="num">21</td><td class="num"><strong>444</strong></td><td class="num">11.6</td><td class="num">92%</td></tr>
-    <tr><td>pdf_scanned</td><td class="num">84</td><td class="num">115</td><td class="num">2.9</td><td class="num">100%</td></tr>
-    <tr><td>csv</td><td class="num">82</td><td class="num">76</td><td class="num">1.4</td><td class="num">98%</td></tr>
-    <tr><td>docx</td><td class="num">133</td><td class="num">71</td><td class="num">1.9</td><td class="num">100%</td></tr>
-    <tr><td>pdf</td><td class="num">224</td><td class="num">31</td><td class="num">0.75</td><td class="num">95%</td></tr>
-    <tr><td>pptx</td><td class="num">133</td><td class="num">31</td><td class="num">0.73</td><td class="num">100%</td></tr>
-    <tr><td>jpg</td><td class="num">80</td><td class="num">17</td><td class="num">0.43</td><td class="num">100%</td></tr>
-    <tr><td>txt</td><td class="num">0.8</td><td class="num">13</td><td class="num">0.32</td><td class="num">95%</td></tr>
-    <tr><td>json, html, md, png</td><td class="num">195</td><td class="num">15</td><td class="num">≤0.13</td><td class="num">98–100%</td></tr>
-    <tr><td><strong>all</strong></td><td class="num">953</td><td class="num"><strong>812</strong></td><td class="num">0.59</td><td class="num"><strong>98%</strong></td></tr>
-  </table></div>
-  <ul>
-    <li>Phase A (text) 13.8 min, missing the 5 min target. Phase B (463 captions) 92 s and $0.37, no failures. Search 14–25 ms on 12,700 chunks.</li>
-    <li>Fix 1: PDF table detection took 45.6 s of a 46 s arXiv paper, so it is now opt-in (<code>22d38cc</code>).</li>
-    <li>Fix 2: xlsx now uses python-calamine, 0.5 s instead of 10.4 s per workbook (<code>d74ed48</code>). Expected phase A after the fix: about 7 min. Re-measure next.</li>
-  </ul>
-
-  <span class="eyebrow">Report 2 · answers on the Pi, 10 questions per type (complete: 120)</span>
-  <h2>docx and csv answers are weak even when search finds the file</h2>
-  <div class="scroll"><table>
-    <tr><th>Type</th><th>Correct</th><th>Median time</th><th>Slowest</th></tr>
-    <tr><td><strong>docx</strong></td><td><span class="pill bad">1/10</span></td><td class="num">24.7 s</td><td class="num">47.5 s</td></tr>
-    <tr><td><strong>csv</strong></td><td><span class="pill bad">3/10</span></td><td class="num">21.3 s</td><td class="num">33.4 s</td></tr>
-    <tr><td>xlsx</td><td><span class="pill warn">8/10</span></td><td class="num">9.6 s</td><td class="num">18.1 s</td></tr>
-    <tr><td>md</td><td><span class="pill warn">8/10</span></td><td class="num">3.8 s</td><td class="num">19.3 s</td></tr>
-    <tr><td>txt</td><td><span class="pill warn">8/10</span></td><td class="num">2.8 s</td><td class="num">40.5 s</td></tr>
-    <tr><td>pdf</td><td><span class="pill ok">9/10</span></td><td class="num">6.1 s</td><td class="num">63.7 s</td></tr>
-    <tr><td>pdf_scanned</td><td><span class="pill ok">10/10</span></td><td class="num">10.2 s</td><td class="num">25.8 s</td></tr>
-    <tr><td>pptx</td><td><span class="pill ok">10/10</span></td><td class="num">16.1 s</td><td class="num">27.6 s</td></tr>
-    <tr><td>html</td><td><span class="pill ok">10/10</span></td><td class="num">5.4 s</td><td class="num">15.5 s</td></tr>
-    <tr><td>json</td><td><span class="pill ok">10/10</span></td><td class="num">4.5 s</td><td class="num">23.6 s</td></tr>
-    <tr><td>png</td><td><span class="pill ok">10/10</span></td><td class="num">3.4 s</td><td class="num">21.4 s</td></tr>
-    <tr><td>jpg</td><td><span class="pill ok">10/10</span></td><td class="num">4.7 s</td><td class="num">15.0 s</td></tr>
-    <tr><td><strong>all</strong></td><td><strong>97/120 (81%)</strong></td><td colspan="2">first spoken sentence: median 7.6 s, p95 32.6 s · rounds median 2, p95 4 · cost $0.23</td></tr>
-  </table></div>
-  <p>Small 25-file demo set on the Mac: 60/60 correct, first spoken sentence 3.5 s median. On the Pi pilot: retrieval 12 ms, first SAY 2.6 s, first audio 4.9 s (Piper cold start). OpenRouter first byte varied from 0.85 s to 9.3 s on trivial calls.</p>
-</section>
-
-<section id="report3">
-  <span class="eyebrow">Report 3 · paraphrase test on the Pi (60 questions, 5 per type)</span>
-  <h2>Search finds the file but not the answer chunk for docx and tables</h2>
-  <p>Each question was rewritten with different words (no “budget”, “staff”, “capacity”, etc.), keeping the place name. Right <em>file</em> in the top 8: 100% for both wordings, because the place names are unique. The stricter check below asks whether the <em>chunk that holds the answer</em> is in the top 8.</p>
-  <div class="scroll"><table>
-    <tr><th>Type</th><th>Original wording</th><th>Paraphrased</th></tr>
-    <tr><td><strong>docx</strong></td><td class="num"><span class="pill bad">0/5</span></td><td class="num"><span class="pill bad">0/5</span></td></tr>
-    <tr><td><strong>xlsx</strong></td><td class="num"><span class="pill bad">0/5</span></td><td class="num"><span class="pill bad">0/5</span></td></tr>
-    <tr><td><strong>csv</strong></td><td class="num"><span class="pill bad">0/5</span></td><td class="num"><span class="pill bad">0/5</span></td></tr>
-    <tr><td>md</td><td class="num">4/5</td><td class="num"><span class="pill bad">1/5</span></td></tr>
-    <tr><td>html</td><td class="num">5/5</td><td class="num"><span class="pill warn">3/5</span></td></tr>
-    <tr><td>txt</td><td class="num">4/5</td><td class="num">3/5</td></tr>
-    <tr><td>pdf</td><td class="num">4/5</td><td class="num">4/5</td></tr>
-    <tr><td>pdf_scanned, pptx, json, png, jpg</td><td class="num">5/5</td><td class="num">5/5</td></tr>
-    <tr><td><strong>all</strong></td><td class="num"><strong>42/60</strong></td><td class="num"><strong>36/60</strong></td></tr>
-  </table></div>
-  <ul>
-    <li>docx, xlsx and csv miss the answer chunk even with the original words. This is the cause of the weak docx and csv answers, and embeddings would not fix it. The fix is chunk context: the document’s subject (title or entity) in every chunk, and the key column with every table row.</li>
-    <li>Paraphrasing costs about 10 points, all in prose (md, html, txt). That is the gap embeddings would close: Model2Vec + sqlite-vec in the same SQLite file, only if it remains after the chunk fix.</li>
-  </ul>
-</section>
-
-<section id="report4">
-  <span class="eyebrow">Report 4 · chunk-context fix, measured on the Pi (2026-11-26)</span>
-  <h2>Answers 81% → 93%; docx 1/10 → 10/10</h2>
-  <div class="scroll"><table>
-    <tr><th>Measure</th><th>Before</th><th>Round 1: table value cards</th><th>Round 2: + document title in every chunk</th></tr>
-    <tr><td>Answers correct (120)</td><td class="num">97 (81%)</td><td class="num">101 (84%)</td><td class="num"><strong>112 (93%)</strong></td></tr>
-    <tr><td>docx</td><td class="num">1/10</td><td class="num">0/10</td><td class="num"><strong>10/10</strong></td></tr>
-    <tr><td>csv</td><td class="num">3/10</td><td class="num">8/10</td><td class="num">7/10</td></tr>
-    <tr><td>xlsx</td><td class="num">8/10</td><td class="num">7/10</td><td class="num">9/10</td></tr>
-    <tr><td>md / txt</td><td class="num">8 / 8</td><td class="num">8 / 8</td><td class="num">8 / 8</td></tr>
-    <tr><td>First spoken sentence, median</td><td class="num">7.6 s</td><td class="num">4.6 s</td><td class="num"><strong>3.4 s</strong></td></tr>
-    <tr><td>First spoken sentence, p95</td><td class="num">32.6 s</td><td class="num">25.9 s</td><td class="num">28.5 s</td></tr>
-    <tr><td>Answer chunk in top 8, original / reworded (60)</td><td class="num">42 / 36</td><td class="num">44 / 34</td><td class="num">49 / 38</td></tr>
-    <tr><td>Text ingest, 480 files</td><td class="num">812 s</td><td class="num">442 s</td><td class="num">428 s</td></tr>
-    <tr><td>Full ingest with 463 captions</td><td class="num">15.3 min</td><td class="num">10.1 min</td><td class="num">10.0 min</td></tr>
-  </table></div>
-  <p>Remaining misses: 3 csv, 1 xlsx (fact rows reached only through SQL, 3–4 rounds), and 4 md/txt site-manager questions. Slow answers (p95 28 s) come from 4-round searches.</p>
-</section>
-
-<section id="report5">
-  <span class="eyebrow">Report 5 · embeddings (Model2Vec potion-base-8M, hybrid with BM25)</span>
-  <h2>Helps on natural prose, hurts slightly on our template corpus</h2>
-  <div class="scroll"><table>
-    <tr><th>Test</th><th>Keyword only</th><th>Hybrid</th></tr>
-    <tr><td>480-file template set, answer chunk in top 8 (original / reworded)</td><td class="num">31 / 21</td><td class="num">27 / 19</td></tr>
-    <tr><td>18 natural questions on ordinary prose, right file in top 3</td><td class="num">8/18</td><td class="num"><strong>18/18</strong></td></tr>
-  </table></div>
-  <p>Costs almost nothing: 1.5 s extra ingest for 12,244 chunks, about 2 ms per search, +7 MB on disk. Our 480-file set is hundreds of near-identical files that differ only by place name, which meaning-based search cannot separate, so it is a poor stand-in for real documents. Next: a held-out set of 60 natural questions over 20 real arXiv papers (never used for tuning) decides the fusion: keyword only, equal RRF, or “quota” (keep the keyword top 5, add 3 meaning hits).</p>
-</section>
-
-<section id="report6">
-  <span class="eyebrow">Report 6 · held-out test on fresh real documents (never tuned on)</span>
-  <h2>85% correct on 20 unseen arXiv papers; latency is now the weak point</h2>
-  <p>60 naturally worded questions written by an LLM from random passages of 20 real arXiv papers (cs.CL, q-bio, econ, physics, stat), in different words from the text. Hybrid search (keyword + Model2Vec, equal RRF) is the default.</p>
-  <div class="scroll"><table>
-    <tr><th>Measure</th><th>Result</th></tr>
-    <tr><td>Answers correct, judged by meaning (LLM judge)</td><td class="num"><strong>51/60 (85%)</strong></td></tr>
-    <tr><td>Answers correct, strict string match</td><td class="num">36/60 (60%), too strict for natural questions</td></tr>
-    <tr><td>Real misses</td><td>5 not found · 2 picked a different figure · 2 too vague</td></tr>
-    <tr><td>Right file in top 3: keyword / hybrid</td><td class="num">48 / <strong>51</strong></td></tr>
-    <tr><td>Answer chunk in top 8 (raw question only)</td><td class="num">25/60 for every fusion variant</td></tr>
-    <tr><td>First spoken sentence (Mac)</td><td class="num">median 6.8 s · p95 29.6 s</td></tr>
-    <tr><td>“Let me check” filler (first audio)</td><td class="num">median 3.2 s</td></tr>
-  </table></div>
-</section>
-
-<section id="report7">
-  <span class="eyebrow">Report 7 · latency grid (28 runs, Mac, held-out + scale check)</span>
-  <h2>First spoken sentence 8.0 s → 3.8 s median, same accuracy</h2>
-  <p>Root cause found: the model (minimax-m3.1-flash) refuses “reasoning off”, so the old client dropped the setting and the model reasoned without limit. On the forced final answer it often spent all its tokens thinking and returned nothing, then 3 retries and a fallback model followed: 20–30 s on those questions. Fix: ask for reasoning effort “medium”.</p>
-  <div class="scroll"><table>
-    <tr><th>Setting</th><th>Fresh papers correct /60</th><th>First SAY median / p90</th><th>Template set /60</th></tr>
-    <tr><td>Old baseline (two runs)</td><td class="num">50 / 46</td><td class="num">8.0 / 19.0 s · 6.0 / 18.9 s</td><td class="num">51 / 50</td></tr>
-    <tr><td>At most 2 rounds</td><td class="num">45</td><td class="num">5.7 / 17.3 s</td><td>—</td></tr>
-    <tr><td>Reasoning low, 2 rounds</td><td class="num">47</td><td class="num">3.7 / 7.2 s</td><td class="num">44</td></tr>
-    <tr><td><strong>Reasoning medium, 4 rounds (chosen)</strong></td><td class="num"><strong>50</strong></td><td class="num"><strong>3.8 / 12.0 s</strong></td><td class="num"><strong>50</strong></td></tr>
-    <tr><td>Chosen + fastest-provider routing</td><td class="num">52</td><td class="num">4.7 / 10.8 s</td><td class="num">48</td></tr>
-  </table></div>
-  <ul>
-    <li>Capping at 2–3 rounds or low reasoning loses 4–7 template-set answers (SQL retries cut off), so 4 rounds stay.</li>
-    <li>12 chunks instead of 8 in the first prompt was worse twice and not faster. Provider routing showed no clear gain.</li>
-    <li>Other models were faster or similar but less accurate: haiku-5.5 44, gemini-3.5-flash-lite 40, llama-4-scout 27.</li>
-    <li>Run-to-run noise: 4 questions and 2 s between two identical baseline runs.</li>
-    <li>A 1-round answer takes 2.4 s to first SAY; 88% of the model call is waiting for the first token. Retrieval is under 0.2 s. The rest is the model provider.</li>
-    <li>Still slow: the 30% of questions that need 3–4 rounds (~11 s). Next lever is prompt and tool design, not settings.</li>
-  </ul>
-</section>
-
-<section id="next">
-  <span class="eyebrow">Plan from here</span>
-  <h2>Fix what measured weak, in this order</h2>
-  <ol class="steps">
-    <li><div><strong>docx and table answers: chunk context</strong><span class="d">Confirmed by Report 3: the answer chunk is missing from the top 8 for docx, xlsx and csv. Add the document’s subject to every chunk prefix and the key column to every table row; rerun Reports 2 and 3</span></div><span class="t">half a day</span></li>
-    <li><div><strong>Embeddings, only if still needed</strong><span class="d">If prose paraphrase recall stays low after the chunk fix: Model2Vec potion-base-8M + sqlite-vec, fused with BM25 by the existing RRF</span></div><span class="t">half a day</span></li>
-    <li><div><strong>Answer latency</strong><span class="d">Too many search rounds. Better first retrieval, at most 2 rounds for spoken questions, and pin the fastest OpenRouter provider or switch model (LLM probe from the Pi)</span></div><span class="t">1 day</span></li>
-    <li><div><strong>Ingest speed</strong><span class="d">Re-measure after the xlsx fix; if still over 5 min, parse files on all 4 cores</span></div><span class="t">half a day</span></li>
-    <li><div><strong>Pilot stage B: spoken questions</strong><span class="d">Pi mic, VAD, whisper tiny.en, barge-in stops Piper. On hold until you say go</span></div><span class="t">1 day</span></li>
-    <li><div><strong>Old .doc / .xls / .ppt</strong><span class="d">Needs LibreOffice on the Pi (sudo, your password). Today such files are skipped</span></div><span class="t">1 h</span></li>
-  </ol>
-</section>
 
 <section>
   <span class="eyebrow">The brief</span>
   <blockquote>Basically the same as ME3. The only difference is it is going to base its answers on facts that can only be found in reference data or files. On the day of checking, you will be given a zip folder with documents of various forms (office, md, pdf, csv, etc). Your agent must be able to answer the query based on the facts stored in the documents. The answer may come from one or more documents plus other external sources such as the web.</blockquote>
+  <p>Design rules from you: few moving parts; optimize only what measures slow; retrieval must be document-agnostic, because demo day brings fresh documents and questions in the asker’s own words.</p>
 </section>
 
-<section>
-  <span class="eyebrow">Step 1 gate · measured on the Pi 2026-11-26</span>
-  <h2>Kokoro fails the gate; Whisper passes only with a smaller window</h2>
-  <p><span class="pill ok">Decided: Piper lessac-medium + whisper tiny.en q5_1</span></p>
-  <p>Pi 4B, 4 threads, ME3 services stopped, 1.5 GHz with no throttling, 56–72 °C. Whisper was tested on 8 spoken questions (macOS voices, ~3 s each), scoring word error rate (WER). TTS was tested on 3 reply lengths. Raw data: <code>results/pi_speech_gate/</code>.</p>
-  <div class="scroll"><table>
-    <tr><th>Speech in</th><th>Latency, median</th><th>WER</th><th>Verdict</th></tr>
-    <tr><td>whisper tiny.en q5_1, default 30 s window</td><td class="num">3.70 s</td><td class="num">11.8 %</td><td><span class="pill bad">too slow</span></td></tr>
-    <tr><td>whisper base.en q5_1, default 30 s window</td><td class="num">8.73 s</td><td class="num">7.9 %</td><td><span class="pill bad">too slow</span></td></tr>
-    <tr><td>whisper small.en q5_1, default 30 s window</td><td class="num">31.5 s</td><td class="num">5.3 %</td><td><span class="pill bad">too slow</span></td></tr>
-    <tr><td><strong>whisper tiny.en q5_1, audio_ctx 384</strong> (window 7.7 s)</td><td class="num">0.85 s</td><td class="num">13.2 %</td><td><span class="pill ok">meets 1.0 s</span></td></tr>
-    <tr><td>whisper base.en q5_1, audio_ctx 384</td><td class="num">1.86 s</td><td class="num">9.2 %</td><td><span class="pill warn">more accurate, slower</span></td></tr>
-    <tr><td>whisper tiny.en q5_1, audio_ctx 256</td><td class="num">0.60 s</td><td class="num">30.3 %</td><td><span class="pill bad">repeats itself</span></td></tr>
-  </table></div>
-  <div class="scroll"><table>
-    <tr><th>Speech out</th><th>5 words</th><th>12 words</th><th>Speed vs real time</th><th>RAM</th><th>Verdict</th></tr>
-    <tr><td>Kokoro int8</td><td class="num">4.55 s</td><td class="num">10.9 s</td><td class="num">2.6–3.5× slower</td><td class="num">569 MB</td><td><span class="pill bad">fails</span></td></tr>
-    <tr><td>Kokoro fp32</td><td class="num">5.52 s</td><td class="num">13.0 s</td><td class="num">3.2–4.3× slower</td><td class="num">857 MB</td><td><span class="pill bad">fails</span></td></tr>
-    <tr><td><strong>Piper lessac-medium</strong></td><td class="num">0.40 s</td><td class="num">1.12 s</td><td class="num">3× faster</td><td class="num">260 MB</td><td><span class="pill ok">passes</span></td></tr>
-    <tr><td>Piper lessac-low</td><td class="num">0.32 s</td><td class="num">0.89 s</td><td class="num">4× faster</td><td class="num">251 MB</td><td><span class="pill ok">passes, lower quality</span></td></tr>
-    <tr><td>Piper amy-medium</td><td class="num">0.64 s</td><td class="num">1.41 s</td><td class="num">3× faster</td><td class="num">253 MB</td><td><span class="pill ok">passes</span></td></tr>
-  </table></div>
-  <p>Notes: <code>audio_ctx</code> caps how much audio Whisper can hear (384 = 7.7 s), so the harness sets it per question from the clip length. Both Whisper sizes misheard local names (“Visayas” became “Visas”). The listed fix is a Whisper prompt built from names found in the documents at ingest. Earlier 83 °C throttling did not come back after the reboot.</p>
-</section>
-
-<section>
-  <span class="eyebrow">Design rule</span>
-  <div class="rule">
-    <h2>Few moving parts. Optimize only what measures slow.</h2>
-    <p>Build the simplest version first. Time each stage on the Pi. Then optimize only a stage that misses its target, using the options listed for that stage below. No optimization goes in before a measurement asks for it.</p>
-  </div>
+<section id="glance">
+  <span class="eyebrow">At a glance · current version</span>
   <div class="big">
-    <div class="box"><span class="n">1</span><span class="l">process on the Pi (voice, harness, display server)</span></div>
-    <div class="box"><span class="n">1</span><span class="l">file holds all document knowledge (SQLite)</span></div>
-    <div class="box"><span class="n">1</span><span class="l">cloud model for answers, images and web</span></div>
-    <div class="box"><span class="n">1</span><span class="l">agent loop, no separate “deep” mode</span></div>
+    <div class="box"><span class="n">50/60</span><span class="l">right on 20 unseen real papers, natural questions (judged by meaning)</span></div>
+    <div class="box"><span class="n">3.8 s</span><span class="l">median until the first spoken sentence (p90 12 s)</span></div>
+    <div class="box"><span class="n">10 min</span><span class="l">to ingest ~1 GB, 480 files, on the Pi (incl. 463 image captions)</span></div>
+    <div class="box"><span class="n">$0.37</span><span class="l">per ~1 GB ingest; under $0.002 per question</span></div>
   </div>
 </section>
 
-<section>
-  <span class="eyebrow">What v2 removed</span>
-  <h2>Moving parts, v1 to v2</h2>
-  <div class="scroll"><table>
-    <tr><th>Job</th><th>v1 plan</th><th>v2 plan</th><th>Why</th></tr>
-    <tr><td>Document store</td><td class="gone">FTS5 + usearch + DuckDB</td><td>One SQLite file: FTS5 for text, plain tables for csv/xlsx</td><td>One file to build, copy and inspect</td></tr>
-    <tr><td>Semantic search</td><td class="gone">Model2Vec embeddings</td><td>BM25 only. The LLM writes 2–3 keyword queries per question</td><td>Add vectors (sqlite-vec, same file) only if the eval shows misses</td></tr>
-    <tr><td>Parsers</td><td class="gone">6 libraries + LibreOffice</td><td>MarkItDown for office, text and data files. PyMuPDF for PDFs and images</td><td>Two libraries cover every format</td></tr>
-    <tr><td>Vision</td><td class="gone">separate vision model</td><td>The same multimodal model as the talker</td><td>One model, one key, one probe</td></tr>
-    <tr><td>Web</td><td class="gone">Brave/Tavily API + page fetcher</td><td>OpenRouter web plugin on the same API call</td><td>No second service. Verify cost and speed in the probe</td></tr>
-    <tr><td>Agent</td><td class="gone">fast path + deep path</td><td>One loop with a round cap and a time cap</td><td>Deep research is the same loop running longer</td></tr>
-    <tr><td>Speech</td><td class="gone">Kokoro + Piper fallback</td><td>Kokoro only</td><td>Fallback only if the day-1 gate fails</td></tr>
-    <tr><td>Display</td><td class="gone">separate UI service</td><td>aiohttp route inside the main process</td><td>One process to start and restart</td></tr>
-    <tr><td>Speed tricks</td><td class="gone">web prefetch, incremental ASR, pre-rendered prompts</td><td>Kept on a list, applied only when measured slow</td><td>Measure first</td></tr>
-  </table></div>
-</section>
-
-<section>
-  <span class="eyebrow">Architecture</span>
-  <h2>One question, end to end</h2>
+<section id="how">
+  <span class="eyebrow">How it works</span>
+  <h2>One process on the Pi, one SQLite file, one cloud model</h2>
   <div class="diagram">
-    <svg viewBox="0 0 860 330" role="img" aria-label="Pipeline: microphone, VAD, Whisper, harness with SQLite and one cloud model, then display and Kokoro speech">
+    <svg viewBox="0 0 880 430" role="img" aria-label="Pilot page on the Mac sends a question to the Watson server on the Pi. The harness searches docs.sqlite with keywords and vectors, calls the cloud model, and returns a spoken part to Piper and a screen part to the page. Ingest turns a zip into docs.sqlite.">
       <style>
         .n{fill:var(--surface);stroke:var(--line);stroke-width:1.2}
         .np{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2}
         .nc{fill:var(--warn-soft);stroke:var(--warn);stroke-width:1.2}
+        .nx{fill:var(--surface);stroke:var(--line);stroke-width:1.2;stroke-dasharray:4 3}
         .tl{fill:var(--fg);font:600 13px var(--font-body)}
         .ts{fill:var(--muted);font:11px var(--font-mono)}
         .ar{stroke:var(--muted);stroke-width:1.4;fill:none}
@@ -327,202 +124,306 @@ li+li{margin-top:4px}
         .zone{fill:none;stroke:var(--line);stroke-dasharray:4 4}
         .zl{fill:var(--muted);font:600 11px var(--font-mono);letter-spacing:.06em}
       </style>
-      <rect class="zone" x="8" y="8" width="636" height="314" rx="12"/>
-      <text class="zl" x="22" y="28">RASPBERRY PI 4B · ONE PROCESS</text>
-      <rect class="zone" x="660" y="8" width="192" height="314" rx="12"/>
-      <text class="zl" x="674" y="28">CLOUD · ONE API</text>
+      <rect class="zone" x="8" y="8" width="150" height="414" rx="12"/>
+      <text class="zl" x="20" y="28">MAC</text>
+      <rect class="zone" x="170" y="8" width="520" height="414" rx="12"/>
+      <text class="zl" x="182" y="28">RASPBERRY PI 4B · ONE PROCESS</text>
+      <rect class="zone" x="702" y="8" width="170" height="414" rx="12"/>
+      <text class="zl" x="714" y="28">CLOUD · OPENROUTER</text>
 
-      <rect class="n" x="24" y="46" width="130" height="54" rx="8"/><text class="tl" x="36" y="68">Mic + AEC</text><text class="ts" x="36" y="86">PipeWire</text>
-      <rect class="n" x="180" y="46" width="130" height="54" rx="8"/><text class="tl" x="192" y="68">Silero VAD</text><text class="ts" x="192" y="86">barge-in, gate</text>
-      <rect class="n" x="336" y="46" width="140" height="54" rx="8"/><text class="tl" x="348" y="68">Whisper</text><text class="ts" x="348" y="86">whisper.cpp</text>
-      <path class="ar" d="M154 73h22"/><path class="ah" d="M176 69l6 4-6 4z"/>
-      <path class="ar" d="M310 73h22"/><path class="ah" d="M332 69l6 4-6 4z"/>
+      <rect class="n" x="20" y="48" width="126" height="78" rx="8"/><text class="tl" x="32" y="70">Pilot page</text><text class="ts" x="32" y="88">browser,</text><text class="ts" x="32" y="104">localhost:8301</text><text class="ts" x="32" y="118">via SSH tunnel</text>
+      <rect class="nx" x="20" y="146" width="126" height="56" rx="8"/><text class="tl" x="32" y="168">Pi mic</text><text class="ts" x="32" y="186">Whisper · not yet</text>
 
-      <rect class="np" x="24" y="132" width="452" height="96" rx="10"/>
-      <text class="tl" x="40" y="156">Harness loop (own code)</text>
-      <text class="ts" x="40" y="178">search docs → LLM → tools? → repeat (cap 4 rounds, 30 s)</text>
-      <text class="ts" x="40" y="196">output: SAY (spoken) + SHOW (display)</text>
-      <text class="ts" x="40" y="214">barge-in cancels the loop</text>
-      <path class="ar" d="M406 100v28"/><path class="ah" d="M402 128l4 6 4-6z"/>
+      <rect class="n" x="186" y="48" width="150" height="54" rx="8"/><text class="tl" x="198" y="70">Server</text><text class="ts" x="198" y="88">FastAPI :8301</text>
+      <path class="ar" d="M146 75h36"/><path class="ah" d="M182 71l6 4-6 4z"/>
 
-      <rect class="n" x="500" y="132" width="130" height="96" rx="8"/><text class="tl" x="512" y="156">docs.sqlite</text><text class="ts" x="512" y="176">FTS5 chunks</text><text class="ts" x="512" y="192">csv/xlsx tables</text><text class="ts" x="512" y="208">image crops</text>
-      <path class="ar" d="M476 180h20"/><path class="ah" d="M496 176l6 4-6 4z"/>
+      <rect class="np" x="186" y="124" width="300" height="110" rx="10"/>
+      <text class="tl" x="200" y="146">Harness (answer loop)</text>
+      <text class="ts" x="200" y="166">1 search with the question → top 8</text>
+      <text class="ts" x="200" y="182">2 stream the model; it answers or calls tools</text>
+      <text class="ts" x="200" y="198">3 tools in parallel: search_docs · sql · web</text>
+      <text class="ts" x="200" y="214">4 at most 4 model calls, then SAY + SHOW</text>
+      <path class="ar" d="M261 102v18"/><path class="ah" d="M257 120l4 6 4-6z"/>
 
-      <rect class="nc" x="676" y="132" width="160" height="96" rx="8"/><text class="tl" x="688" y="156">One LLM</text><text class="ts" x="688" y="176">OpenRouter</text><text class="ts" x="688" y="192">text + images</text><text class="ts" x="688" y="208">+ web plugin</text>
-      <path class="ar" d="M476 150 C560 110 610 110 672 150"/><path class="ah" d="M670 145l7 6-9 2z"/>
+      <rect class="n" x="510" y="124" width="166" height="110" rx="8"/><text class="tl" x="522" y="146">docs.sqlite</text><text class="ts" x="522" y="166">chunks + FTS5 (BM25)</text><text class="ts" x="522" y="182">vectors (Model2Vec)</text><text class="ts" x="522" y="198">csv/xlsx as SQL tables</text><text class="ts" x="522" y="214">media/ image crops</text>
+      <path class="ar" d="M486 179h20"/><path class="ah" d="M506 175l6 4-6 4z"/>
 
-      <rect class="n" x="24" y="256" width="200" height="54" rx="8"/><text class="tl" x="36" y="278">Display (SHOW)</text><text class="ts" x="36" y="296">served to Mac browser</text>
-      <rect class="n" x="250" y="256" width="200" height="54" rx="8"/><text class="tl" x="262" y="278">Kokoro (SAY)</text><text class="ts" x="262" y="296">one short sentence</text>
-      <path class="ar" d="M124 228v24"/><path class="ah" d="M120 252l4 6 4-6z"/>
-      <path class="ar" d="M350 228v24"/><path class="ah" d="M346 252l4 6 4-6z"/>
+      <rect class="nc" x="716" y="124" width="144" height="110" rx="8"/><text class="tl" x="728" y="146">minimax-m3.1</text><text class="ts" x="728" y="166">-flash, effort</text><text class="ts" x="728" y="182">medium</text><text class="ts" x="728" y="198">fallback: haiku-5.5</text><text class="ts" x="728" y="214">+ web plugin</text>
+      <path class="ar" d="M486 140 C580 100 640 100 712 140"/><path class="ah" d="M710 135l7 6-9 2z"/>
+
+      <rect class="n" x="186" y="256" width="140" height="54" rx="8"/><text class="tl" x="198" y="278">Piper (SAY)</text><text class="ts" x="198" y="296">lessac-medium</text>
+      <rect class="n" x="346" y="256" width="140" height="54" rx="8"/><text class="tl" x="358" y="278">SHOW → page</text><text class="ts" x="358" y="296">answer, citations</text>
+      <path class="ar" d="M256 234v18"/><path class="ah" d="M252 252l4 6 4-6z"/>
+      <path class="ar" d="M416 234v18"/><path class="ah" d="M412 252l4 6 4-6z"/>
+      <path class="ar" d="M346 283 C250 340 160 320 146 110" style="opacity:.55"/>
+
+      <rect class="np" x="186" y="336" width="490" height="72" rx="10"/>
+      <text class="tl" x="200" y="358">Ingest (zip → docs.sqlite)</text>
+      <text class="ts" x="200" y="378">unzip → MarkItDown / PyMuPDF / calamine → chunks with titles → FTS5 + vectors</text>
+      <text class="ts" x="200" y="394">images, figures, scanned pages → vision model captions (same cloud API)</text>
+      <path class="ar" d="M593 336v-98"/><path class="ah" d="M589 242l4-6 4 6z"/>
+      <path class="ar" d="M676 372 C700 372 760 360 790 238"/><path class="ah" d="M786 240l5-7 3 8z"/>
     </svg>
   </div>
-  <div class="legend"><span><i class="sw" style="background:var(--accent-soft);border:1px solid var(--accent)"></i>new code</span><span><i class="sw" style="background:var(--warn-soft);border:1px solid var(--warn)"></i>the only cloud call</span><span><i class="sw" style="background:var(--surface);border:1px solid var(--line)"></i>kept from ME3 or on-device library</span></div>
+  <div class="legend"><span><i class="sw" style="background:var(--accent-soft);border:1px solid var(--accent)"></i>our code</span><span><i class="sw" style="background:var(--warn-soft);border:1px solid var(--warn)"></i>the only cloud calls</span><span><i class="sw" style="border:1px dashed var(--line)"></i>planned, not built</span></div>
 </section>
 
-<section>
-  <span class="eyebrow">Decisions you made</span>
-  <div class="scroll"><table>
-    <tr><th>Topic</th><th>Decision</th></tr>
-    <tr><td>Scope</td><td>Information retrieval only. All smart-home features are removed</td></tr>
-    <tr><td>Speech in</td><td>On-device Whisper <code>tiny.en</code> q5_1 (whisper.cpp), <code>audio_ctx</code> sized per question, plus a document-names prompt. Move to <code>base.en</code> only if the eval shows misheard questions (approved 2026-11-26)</td></tr>
-    <tr><td>Speech out</td><td>On-device Piper <code>en_US-lessac-medium</code>. Kokoro failed the gate (approved 2026-11-26)</td></tr>
-    <tr><td>Answer delivery</td><td>Display first. Watson speaks only what is needed</td></tr>
-    <tr><td>Agent</td><td>Pipecat for audio only; our own harness for agent logic</td></tr>
-    <tr><td>LLM</td><td>Cloud via OpenRouter, picked by a probe</td></tr>
-    <tr><td>Hardware</td><td>Raspberry Pi 4 Model B, 4 GB RAM</td></tr>
-    <tr><td>Demo day</td><td>Everything happens live: the zip arrives, ingestion runs, questions follow</td></tr>
-    <tr><td>Display</td><td>The Pi serves the page; the Mac shows it in a browser over Tailscale. No browser runs on the Pi</td></tr>
-    <tr><td>Web</td><td>OpenRouter web plugin is the only web source</td></tr>
-  </table></div>
+<section id="ingest">
+  <span class="eyebrow">Stage 1 · ingest</span>
+  <h2>A zip becomes one SQLite file</h2>
+  <pre>python -m docqa.ingest demo.zip --db data/&lt;name&gt;/docs.sqlite</pre>
+  <div class="stage"><span class="k">1</span><div><strong>Unzip</strong>, including zips inside zips (5 levels). Old .doc/.ppt/.xls are converted with LibreOffice if it is installed; otherwise they are skipped with a reason.</div></div>
+  <div class="stage"><span class="k">2</span><div><strong>Parse each file</strong> with one of three readers:
+    <div class="scroll" style="margin-top:8px"><table>
+      <tr><th>Files</th><th>Reader</th><th>What comes out</th></tr>
+      <tr><td>docx, pptx, html</td><td>MarkItDown</td><td>Markdown text with headings and tables; pptx native charts as data</td></tr>
+      <tr><td>pdf</td><td>PyMuPDF</td><td>Text per page. Pages with little text (scans) or large figures are rendered at 110 dpi for the vision queue. Table detection is off (it took 1.9 s per page on the Pi)</td></tr>
+      <tr><td>xlsx, csv</td><td>python-calamine / csv</td><td>A real SQL table per sheet (up to 200,000 rows), a schema card, and the first 1,000 rows as text</td></tr>
+      <tr><td>md, txt, json</td><td>read directly</td><td>Text; json flattened to one line per item</td></tr>
+      <tr><td>png, jpg and other images</td><td>vision queue</td><td>Caption text (below)</td></tr>
+    </table></div></div></div>
+  <div class="stage"><span class="k">3</span><div><strong>Chunk</strong> to about 1,600 characters (≈400 tokens), split on headings, then paragraphs; tables are kept whole when they fit. Every chunk starts with <code>file › document title › heading path</code>, so a table deep in a report still names what the report is about.</div></div>
+  <div class="stage"><span class="k">4</span><div><strong>Table cards</strong>: each SQL table gets a searchable card with its columns, the values of each text column (all of them if 40 or fewer, else the 12 commonest) and 3 sample rows. Search finds the table by a name in it, and the model writes SQL with the real spellings.</div></div>
+  <div class="stage"><span class="k">5</span><div><strong>Index</strong>: each chunk goes into SQLite FTS5 (keyword index) and gets a 256-number vector from Model2Vec <code>potion-base-8M</code>, stored in the same file. The Pi embeds 12,707 chunks in 26 s.</div></div>
+  <div class="stage"><span class="k">6</span><div><strong>Captions (phase B)</strong>: queued images go to <code>gemini-3.5-flash-lite</code>, 16 at a time. It returns a description, all visible text, chart data as a table, and diagram links. Duplicates and images under 120 px are skipped. Text questions already work before this phase ends.</div></div>
+  <p>Progress is printed as JSON lines and stored in the db, so the pilot page shows a live bar.</p>
 </section>
 
-<section>
-  <span class="eyebrow">Ingestion · demo day</span>
-  <h2><code>watson ingest demo.zip</code> builds one SQLite file</h2>
-  <div class="scroll"><table>
-    <tr><th>Input</th><th>Handled by</th><th>Stored as</th></tr>
-    <tr><td>docx, pptx, xlsx, csv, html, md, txt, json</td><td>MarkItDown (converts to markdown, keeps tables)</td><td>Text chunks; csv/xlsx also become real SQLite tables</td></tr>
-    <tr><td>pdf</td><td>PyMuPDF: text per page, page images</td><td>Text chunks; pages with figures or little text go to the vision queue</td></tr>
-    <tr><td>Images, plus figures inside documents</td><td>Vision queue → the same LLM</td><td>A caption chunk (description, chart data as a table, diagram links) and the crop</td></tr>
-    <tr><td>Old doc/ppt/xls, nested zip</td><td>LibreOffice convert / recursive unzip, only if present</td><td>As above</td></tr>
-  </table></div>
-  <ul>
-    <li>Chunks are about 400 tokens and start with <code>file › heading</code>, so every answer can be cited.</li>
-    <li>The vision queue skips small and repeated images (logos, icons), which keeps cost and time down.</li>
-  </ul>
-  <h3>Live on demo day: answer while ingesting</h3>
-  <div class="scroll"><table>
-    <tr><th>Time after the zip arrives</th><th>What works</th></tr>
-    <tr><td class="num">0–1 min</td><td>Unzip and file inventory. The display shows file counts by type</td></tr>
-    <tr><td class="num">≤5 min (target)</td><td>All text and tables searchable. Watson can answer most questions from here</td></tr>
-    <tr><td class="num">≤15 min (target)</td><td>All figure captions in. Charts, diagrams and scans are searchable</td></tr>
-  </table></div>
-  <p>Gap cover, using no extra part: until a page has its caption, a search hit on that page sends the page image itself to the model along with the question. The same model reads the chart at question time. Questions asked in the first minutes cost a bit more, but they still get answered.</p>
-  <p>The display shows a live ingestion bar (files, pages, captions), so the checker sees progress.</p>
-</section>
-
-<section>
-  <span class="eyebrow">Harness</span>
-  <h2>One loop, three tools</h2>
-  <div class="scroll"><table>
-    <tr><th>Tool</th><th>Does</th></tr>
-    <tr><td><code>search_docs(queries[])</code></td><td>BM25 over all chunks with 2–3 queries at once. Returns the top chunks with their citations</td></tr>
-    <tr><td><code>sql(query)</code></td><td>Read-only SQL over the csv/xlsx tables, for number questions</td></tr>
-    <tr><td><code>web(query)</code></td><td>Calls the same model with the OpenRouter web plugin. Returns a sourced summary</td></tr>
-  </table></div>
+<section id="search">
+  <span class="eyebrow">Stage 2 · search</span>
+  <h2>Keywords and meaning, merged</h2>
   <ol>
-    <li>Before the first LLM call, search with the question itself and put the top 8 chunks (plus 1–2 relevant image crops) in the prompt.</li>
-    <li>The LLM answers, or calls tools. Several tool calls run in parallel.</li>
-    <li>Repeat until it answers. Caps: 4 rounds and 30 s, then it answers with what it has.</li>
-    <li>If the loop goes past round 1, Watson says “Let me check.” and the display shows each step.</li>
+    <li>Keyword search (BM25) over FTS5 returns its top 50 chunks for each query.</li>
+    <li>Meaning search embeds the query and returns the 20 chunks with the closest vectors (a dot product over all vectors held in memory).</li>
+    <li>The two ranked lists are merged with reciprocal rank fusion (RRF, k = 60).</li>
+    <li>At most 3 chunks per file are kept, then the top 8 are returned with their citation labels.</li>
   </ol>
-  <p>Grounding rules in the prompt: documents first, and every fact carries a citation. Web facts are labelled “from the web”. If nothing is found, Watson says so and does not guess.</p>
+  <p>Keywords catch exact names and numbers; meaning catches the same idea in other words. On 18 natural questions over normal prose, hybrid search put the right file in the top 3 for 18/18, against 8/18 for keywords alone.</p>
 </section>
 
-<section>
-  <span class="eyebrow">Speak vs show</span>
-  <div class="say">SAY: The board approved 52 million pesos for the Davao warehouse. Details are on the screen.
-SHOW:
-**PHP 52 million**, approved for the Davao warehouse expansion; construction starts Q3 2025. [board_minutes_march.docx p.2]</div>
-  <p><code>SAY</code> is at most about 20 words: the answer itself, never a table or list read aloud. <code>SHOW</code> is markdown for the display and streams in while Watson speaks.</p>
-</section>
-
-<section>
-  <span class="eyebrow">Measure, then optimize</span>
-  <h2>Targets, and what to do only if a stage misses</h2>
-  <div class="scroll"><table>
-    <tr><th>Stage</th><th>Target</th><th>Status</th><th>Optimization, only if it misses</th></tr>
-    <tr><td>Endpoint (VAD)</td><td class="num">0.6 s</td><td><span class="pill ok">ME3 measured</span></td><td>Tune the silence length (sweep script exists)</td></tr>
-    <tr><td>Whisper</td><td class="num">≤1.0 s</td><td><span class="pill warn">gate, day 1</span></td><td>tiny.en; q5 quantization; transcribe while the user talks</td></tr>
-    <tr><td>Doc search</td><td class="num">≤0.1 s</td><td><span class="pill warn">expected</span></td><td>Unlikely to be needed</td></tr>
-    <tr><td>LLM first token</td><td class="num">≤0.9 s</td><td><span class="pill ok">probe: 0.59 s best</span></td><td>Pick a faster model; shorter prompt; pin the fastest provider</td></tr>
-    <tr><td>Answer on display</td><td class="num">≤2.5 s</td><td><span class="pill warn">sum</span></td><td>Follows from the stages above</td></tr>
-    <tr><td>Kokoro first audio</td><td class="num">≤1.0 s</td><td><span class="pill bad">gate, day 1 · biggest risk</span></td><td>Shorter SAY; synthesize the first clause alone; pre-render fixed phrases; Piper</td></tr>
-    <tr><td>Ingest 1 GB</td><td class="num">≤20 min</td><td><span class="pill warn">rehearsal</span></td><td>More parallel vision calls; stricter image skip rules</td></tr>
-    <tr><td>Answer accuracy</td><td class="num">≥85 %</td><td><span class="pill warn">eval set</span></td><td>Add vectors (sqlite-vec); larger chunks; stronger model for multi-round turns</td></tr>
-  </table></div>
-</section>
-
-<section>
-  <span class="eyebrow">LLM probe · round 1 (partial)</span>
-  <p>RAG-shaped prompt, 3 cases (answer in docs; needs 2 excerpts plus arithmetic; not in docs, so it must call web). 2 runs each, called from the Mac. Script: <code>bench/llm_probe.py</code>.</p>
-  <div class="scroll"><table>
-    <tr><th>Model</th><th>Pass</th><th>First token, median</th><th>Images</th></tr>
-    <tr><td>minimax/minimax-m3.1-flash</td><td><span class="pill ok">6/6</span></td><td class="num">0.59 s</td><td>yes</td></tr>
-    <tr><td>google/gemini-3.5-flash-lite</td><td><span class="pill ok">6/6</span></td><td class="num">0.76 s</td><td>yes</td></tr>
-    <tr><td>qwen/qwen3-30b-a3b-instruct-2507</td><td><span class="pill ok">6/6</span></td><td class="num">0.86 s</td><td>no</td></tr>
-    <tr><td>meta-llama/llama-4-scout</td><td><span class="pill ok">6/6</span></td><td class="num">0.93 s</td><td>yes</td></tr>
-    <tr><td>google/gemini-2.5-flash-lite</td><td><span class="pill bad">2/6</span></td><td class="num">0.64 s</td><td>yes</td></tr>
-    <tr><td>9 others incl. glm-5.3-flash (ME3) and claude-haiku-5.5</td><td><span class="pill warn">not run</span></td><td colspan="2">intermittent OpenRouter <code>HTTP 400</code> relay error; rerun with retry</td></tr>
-  </table></div>
-  <p>One model must do text, images and the web plugin, so text-only models drop out. Round 2 runs from the Pi with 20 cases, a chart-reading test, SAY/SHOW format checks and the web plugin.</p>
-</section>
-
-<section>
-  <span class="eyebrow">Memory budget · 4 GB</span>
-  <div class="scroll"><table>
-    <tr><th>Part</th><th>RAM (estimate)</th></tr>
-    <tr><td>OS, PipeWire with echo cancel</td><td class="num">~500 MB</td></tr>
-    <tr><td>Watson process: Pipecat, Silero, resemblyzer, harness, SQLite</td><td class="num">~400 MB</td></tr>
-    <tr><td>whisper.cpp base.en</td><td class="num">~200 MB</td></tr>
-    <tr><td>Kokoro-82M ONNX</td><td class="num">~350 MB</td></tr>
-    <tr><td>Display browser</td><td class="num">0 MB (runs on the Mac)</td></tr>
-    <tr><td><strong>Total</strong></td><td class="num"><strong>~1.5 GB</strong> (about 2.5 GB headroom for ingestion)</td></tr>
-  </table></div>
-</section>
-
-<section>
-  <span class="eyebrow">Removed from the ME3 repo</span>
-  <p><code>home.py</code>, Spotify scripts and units, <code>tasks.py</code>, <code>tasks_mcp.py</code>, <code>mcp_client.py</code>, the pi.dev sandbox, Deepgram paths, <code>server.py</code> (Mac fallback), <code>mac_show.py</code>, <code>legacy/</code>. ME3 keeps working as a git tag.</p>
-</section>
-
-<section>
-  <span class="eyebrow">Build order</span>
-  <h2>Steps, gate first</h2>
-  <ol class="steps">
-    <li><div><strong>Time Whisper and Kokoro on the Pi</strong><span class="d"><span class="gate">Gate:</span> picks the Whisper size and SAY length. If Kokoro misses badly, decide on Piper here</span></div><span class="t">half a day</span></li>
-    <li><div><strong>Strip ME3 down</strong><span class="d">Delete the parts listed above; barge-in and gate tests still pass</span></div><span class="t">2 h</span></li>
-    <li><div><strong>Fake demo zip + 60-question eval set</strong><span class="d">Every format, a scanned PDF, charts, xlsx; single-doc, cross-doc, table, chart, web and not-in-docs questions</span></div><span class="t">1 day</span></li>
-    <li><div><strong><code>watson ingest</code></strong><span class="d">MarkItDown + PyMuPDF + vision queue into docs.sqlite</span></div><span class="t">1.5 days</span></li>
-    <li><div><strong>Harness loop + 3 tools, text CLI</strong><span class="d">Scored on the eval set</span></div><span class="t">1 day</span></li>
-    <li><div><strong>Probe round 2, pick the one model</strong><span class="d">From the Pi: speed, accuracy, images, web plugin</span></div><span class="t">half a day</span></li>
-    <li><div><strong>Wire into Pipecat + display route</strong><span class="d">Whisper in, Kokoro out, barge-in cancels the loop</span></div><span class="t">1 day</span></li>
-    <li><div><strong>Rehearsal, then optimize the misses</strong><span class="d">Unseen zip, 20 spoken questions; apply only the optimizations the table above calls for</span></div><span class="t">1 day</span></li>
+<section id="answer">
+  <span class="eyebrow">Stage 3 · answer</span>
+  <h2>One loop with three tools</h2>
+  <ol>
+    <li>Search with the question itself; the top 8 chunks go into the first prompt with their labels, plus up to 2 relevant images (a caption’s image, or a page still waiting for its caption).</li>
+    <li>The model (<code>minimax-m3.1-flash</code>, reasoning effort medium) streams its reply. It answers, or calls tools:
+      <ul>
+        <li><code>search_docs(queries)</code>: 2–3 keyword-style searches at once</li>
+        <li><code>sql(query)</code>: read-only SQL over the spreadsheet tables (the table list is in the prompt)</li>
+        <li><code>web(query)</code>: the same model with OpenRouter’s web plugin, returns a summary with source links (about $0.007 per search)</li>
+      </ul></li>
+    <li>Tool calls in one round run in parallel (2 s limit for search and SQL, 15 s for web). Results are cut to about 1,500 tokens each.</li>
+    <li>Repeat for at most 4 model calls or 30 s; the last call has tools switched off, so it must answer with what it has. When a second round starts, Watson says “Let me check.” once.</li>
+    <li>Rules in the prompt: documents first and every fact cited; web only for general knowledge and labelled “from the web”; never guess company facts; copy numbers exactly; for table questions use SQL.</li>
+    <li>If minimax fails 3 times, <code>claude-haiku-5.5</code> answers instead (a different provider, so an outage is covered). The last 4 questions and spoken answers are kept for follow-ups.</li>
   </ol>
-  <p class="mono" style="color:var(--muted)">Total ≈ 7 working days.</p>
 </section>
 
-<section>
-  <span class="eyebrow">Display on the Mac</span>
-  <h2>Pi hosts, Mac shows</h2>
-  <p>Yes, this works, and ME3 already did it with <code>ui_server.py</code> on port 8301. The Watson process serves the display page and pushes updates over a WebSocket. The Mac only runs a browser. Audio stays on the Pi’s mic and speaker.</p>
+<section id="speak">
+  <span class="eyebrow">Stage 4 · speak vs show</span>
+  <h2>Short answers are spoken in full</h2>
+  <p>The model writes a <code>SAY</code> part and a <code>SHOW</code> part. Each SAY sentence is sent to Piper as soon as it ends, so speech starts before the reply is finished. SHOW is markdown for the page: the full answer, tables, and citations such as <code>[annual_report_2025.pdf p.1]</code>.</p>
+  <div class="say">Short:  SAY: The weight on the shipping label is 18.6 kg.
+Long:   SAY: Iloilo City had the highest 2025 sales at PHP 354.7 million, followed by Cebu… Details are on the screen.</div>
+  <p>Your rule, enforced in code: the sentence “Details are on the screen.” is held back until SHOW is complete and is spoken only if SHOW is long (a table, a list of 3 or more, or more than two sentences without the citations).</p>
+</section>
+
+<section id="pilot">
+  <span class="eyebrow">Use the pilot</span>
+  <h2>Open it from the Mac</h2>
+  <ol>
+    <li>Open the tunnel (the Mac browser can’t reach the Pi’s LAN address without macOS Local Network permission):
+      <pre>ssh -N -L 8301:localhost:8301 abnunez@192.168.1.80</pre></li>
+    <li>Open <code>http://localhost:8301</code>. Pick a collection: <code>demo</code> (25-file fake company) or <code>scale</code> (480 files, 12,707 chunks).</li>
+    <li>Type a question. You see the tool steps, the answer, clickable citations with the source text and image, and timings. Watson speaks through the Pi speaker.</li>
+    <li>Rate with Helpful / Not helpful; every turn is logged to <code>~/docqa-dev/data/pilot_log.jsonl</code> on the Pi.</li>
+    <li>Upload zip ingests a new collection with a live progress card.</li>
+  </ol>
+  <p>Start the server on the Pi if it is down (in its own command, never together with a <code>pkill</code>):</p>
+  <pre>cd ~/docqa-dev &amp;&amp; nohup ~/docqa-bench/venv/bin/python -m docqa.server --data data --port 8301 &gt; server.log 2&gt;&amp;1 &amp;</pre>
+  <p>The server has no login; keep it on your home network.</p>
+</section>
+
+<section id="settings">
+  <span class="eyebrow">Settings</span>
+  <h2>Environment variables (defaults are the chosen ones)</h2>
   <div class="scroll"><table>
-    <tr><th>Option</th><th>Mac command or URL</th><th>Use when</th></tr>
-    <tr><td>Tailscale (default)</td><td><code>http://100.75.251.43:8301</code></td><td>Always works, even on networks that block device-to-device traffic</td></tr>
-    <tr><td>SSH tunnel</td><td><code>ssh -N -L 8301:localhost:8301 abnunez@100.75.251.43</code>, then <code>http://localhost:8301</code></td><td>The port stays closed to everyone else</td></tr>
-    <tr><td>Same Wi-Fi or phone hotspot</td><td><code>http://watsonpi.local:8301</code></td><td>Backup if Tailscale is down; your home router blocks this</td></tr>
+    <tr><th>Variable</th><th>Default</th><th>What it does</th></tr>
+    <tr><td><code>WATSON_LLM_MODEL</code></td><td><code>minimax/minimax-m3.1-flash</code></td><td>Answer model</td></tr>
+    <tr><td><code>WATSON_LLM_FALLBACK</code></td><td><code>anthropic/claude-haiku-5.5</code></td><td>Used after 3 failures of the main model</td></tr>
+    <tr><td><code>WATSON_REASONING_EFFORT</code></td><td><code>medium</code></td><td>Model thinking budget; <code>off</code> restores the old request</td></tr>
+    <tr><td><code>WATSON_MAX_ROUNDS</code></td><td><code>4</code></td><td>Model calls per answer; the last one has no tools</td></tr>
+    <tr><td><code>WATSON_PREFETCH_K</code></td><td><code>8</code></td><td>Chunks in the first prompt</td></tr>
+    <tr><td><code>WATSON_FUSION</code></td><td><code>rrf</code></td><td><code>bm25</code>, <code>rrf</code>, <code>quota</code> or <code>gated</code></td></tr>
+    <tr><td><code>WATSON_SEARCH</code></td><td>(hybrid)</td><td><code>bm25</code> forces keyword-only search</td></tr>
+    <tr><td><code>WATSON_EMBED_MODEL</code></td><td><code>models/potion-base-8M</code> if present</td><td>Embedding model folder or name</td></tr>
+    <tr><td><code>WATSON_VISION_MODEL</code></td><td><code>google/gemini-3.5-flash-lite</code></td><td>Caption model</td></tr>
+    <tr><td><code>WATSON_PDF_TABLES</code></td><td>off</td><td><code>1</code> turns PDF table detection back on (slow)</td></tr>
+    <tr><td><code>WATSON_PROVIDER_SORT</code></td><td>unset</td><td>OpenRouter provider sort, e.g. <code>latency</code></td></tr>
+    <tr><td><code>WATSON_PIPER_VOICE</code></td><td><code>~/docqa-bench/voices/en_US-lessac-medium.onnx</code></td><td>Piper voice file</td></tr>
+    <tr><td><code>OPENROUTER_API_KEY</code></td><td>from <code>~/me3/.env</code> or <code>~/.hermes/.env</code></td><td>API key; never printed</td></tr>
   </table></div>
-  <p>Demo-day check: join both devices to your phone hotspot, open the URL, and press Cmd+Ctrl+F for full screen.</p>
 </section>
 
-<section>
-  <span class="eyebrow">Cost</span>
-  <h2>A few cents per question; captions cost the most</h2>
+<section id="code">
+  <span class="eyebrow">Code map · docqa/ (3,700 lines)</span>
   <div class="scroll"><table>
-    <tr><th>Item</th><th>minimax-m3.1-flash</th><th>gemini-3.5-flash-lite</th></tr>
-    <tr><td>One image caption (~1.5k tokens in, ~250 out)</td><td class="num">~$0.0002</td><td class="num">~$0.001</td></tr>
-    <tr><td>One 1 GB zip, 2,000–5,000 figures</td><td class="num">~$0.40–1.00</td><td class="num">~$2–5</td></tr>
-    <tr><td>One question (~5k token prompt)</td><td class="num">&lt;$0.001</td><td class="num">~$0.002</td></tr>
-    <tr><td>One web plugin search (to verify in probe)</td><td class="num" colspan="2">~$0.02</td></tr>
-    <tr><td>Whole project: ~10 rehearsals + eval runs + demo</td><td class="num">~$5–10</td><td class="num">~$20–50</td></tr>
+    <tr><th>File</th><th>Job</th></tr>
+    <tr><td><code>ingest.py</code></td><td>Zip → parse → chunk → tables → FTS5 + vectors; phase B captions; CLI</td></tr>
+    <tr><td><code>store.py</code></td><td>SQLite schema, hybrid <code>search()</code>, read-only <code>sql()</code>, progress</td></tr>
+    <tr><td><code>embed.py</code>, <code>fetch_models.py</code></td><td>Model2Vec loading and the offline model download</td></tr>
+    <tr><td><code>vision.py</code></td><td>Image captions, 16 in parallel, retries</td></tr>
+    <tr><td><code>harness.py</code></td><td>The answer loop, tools, SAY/SHOW parser, speak-vs-show rule</td></tr>
+    <tr><td><code>llm.py</code>, <code>openrouter.py</code></td><td>Streaming model client, retries, fallback, reasoning effort, key loading</td></tr>
+    <tr><td><code>server.py</code>, <code>ui/pilot.html</code></td><td>Pilot web app: ask (SSE), stop, upload and ingest, ratings, media</td></tr>
+    <tr><td><code>speak.py</code></td><td>Piper speech on the Pi speaker, sentence queue, stop</td></tr>
+    <tr><td><code>ask.py</code>, <code>run_eval.py</code>, <code>type_report.py</code>, <code>retrieval_check.py</code></td><td>Command-line question, evaluation scorer, per-type report, search recall</td></tr>
+    <tr><td><code>bench/</code>, <code>eval/</code></td><td>Benchmarks (judge, paraphrase, chunk recall, latency) and test sets (demo 60, scale 480, held-out 60)</td></tr>
   </table></div>
-  <p>Prices are from OpenRouter’s model list today; figure counts are a guess until the fake zip is built. Recommendation: set a <strong>$25 credit limit</strong> on a separate OpenRouter key for this project, plus a hard cap of 5,000 captions per ingest. Then a runaway loop cannot cost more than that.</p>
 </section>
 
-<section>
-  <span class="eyebrow">Budget</span>
-  <p>Approved: a separate OpenRouter key with a <strong>$25 credit limit</strong>, and at most 5,000 captions per ingest.</p>
+<section id="results">
+  <span class="eyebrow">Results · current version</span>
+  <h2>Where it stands</h2>
+  <div class="scroll"><table>
+    <tr><th>Test</th><th>Result</th><th>Where</th></tr>
+    <tr><td>Held-out: 60 natural questions, 20 unseen real arXiv papers, judged by meaning</td><td class="num"><strong>50/60</strong></td><td>Mac</td></tr>
+    <tr><td>First spoken sentence, held-out</td><td class="num">median 3.8 s · p90 12.0 s</td><td>Mac</td></tr>
+    <tr><td>Answered in 1 model call / first SAY</td><td class="num">29 of 60 · 2.4 s</td><td>Mac</td></tr>
+    <tr><td>Template set, 5 per type (strict scorer)</td><td class="num">50/60</td><td>Mac</td></tr>
+    <tr><td>Template set, 10 per type, before hybrid and latency fix</td><td class="num">112/120</td><td>Pi</td></tr>
+    <tr><td>Ingest, 480 files / 953 MB, with 463 captions</td><td class="num">10.0 min · $0.37</td><td>Pi</td></tr>
+    <tr><td>Embedding 12,707 chunks</td><td class="num">26 s</td><td>Pi</td></tr>
+    <tr><td>Keyword search on 12,707 chunks</td><td class="num">14–25 ms</td><td>Pi</td></tr>
+    <tr><td>Three reworded questions on the deployed pilot</td><td class="num">3/3 · first SAY 1.9–3.5 s</td><td>Pi</td></tr>
+  </table></div>
+  <p>Run-to-run noise: two identical runs differed by 4 questions and 2 s. The weakest spots now: questions that need 3–4 model calls (~11 s, 30% of held-out), and 5 held-out questions where the passage was not found.</p>
+</section>
+
+<section id="next">
+  <span class="eyebrow">Next</span>
+  <h2>In order</h2>
+  <div class="scroll"><table>
+    <tr><th>Step</th><th>Why</th><th>Time</th></tr>
+    <tr><td><strong>Back up the branch</strong> to GitHub as a draft PR</td><td>All work is local commits in a worktree</td><td class="num">10 min</td></tr>
+    <tr><td><strong>Spoken questions</strong>: Pi mic, voice detection, Whisper tiny.en (0.85 s measured), barge-in stops Piper</td><td>Last missing demo piece; on hold until you say go</td><td class="num">1 day</td></tr>
+    <tr><td><strong>Ingest on 4 cores</strong></td><td>10 min vs the 5 min target</td><td class="num">half a day</td></tr>
+    <tr><td><strong>Fewer rounds</strong> on hard questions (prompt and tool design)</td><td>30% take ~11 s</td><td class="num">half a day</td></tr>
+    <tr><td><strong>LibreOffice on the Pi</strong> (needs your sudo password)</td><td>Old .doc/.xls/.ppt are skipped today</td><td class="num">1 hour</td></tr>
+    <tr><td><strong>Rehearsal</strong>: fresh zip, spoken questions, full report</td><td>Demo-day dry run</td><td class="num">half a day</td></tr>
+  </table></div>
+</section>
+
+<section id="decisions">
+  <span class="eyebrow">Decisions</span>
+  <div class="scroll"><table>
+    <tr><th>Decision</th><th>Because</th></tr>
+    <tr><td>Smart-home features removed; ME3 kept as tag <code>me3-final</code></td><td>Your scope: information retrieval only</td></tr>
+    <tr><td>On-device speech: Piper lessac-medium, Whisper tiny.en with a 7.7 s window</td><td>Kokoro was 2.6–3.5× slower than real time on the Pi; Piper 0.40 s for 5 words; Whisper 0.85 s</td></tr>
+    <tr><td>Pipecat for audio, own harness for the agent</td><td>Your choice; one process, no Node agent</td></tr>
+    <tr><td>One SQLite file for text, vectors and tables</td><td>Few moving parts; no vector database</td></tr>
+    <tr><td>Hybrid search (keywords + Model2Vec), equal RRF</td><td>Natural questions: 18/18 vs 8/18 files in top 3; held-out top 3: 51 vs 48</td></tr>
+    <tr><td>No GraphRAG</td><td>~12,700 extra model calls per zip (15–25 min, $2–10) and the misses were not graph-shaped</td></tr>
+    <tr><td>Title in every chunk; column values in table cards</td><td>docx answers 1/10 → 10/10; csv 3/10 → 7–8/10</td></tr>
+    <tr><td>minimax main, reasoning medium; haiku fallback</td><td>Best accuracy at equal settings; medium fixed empty replies (8.0 → 3.8 s); haiku 46/60 covers an outage</td></tr>
+    <tr><td>Display first; short answers spoken in full</td><td>Your rule</td></tr>
+    <tr><td>Judge answers by meaning on natural questions</td><td>Exact-string scoring said 36/60 where the meaning was right for 51/60</td></tr>
+  </table></div>
+</section>
+
+<section id="archive">
+  <details class="archive">
+    <summary>Archive · superseded plans and measurements (click to open)</summary>
+    <div class="inner">
+
+      <div>
+        <h3>Replaced parts of the plan</h3>
+        <div class="scroll" style="margin-top:8px"><table>
+          <tr><th>Was</th><th>Now</th><th>Why</th></tr>
+          <tr><td>Deepgram ASR and TTS (ME3)</td><td>On-device Whisper + Piper</td><td>Your choice: everything on the Pi except the model</td></tr>
+          <tr><td>Kokoro TTS</td><td>Piper lessac-medium</td><td>Kokoro int8: 4.55 s for 5 words on the Pi</td></tr>
+          <tr><td>Keyword-only search (plan v2)</td><td>Hybrid with Model2Vec</td><td>Reworded questions lost answer chunks in prose files</td></tr>
+          <tr><td>sqlite-vec</td><td>Vectors as BLOBs + numpy dot product</td><td>No SQLite extension needed; ~2 ms per search</td></tr>
+          <tr><td>PyMuPDF table detection</td><td>Off by default</td><td>45.6 s of a 46 s PDF on the Pi</td></tr>
+          <tr><td>openpyxl</td><td>python-calamine</td><td>10.4 s → 0.5 s per workbook</td></tr>
+          <tr><td>gemini-3.5-flash-lite fallback</td><td>claude-haiku-5.5</td><td>Different provider, closer accuracy</td></tr>
+          <tr><td>“Reasoning off” request</td><td>Reasoning effort medium</td><td>minimax rejects “off”; unlimited thinking gave empty replies</td></tr>
+          <tr><td>Fast path + deep path (plan v1)</td><td>One loop with caps</td><td>Fewer moving parts</td></tr>
+          <tr><td>“Details are on the screen” always</td><td>Only for long answers</td><td>Your rule</td></tr>
+          <tr><td>Display browser on the Pi; direct LAN URL</td><td>Mac browser through an SSH tunnel</td><td>Saves ~600 MB on the Pi; macOS blocks LAN without permission</td></tr>
+        </table></div>
+      </div>
+
+      <div>
+        <h3>Speech gate on the Pi (2026-11-26)</h3>
+        <div class="scroll" style="margin-top:8px"><table>
+          <tr><th>Model</th><th>Result</th></tr>
+          <tr><td>Whisper tiny.en / base.en / small.en q5_1, 30 s window</td><td class="num">3.7 / 8.7 / 31.5 s per clip</td></tr>
+          <tr><td>Whisper tiny.en q5_1, audio_ctx 384</td><td class="num">0.85 s, WER 13.2%</td></tr>
+          <tr><td>Whisper base.en q5_1, audio_ctx 384</td><td class="num">1.86 s, WER 9.2%</td></tr>
+          <tr><td>Kokoro int8 / fp32</td><td class="num">4.55 / 5.52 s for 5 words</td></tr>
+          <tr><td>Piper lessac-medium / low / amy-medium</td><td class="num">0.40 / 0.32 / 0.64 s for 5 words</td></tr>
+        </table></div>
+      </div>
+
+      <div>
+        <h3>Accuracy and latency history</h3>
+        <div class="scroll" style="margin-top:8px"><table>
+          <tr><th>Stage</th><th>Template set (120, Pi)</th><th>First SAY median</th></tr>
+          <tr><td>First harness</td><td class="num">97 (81%): docx 1/10, csv 3/10</td><td class="num">7.6 s</td></tr>
+          <tr><td>+ table value cards</td><td class="num">101 (84%)</td><td class="num">4.6 s</td></tr>
+          <tr><td>+ document title in every chunk</td><td class="num">112 (93%)</td><td class="num">3.4 s</td></tr>
+          <tr><td>Held-out before latency fix (Mac)</td><td class="num">51/60 judged</td><td class="num">6.8 s</td></tr>
+          <tr><td>Held-out after latency fix (Mac)</td><td class="num">50/60 judged</td><td class="num">3.8 s</td></tr>
+        </table></div>
+      </div>
+
+      <div>
+        <h3>Ingest speed history (480 files, Pi)</h3>
+        <div class="scroll" style="margin-top:8px"><table>
+          <tr><th>Version</th><th>Text phase</th><th>Total with captions</th></tr>
+          <tr><td>First version</td><td class="num">812 s (xlsx 444 s)</td><td class="num">15.3 min</td></tr>
+          <tr><td>calamine for xlsx</td><td class="num">428–442 s</td><td class="num">10.0–10.1 min</td></tr>
+          <tr><td>100 arXiv PDFs with table detection on</td><td class="num">~87 s per PDF</td><td>stopped</td></tr>
+        </table></div>
+      </div>
+
+      <div>
+        <h3>Search experiments</h3>
+        <div class="scroll" style="margin-top:8px"><table>
+          <tr><th>Test</th><th>Keyword</th><th>Equal RRF</th><th>Quota</th></tr>
+          <tr><td>Held-out, answer chunk in top 8</td><td class="num">25</td><td class="num">25</td><td class="num">25</td></tr>
+          <tr><td>Held-out, right file in top 3</td><td class="num">48</td><td class="num">51</td><td class="num">48</td></tr>
+          <tr><td>Template set reworded, answer chunk in top 8</td><td class="num">21</td><td class="num">19</td><td class="num">22</td></tr>
+        </table></div>
+        <p style="margin-top:8px">Reworded questions (no field words) still found the right file 100% of the time on the template set, because place names are unique; the answer chunk dropped from 42/60 to 36/60, all in prose files. Our template set is hundreds of near-identical files, so meaning search cannot separate them; it is a poor stand-in for real documents, which is why the held-out set decides.</p>
+      </div>
+
+      <div>
+        <h3>Model and latency grid (held-out, 60)</h3>
+        <div class="scroll" style="margin-top:8px"><table>
+          <tr><th>Setting</th><th>Correct</th><th>First SAY median / p90</th></tr>
+          <tr><td>Old baseline (two runs)</td><td class="num">50 / 46</td><td class="num">8.0 / 19.0 · 6.0 / 18.9 s</td></tr>
+          <tr><td>2 rounds max</td><td class="num">45</td><td class="num">5.7 / 17.3 s</td></tr>
+          <tr><td>Reasoning low, 2 rounds</td><td class="num">47</td><td class="num">3.7 / 7.2 s</td></tr>
+          <tr><td>Reasoning medium, 4 rounds (chosen)</td><td class="num">50</td><td class="num">3.8 / 12.0 s</td></tr>
+          <tr><td>claude-haiku-5.5, chosen settings</td><td class="num">46</td><td class="num">4.4 / 10.0 s</td></tr>
+          <tr><td>gemini-3.5 / 3.1-flash-lite, gpt-4.1-nano, llama-4-scout (low, 2 rounds)</td><td class="num">40 / 37 / 30 / 27</td><td class="num">2.7–4.5 s</td></tr>
+        </table></div>
+      </div>
+
+      <div>
+        <h3>Early estimates no longer used</h3>
+        <ul>
+          <li>RAM budget with a browser on the Pi (~2.1 GB); the browser now runs on the Mac.</li>
+          <li>First LLM probe from the Mac (minimax 0.59 s to first token on a short prompt); real answers take ~2.3 s to first token.</li>
+          <li>Cost estimate of $2–5 per zip for captions; measured $0.37 for 463 images.</li>
+          <li>Two-phase ingest targets of 5 and 15 minutes; measured 7 and 10 minutes.</li>
+        </ul>
+      </div>
+
+    </div>
+  </details>
 </section>
 
 </div>
