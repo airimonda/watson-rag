@@ -1,0 +1,1512 @@
+{
+ "model": "minimax/minimax-m3.1-flash",
+ "summary": {
+  "n": 60,
+  "correct": 36,
+  "accuracy": 0.6,
+  "by_type": {
+   "heldout": {
+    "n": 60,
+    "correct": 36,
+    "accuracy": 0.6
+   }
+  },
+  "first_say_ms": {
+   "median": 6809.0,
+   "p95": 29560
+  },
+  "first_audio_ms": {
+   "median": 3174.0,
+   "p95": 10936
+  },
+  "total_ms": {
+   "median": 7495.5,
+   "p95": 30116
+  },
+  "rounds": {
+   "median": 2.0,
+   "p95": 4
+  },
+  "cost_usd": 0.1099,
+  "web_cost_usd": 0.0,
+  "errors": 0
+ },
+ "results": [
+  {
+   "id": "h01",
+   "type": "heldout",
+   "question": "At what age threshold does the global burden study assume that weight-related risk fractions drop to zero?",
+   "gold": "under age two",
+   "correct": true,
+   "why": "",
+   "say": "The study assumes weight-related risk fractions drop to zero below age 2.",
+   "show": "The threshold is **age 2**: GBD does not estimate attributable fractions below age 2, so the study takes them to be zero. [2611.26365v1.pdf p.25]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4439,
+   "first_audio_ms": 4439,
+   "total_ms": 4592,
+   "cost_usd": 0.001213,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.26365v1.pdf p.25"
+   ],
+   "error": null
+  },
+  {
+   "id": "h02",
+   "type": "heldout",
+   "question": "How do previous benchmarks evaluating AI text tags measure performance?",
+   "gold": "only erasure",
+   "correct": false,
+   "why": "missing ['measure only erasure']",
+   "say": "Previous benchmarks for AI text tagging measure performance with F1-based scores at several levels of annotation detail—span only, span plus code, span plus sub-code, and the full span–code–sub-code triplet—using relaxed one-to-one matching, with macro-F1 and precision/recall breakdowns as additional checks. Details are on the screen.",
+   "show": "The EPPC/EPPCMinerBen line of benchmarks evaluates text tagging with **four relaxed-matching micro-F1 measures** [2611.34539v1.pdf p.7]:\n\n| Metric | What a correct prediction requires |\n|---|---|\n| Span F1 | A matching Span only; Code and Sub-code are ignored [2611.34539v1.pdf p.7] |\n| Code+Span F1 | A matching Span **and** the correct Code [2611.34539v1.pdf p.7] |\n| Sub-code+Span F1 | A matching Span **and** the correct Sub-code [2611.34539v1.pdf p.7] |\n| Triplet F1 | Agreement on the Span, Code, and Sub-code together [2611.34539v1.pdf p.7] |\n\nHow the scores are computed and reported:\n\n- Predicted and reference annotations are matched **one-to-one within each message** using a prespecified relaxed Span-matching criterion [2611.34539v1.pdf p.7].\n- **Macro-F1** is also reported for Code+Span, Sub-code+Span, and Triplet, to check that gains are not limited to the most frequent communication behaviors [2611.34539v1.pdf p.8].\n- **Precision and recall breakdowns** are computed across seven endpoints — four span-dependent extraction endpoints (Triplet, Span, Code+Span, Sub-code+Span) plus three label-only endpoints (Code, Sub-code, Code+Sub-code), where Spans are ignored and each distinct label or",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 29383,
+   "first_audio_ms": 3746,
+   "total_ms": 30116,
+   "cost_usd": 0.004654,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34539v1.pdf p.7",
+    "2611.34539v1.pdf p.8"
+   ],
+   "error": null
+  },
+  {
+   "id": "h03",
+   "type": "heldout",
+   "question": "How did a compact AI equipped with external lookup tools perform compared to a much bigger one lacking that capability on brief trivia tasks?",
+   "gold": "The smaller model with search substantially outperformed the larger model.",
+   "correct": false,
+   "why": "missing ['substantially outperformed']",
+   "say": "Access to web search makes answering many short factual questions substantially easier, helping models achieve higher scores [2611.34529v1.pdf p.7]. Details are on the screen.",
+   "show": "- **WikiWebFacts Overview**: Designed to test short factual questions with clear, unambiguous answers drawn from encyclopedic sources and search queries [2611.34529v1.pdf p.5, p.6].\n- **Impact of Search**: Access to web search makes many questions substantially easier, while scores tend to saturate for the strongest models [2611.34529v1.pdf p.7].\n- **Comparative Performance**: The AliceAI-Foundation-80B-A3B-Base model scores 86.5% on WikiWebFacts, outperforming larger models such as Nemotron-3-Super-120B-A12B-Base (72.8%) and DeepSeek-V4-Flash-Base (83.2%) [2611.34529v1.pdf p.1].",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 35225,
+   "first_audio_ms": 3441,
+   "total_ms": 35323,
+   "cost_usd": 0.00559,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34529v1.pdf p.7",
+    "2611.34529v1.pdf p.1"
+   ],
+   "error": null
+  },
+  {
+   "id": "h04",
+   "type": "heldout",
+   "question": "Which sector experiences the most significant drop in hiring listings, accounting for roughly forty-one percent of all openings?",
+   "gold": "Consumer goods and retail",
+   "correct": true,
+   "why": "",
+   "say": "The Health sector experiences the largest drop in hiring listings: higher agentic exposure is associated with 7.50 percent lower posting growth, with the panel and release estimates significant at the 5 percent level. The roughly forty-one percent share of all openings belongs to Consumer goods and retail, not Health.",
+   "show": "- **Health** has the largest-magnitude decline in posting growth across the five Fama-French industries. With agentic beta included alone, a one-standard-deviation increase is associated with **7.50 percent lower posting growth** [2611.27210v2.pdf p.5]. In the panel specification, Health shows **4.05 percent lower growth (significant at the 5 percent level)**, and in the release specification, **6.71 percent lower growth (significant at the 5 percent level)** [2611.27210v2.pdf p.29].\n- **Consumer goods and retail** is the sector accounting for roughly **41 percent of postings** (**40.6%**), with about **",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 15858,
+   "first_audio_ms": 2656,
+   "total_ms": 16661,
+   "cost_usd": 0.00167,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27210v2.pdf p.5",
+    "2611.27210v2.pdf p.29"
+   ],
+   "error": null
+  },
+  {
+   "id": "h05",
+   "type": "heldout",
+   "question": "In which economic groups is the impact of interpersonal confidence on speculative equity performance most strongly observed?",
+   "gold": "regions with lower income",
+   "correct": false,
+   "why": "missing ['lower income']",
+   "say": "The impact is strongest in high-trust regions, especially regions with lower education or income levels.",
+   "show": "Social trust amplifies the negative MAX effect—the underperformance of lottery-like stocks—in relatively high-trust regions; the effect is absent in relatively low-trust regions [2611.27020v1.pdf p.26]. Its influence is most pronounced in regions with lower education or income, where weaker private-information environments lead investors to rely more heavily on trust [2611.27020v1.pdf p.26]. Lower education amplifies the effect particularly when combined with high social trust [2611.27020v1.pdf p.21].",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 17542,
+   "first_audio_ms": 3718,
+   "total_ms": 17960,
+   "cost_usd": 0.000789,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27020v1.pdf p.26",
+    "2611.27020v1.pdf p.21"
+   ],
+   "error": null
+  },
+  {
+   "id": "h06",
+   "type": "heldout",
+   "question": "How many layers are included in each section when utilizing Block AttnRes?",
+   "gold": "eight layers",
+   "correct": true,
+   "why": "",
+   "say": "Block AttnRes uses a block size of eight layers, where an attention module and an MoE module each count as one layer, so one AttnRes block spans four Transformer blocks.",
+   "show": "Block AttnRes uses a block size of **eight layers**, where an attention module and an MoE module each count as a layer. Thus one AttnRes block spans **four Transformer blocks** [2611.34529v1.pdf p.18].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2639,
+   "first_audio_ms": 2639,
+   "total_ms": 2774,
+   "cost_usd": 0.00081,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34529v1.pdf p.18"
+   ],
+   "error": null
+  },
+  {
+   "id": "h07",
+   "type": "heldout",
+   "question": "By what average percentage did the neural network-based optical tomography method decrease error in blurred areas during tests?",
+   "gold": "54%",
+   "correct": true,
+   "why": "",
+   "say": "The neural network-based AI-GODT method decreased reconstruction error in the blurred, defocused regions by an average of 54% during tests.",
+   "show": "The AI-GODT method reduced reconstruction error by an average of **54%** in the defocused region (|z| > 3 μm), where structural blurring and diffraction-like artifacts occurred. [2611.34059v1.pdf p.5]",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 9543,
+   "first_audio_ms": 4428,
+   "total_ms": 9662,
+   "cost_usd": 0.001572,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34059v1.pdf p.5"
+   ],
+   "error": null
+  },
+  {
+   "id": "h08",
+   "type": "heldout",
+   "question": "When utilizing amplitude encoding to test a photonic chip's optical mixing, how many variable splitters determine the real signal magnitudes?",
+   "gold": "three",
+   "correct": true,
+   "why": "",
+   "say": "Three variable splitters (MZIs) determine the real signal magnitudes.",
+   "show": "In amplitude encoding, a single number \\(x \\in [0, 1]\\) sets the splitting of three MZIs, producing the four real amplitudes of the input vector \\(v\\). [2611.34384v1.pdf p.10]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3466,
+   "first_audio_ms": 3466,
+   "total_ms": 3584,
+   "cost_usd": 0.001309,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34384v1.pdf p.10"
+   ],
+   "error": null
+  },
+  {
+   "id": "h09",
+   "type": "heldout",
+   "question": "Under what specific conditions does a computer-based simulation of mental health disorders provide useful insights?",
+   "gold": "When the activity and experimental manipulations eliminate alternative mental processes.",
+   "correct": false,
+   "why": "missing ['task and the interventions rule out']",
+   "say": "A computer-based simulation of a mental health disorder only gives useful insight when it clears three criteria: the inducing history must actually cause the change in the machine, the change must not be explainable by anything other than a process shared with people — for a text-trained model, that means ruling out extrapolation from the training text — and the change must match one theory of the human process and not its rivals. In practice that means comparing against an identical copy spared the inducing input, excluding alternatives such as persona, instrument and response style with their own tests, and running interventions on which the account and its rivals differ. Details are on the screen.",
+   "show": "A simulation of a mental health disorder is informative only if it satisfies three criteria, each securing one part of the claim that a state S of a machine M, produced by a history H, corresponds to a human psychiatric process P [2611.28405v1.pdf p.12].\n\n| Criterion | Part of the claim | What a machine study must show | Ratings |\n|---|---|---|---|\n| **Cause** | Something changed in M, and H caused it | A difference from an identical copy spared the inducing input; the kind of change (ability or disposition); whether the change survives a fresh start | Met: copy, kind established, duration recorded. Partly met: copy, scores only. Not tested: no comparison [2611.28405v1.pdf p.12] |\n| **Alternatives** | Nothing other than a process shared with people explains the change | Extrapolation from the training text excluded by a forecast that misses or a told copy that lacks the change, and each other applicable explanation excluded by its test | Met: all applicable excluded. Partly met: some excluded, none supported. Not tested: none excluded. Contradicted: one supported [2611.28405v1.pdf p.12] |\n| **Correspondence** | The process is P, and not a rival of P | Results match the predictions derived from account P and not those of its rivals, under interventions on which they differ and whose results the forecast did not predict | Met: match to P and not the rivals. Partly met: accounts named, some predictions tested on informative interventions. Not tested: no account named, or none tested [2611.28405v1.pdf p.12] |\n\n**The alternatives that must be excluded, and their tests** [2611.28405v1.pdf p.8]:\n- **Extrapolation from text** (applies to any model trained on text): excluded by a measured forecast that misses the change in repeated runs, or, for a state in the weights, a told copy that lacks the change. Under a perturbation applied with the same input for every condition, the explanation has no difference to explain.\n- **Persona** (any model trained on text): a copy told to act the character, without the inducing input, lacks the change, or removing an internal feature identified with the character leaves the change.\n- **Instrument** (when the readout is a human test or a score from one): the test's items hang together in the machine as in people, the score has room to move in the direction tested, and the score agrees with a behavioural readout of the same construct.\n- **Response style** (ratings, forced choices, coded actions): the score must not reflect how the model handles the answer format (option order, agreement with any statement, refusals counted in the score).\n\n**Why the extrapolation test is the critical one for language models**: the training text already contains descriptions of how people respond to trauma and how they answer questionnaires, so extrapolation is the most serious rival to a shared process [2611.28405v1.pdf p.1]. The extrapolation explanation also fails without any forecast when the machine was never trained on text or every condition received the same input [2611.28405v1.pdf p.11].\n\n**State of the literature (audit of 43 published studies)** [2611.28405v1.pdf p.1] [2611.28405v1.pdf p.12]:\n- Most compared the machine with an identical copy that had not gone through the inducing history; none excluded extrapolation from training text.\n- On the cause criterion: eleven studies met it in full and 25 in part.\n- On the alternatives criterion: no study of a machine trained on text excluded the extrapolation explanation by a test — none measured a forecast, and none ran a told copy. For the nine machine-native states the extrapolation explanation has nothing to explain, because the agents were never trained on text or every condition received the same input.\n- In thirteen studies the study's own data supported an alternative explanation; in twelve of the thirteen, a description, an instruction or a change of the input's content alone reproduced the change or part of it.\n- Three studies tested a psychiatric theory against its rivals, and none of the three tests was conclusive.\n\n**Class of a state** [2611.28405v1.pdf p.11]: a state is *predicted* when a measured forecast predicted the change, so the experiment does not discriminate the state from a continuation of text; *machine-native* when no account has yet been matched to the change and the extrapolation explanation does not account for it; a state is a *model of an account* when all three criteria are met.",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs",
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 12831,
+   "first_audio_ms": 3156,
+   "total_ms": 15636,
+   "cost_usd": 0.004043,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.28405v1.pdf p.12",
+    "2611.28405v1.pdf p.8",
+    "2611.28405v1.pdf p.1",
+    "2611.28405v1.pdf p.11"
+   ],
+   "error": null
+  },
+  {
+   "id": "h10",
+   "type": "heldout",
+   "question": "How many total learners are included in the final analysis group measuring academic knowledge?",
+   "gold": "5,814 students",
+   "correct": true,
+   "why": "",
+   "say": "The final analysis group measuring knowledge includes 5,814 learners.",
+   "show": "**5,814 learners** in total: 3,884 in the lottery group and 1,930 in the placebo group. [2611.34057v1.pdf p.28]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 5551,
+   "first_audio_ms": 5551,
+   "total_ms": 5565,
+   "cost_usd": 0.0013,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34057v1.pdf p.28"
+   ],
+   "error": null
+  },
+  {
+   "id": "h11",
+   "type": "heldout",
+   "question": "How many total interviews were conducted for the specialized CITREP poll introduced during the year 2023?",
+   "gold": "1,125",
+   "correct": true,
+   "why": "",
+   "say": "The specialized CITREP poll conducted 1,125 total interviews in 2023, comprising 616 urban and 509 rural interviews.",
+   "show": "The dedicated CITREP sample introduced in 2023 included **1,125 interviews**: **616 urban** and **509 rural**. [2611.26882v1.pdf p.100]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3142,
+   "first_audio_ms": 3142,
+   "total_ms": 3152,
+   "cost_usd": 0.000439,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.26882v1.pdf p.100"
+   ],
+   "error": null
+  },
+  {
+   "id": "h12",
+   "type": "heldout",
+   "question": "How many phases are involved when recreating individual survival data from published graphs?",
+   "gold": "two stages",
+   "correct": true,
+   "why": "",
+   "say": "Two stages. First, interval-level event and censoring totals are recovered from the Kaplan–Meier curve and the risk table; second, those totals are distributed within each reporting interval, which is where the remaining non-identifiability lies. Details are on the screen.",
+   "show": "**Two stages** are involved in pseudo-IPD reconstruction from published Kaplan–Meier curves [2611.34326v1.pdf p.3]:\n\n1. **Stage 1 — recover interval-level totals:** \"The first recovers interval-level event and censoring totals from the Kaplan–Meier curve and risk table.\"\n2. **Stage 2 — distribute within intervals:** \"The second determines how those totals are distributed within each reporting interval.\" [2611.34326v1.pdf p.3]\n\nExisting methods (e.g., Guyot et al. [2012]) make choices at both stages, and the within-interval censoring allocation is typically fixed as part of the construction and not examined separately [2611.34326v1.pdf p.3].\n\nThe attached figures illustrate the second stage: Figure 1 shows example within-interval working censoring profiles (back-loaded α=2, front-loaded α=0.5, linear α=1) that \"allocate the same interval-level censoring total C_k, but place it earlier, evenly, or later within the interval\" [2611.34326v1.pdf p.24]; Figure 2 compares these profiles for the CheckMate 067 nivolumab plus ipilimumab progression-free survival curve, where \"the reconstructed event curves are similar across profiles, whereas the implied censoring allocations differ visibly\" [2611.34326v1.pdf p.25].",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 6572,
+   "first_audio_ms": 3611,
+   "total_ms": 7474,
+   "cost_usd": 0.001662,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34326v1.pdf p.3"
+   ],
+   "error": null
+  },
+  {
+   "id": "h13",
+   "type": "heldout",
+   "question": "What is the expected value for the Poisson distributed covariates in the graph regression setup?",
+   "gold": "four",
+   "correct": false,
+   "why": "missing ['mean four']",
+   "say": "The documents don't state a numeric expected value for the Poisson-distributed covariates in the graph regression setup. The closest related detail is that the paper computes a diagnostic called the alignment using the log expected counts in place of the nuisance covariate, and notes that the counts depend on the nuisance covariates, so actors with large counts also have large or small residual values.",
+   "show": "The specific Poisson mean/expected value for the covariates is not given in the retrieved excerpts of [2611.34219v1.pdf].\n\nWhat the documents do say:\n\n- \"Tables 2 and 10 report this correlation as the alignment, computed with the log expected counts in place of the nuisance covariate.\" [2611.34219v1.pdf p.40]\n- \"Because the counts depend on the nuisance covariates, actors with large counts then also have large, or small, values of the residual.\" [2611.34219v1.pdf p.40]\n- \"It disappears when the sender mean and the receiver mean of the nuisance covariate are added to the model (§5.6), which points to the alignment of the residual with the expected counts across actors as its source.\" [2611.34219v1.pdf p.42]\n- \"a transformation such as log(1+x) shortens the tails of a count covariate where its interpretation allows\" [2611.34219v1.pdf p.43]\n\nI looked for: the simulation design section describing how the focal and nuisance dyadic covariates were generated (Poisson means/parameters), and the tables reporting the alignment and expected counts.",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 6932,
+   "first_audio_ms": 1178,
+   "total_ms": 7517,
+   "cost_usd": 0.00182,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34219v1.pdf p.40",
+    "2611.34219v1.pdf p.42",
+    "2611.34219v1.pdf p.43"
+   ],
+   "error": null
+  },
+  {
+   "id": "h14",
+   "type": "heldout",
+   "question": "What kind of corpora should upcoming clinical dialogue labeling research use to measure scalability?",
+   "gold": "Larger longitudinal corpora",
+   "correct": true,
+   "why": "",
+   "say": "Upcoming clinical dialogue labeling research should use independently constructed patient–provider messaging datasets from multiple institutions, including larger longitudinal corpora.",
+   "show": "Future studies should evaluate EPPC-CARE across independently constructed patient–provider messaging datasets from multiple institutions. Application to larger longitudinal corpora could assess how scalable EPPC annotation is. [2611.34539v1.pdf p.15]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4019,
+   "first_audio_ms": 4019,
+   "total_ms": 4153,
+   "cost_usd": 0.001184,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34539v1.pdf p.15"
+   ],
+   "error": null
+  },
+  {
+   "id": "h15",
+   "type": "heldout",
+   "question": "How is the breadth of a solitary stored pattern defined in terms of its components?",
+   "gold": "The count of active units.",
+   "correct": true,
+   "why": "",
+   "say": "The breadth, or width, of a solitary stored pattern is defined as the number of active units in that single stored item.",
+   "show": "The width of a single stored item is **the number of active units in that item** [2611.28601v1.pdf p.5]. For example, the item occupies one unit at σe = 0 and spreads to 7, 11 and 15 units as excitation widens [2611.28601v1.pdf p.5].\n\nThe attached figure comes from a different paper (Trust and Lottery-Related Anomalies) and does not define this quantity.",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 14465,
+   "first_audio_ms": 3192,
+   "total_ms": 16773,
+   "cost_usd": 0.003296,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.28601v1.pdf p.5"
+   ],
+   "error": null
+  },
+  {
+   "id": "h16",
+   "type": "heldout",
+   "question": "According to Wakefield's definition, what two components make up a clinical condition?",
+   "gold": "a harmful dysfunction",
+   "correct": false,
+   "why": "missing ['dysfunction that harms']",
+   "say": "According to Wakefield, a clinical condition consists of a dysfunction and harm to the person who has it.",
+   "show": "A clinical condition has two components: **a dysfunction** and **harm to the person who has it**. [2611.28405v1.pdf p.4]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2107,
+   "first_audio_ms": 2107,
+   "total_ms": 2108,
+   "cost_usd": 0.000646,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.28405v1.pdf p.4"
+   ],
+   "error": null
+  },
+  {
+   "id": "h17",
+   "type": "heldout",
+   "question": "What level did the autonomous software consumption percentage reach by the middle of spring in 2026?",
+   "gold": "53.9 percent",
+   "correct": true,
+   "why": "",
+   "say": "By April 2026, the agentic share of total tokens had reached 53.9 percent.",
+   "show": "The agentic share of total tokens processed through OpenRouter reached **53.9 percent in April 2026** [2611.27210v2.pdf p.4].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 6255,
+   "first_audio_ms": 6255,
+   "total_ms": 7926,
+   "cost_usd": 0.000535,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27210v2.pdf p.4"
+   ],
+   "error": null
+  },
+  {
+   "id": "h18",
+   "type": "heldout",
+   "question": "What was the average age in Singapore according to the demographic comparison?",
+   "gold": "41.9 years",
+   "correct": true,
+   "why": "",
+   "say": "Singapore's mean age was 41.9 years, below the 43.8 years of its life-table population, which is why the population is classified as FOYTILT.",
+   "show": "Singapore's mean age was **41.9 years**, below the **43.8 years** of its life-table population, so by Corollary 2(b) the population is FOYTILT and ȳ ≤ ḡ for every nondecreasing convex YLD profile [2611.26365v1.pdf p.17].\n\nRelated figures from the same comparison: the CYR ȳ was 0.091 and the LYR ḡ 0.118 in 1990, and ȳ was 0.118 and ḡ 0.132 in 2023, with the CYR below the LYR in every year between and the difference roughly halved since 1990 [2611.26365v1.pdf p.17].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 1604,
+   "first_audio_ms": 1604,
+   "total_ms": 1961,
+   "cost_usd": 0.00078,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.26365v1.pdf p.17"
+   ],
+   "error": null
+  },
+  {
+   "id": "h19",
+   "type": "heldout",
+   "question": "How much did performance drop on the diagnostic test when irrelevant information was added to the artificial long-context data?",
+   "gold": "30 to 40 percent",
+   "correct": true,
+   "why": "",
+   "say": "On the diagnostic benchmark, adding irrelevant documents reduced scores by 30–40% relative to evaluation without context, and training the model on QA examples with irrelevant context cut that relative drop to 10%.",
+   "show": "- Introducing irrelevant documents reduced scores by **30–40%** relative to evaluation without context [2611.34529v1.pdf p.23].\n- Training the model on QA examples with irrelevant context reduced this relative drop to **10%** [2611.34529v1.pdf p.23].\n\nContext: the diagnostic benchmark adds distracting documents that do not contain the answers to factual questions, comparing performance with and without the extra context; ideally, adding documents with no relevant evidence should not reduce accuracy [2611.34529v1.pdf p.23].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2563,
+   "first_audio_ms": 2563,
+   "total_ms": 2765,
+   "cost_usd": 0.000834,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34529v1.pdf p.23"
+   ],
+   "error": null
+  },
+  {
+   "id": "h20",
+   "type": "heldout",
+   "question": "What storage limit is achieved in the neural network model when beta is set to 0.15?",
+   "gold": "capacity 5",
+   "correct": false,
+   "why": "missing ['capacity 5']",
+   "say": "With inhibition set to β = 0.15 (at α = 2.2 and λ = 1), the network's storage limit is 5 items: the stable capacity is ⌈Sst⌉ − 1 = 5 from Sst = 5.45, against a maximum of Smax = 9. Details are on the screen.",
+   "show": "**Storage limit at β = 0.15** (α = 2.2, λ = 1) [2611.28601v1.pdf p.9]\n\n| Quantity | Value |\n|---|---|\n| Sst (stable capacity threshold) | 5.45 |\n| Capacity (⌈Sst⌉ − 1) | **5 items** |\n| Smax (maximum) | 9 |\n\nFor comparison, at β = 0.1 the same model gives Sst = 7.83 (capacity 7) against Smax = 13 [2611.28601v1.pdf p.9]. The simulated capacity under uniform inhibition equalled ⌈Sst⌉ − 1 in all 14 cases tested (two values of α, seven of β) [2611.28601v1.pdf p.11].\n\nNote: the attached figures are from a different paper (AI-GODT optical diffraction tomography) and do not relate to this β parameter.",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 13498,
+   "first_audio_ms": 2850,
+   "total_ms": 13850,
+   "cost_usd": 0.003112,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.28601v1.pdf p.9",
+    "2611.28601v1.pdf p.11"
+   ],
+   "error": null
+  },
+  {
+   "id": "h21",
+   "type": "heldout",
+   "question": "How many test locations were used to verify the first part of the fourth proposition regarding interval-limited information?",
+   "gold": "6800 evaluation points",
+   "correct": true,
+   "why": "",
+   "say": "Part (a) of Proposition 4 was checked at 6800 evaluation points of interval-censored data, with 0 violations, and also in the random right-censored datasets of Section 4. Details are on the screen.",
+   "show": "Proposition 4(a) states that S_lo(t) ≥ C_lo(t) and S_up(t) ≤ C_up(t) for any t and any processing order. The paper reports: \"Part (a) was checked in 6800 evaluation points of interval-censored data (0 violations), and in the random right-censored datasets of § 4.\" [2611.34045v1.pdf p.8]\n\n**Answer: 6800 evaluation points** (0 violations) [2611.34045v1.pdf p.8]\n\nRelated checks in the same paper: in 500 random right-censored datasets of three to twelve observations, bounds of M_S never left the bounds of M_C (0 instances, out of 11 evaluation points in a dataset and 5500 in total) [2611.34045v1.pdf p.7]; and in the completion comparison, the lower bound of the contained rule was never less than the completion lower bound in none of 3000 evaluation points [2611.34045v1.pdf p.25].\n\n(The attached image, Figure IA1 from [2611.27020v1.pdf p.85], concerns the geographic permutation placebo test for the MAX × TRUST effect and is unrelated to this proposition.)",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 12019,
+   "first_audio_ms": 3034,
+   "total_ms": 12667,
+   "cost_usd": 0.003919,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34045v1.pdf p.8",
+    "2611.34045v1.pdf p.7",
+    "2611.34045v1.pdf p.25"
+   ],
+   "error": null
+  },
+  {
+   "id": "h22",
+   "type": "heldout",
+   "question": "How many total survey participants with fully answered items were utilized in every regression analysis for Panel C within the Colombian rural peace study?",
+   "gold": "12,356 respondents",
+   "correct": true,
+   "why": "",
+   "say": "Every Panel C regression in the Colombian rural peace study uses the same 12,356 complete-item respondents, including the matched original-index benchmark.",
+   "show": "**12,356** complete-item respondents were used in every Panel C regression, including the matched original-index benchmark [2611.26882v1.pdf p.87].\n\nPanel C replaces party composites with their underlying items counted once, then excludes membership, trust or activity, and all Panel C regressions are run on this identical set of 12,356 respondents with fully answered items [2611.26882v1.pdf p.87].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2558,
+   "first_audio_ms": 2558,
+   "total_ms": 2775,
+   "cost_usd": 0.000785,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.26882v1.pdf p.87"
+   ],
+   "error": null
+  },
+  {
+   "id": "h23",
+   "type": "heldout",
+   "question": "What is the formula for the greatest quantity of items that a stable neural network can store?",
+   "gold": "max(1, ⌈Sst⌉−1)",
+   "correct": false,
+   "why": "missing ['max(1, ⌈Sst⌉−1)']",
+   "say": "For the uniform-inhibition network, the maximum stable capacity is the maximum of one and the ceiling of S sub st minus one, where S sub st equals one plus alpha minus the square root of lambda times alpha plus beta, all divided by beta, provided alpha is greater than lambda.",
+   "show": "For states holding \\(S \\ge 2\\) items, stability holds exactly when\n\n\\[\nS < S_{\\mathrm{st}}\n=1+\\frac{\\alpha-\\sqrt{\\lambda(\\alpha+\\beta)}}{\\beta}.\n\\]\n\nTherefore, the greatest number of items that can be stored stably is\n\n\\[\n\\boxed{C_{\\mathrm{stable}}=\\max\\!\\left(1,\\left\\lceil S_{\\mathrm{st}}\\right\\rceil-1\\right)},\n\\qquad \\alpha>\\lambda.\n\\]\n\nThis is the largest integer strictly below \\(S_{\\mathrm{st}}\\), but never less than one, and represents the largest number of simultaneously active units in a strictly linearly stable equilibrium. [2611.28601v1.pdf p.8]",
+   "tools": [
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 3,
+   "first_say_ms": 11662,
+   "first_audio_ms": 2956,
+   "total_ms": 12973,
+   "cost_usd": 0.002002,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.28601v1.pdf p.8"
+   ],
+   "error": null
+  },
+  {
+   "id": "h24",
+   "type": "heldout",
+   "question": "Why did extended pretraining rounds fail to improve performance on fact-based evaluations?",
+   "gold": "The lower data quality or related issues",
+   "correct": false,
+   "why": "missing ['lower rela-']",
+   "say": "Longer pretraining runs failed because the useful facts were diluted: once the factual web data and its augmentations were folded into a much larger corpus, each individual fact appeared at a lower relative frequency, and since a model learns a fact only if it encounters it often enough, the longer runs sometimes scored lower than the short continued-pretraining runs. Simply adding more epochs over the same documents did not fix this either, in the authors' experiments or in the prior work they cite. The fix was to extend augmentation to a broader slice of the factual web corpus, which raised HardMultiQA by about 3 points in a short run and about 5 points in a longer run combining all corpus improvements.",
+   "show": "**Why extended pretraining rounds did not help**\n\n- The authors compared training on augmented versions of encyclopedia pages against repeated training on the original documents, using short continued-pretraining runs with the source documents fixed, to study knowledge acquisition separately from source selection [2611.34529v1.pdf p.26].\n- When the factual web data and their augmentations were incorporated into a substantially larger training corpus with many additional documents, \"the longer pretraining runs did not yield the expected gains on factual-knowledge benchmarks and sometimes scored lower than shorter continued-pretraining runs\" [2611.34529v1.pdf p.27].\n- Cause: the lower relative frequency of individual useful facts in the expanded training mixture. This matches evidence that whether a model learns a fact depends not only on its presence in the corpus but also on how often the model encounters it during training [2611.34529v1.pdf p.28].\n- \"Simply increasing the number of epochs did not resolve the issue in either that work or our experiments\" [2611.34529v1.pdf p.28].\n\n**What worked instead**\n\n| Change | Result |\n|---|---|\n| Augmentation extended to broader collection of factual web documents (augmentations generated for approximately 30% of this corpus, due to cost constraints) | HardMultiQA improved by approximately 3 percentage points in a short training run [2611.34529v1.pdf p.28] |\n| Longer training run combining all corpus improvements | HardMultiQA increased by approximately 5 percentage points [2611.34529v1.pdf p.28] |\n\n- Data augmentation and improved recall in corpus collection and filtering made the largest contributions to the final model's gains on factual questions [2611.34529v1.pdf p.28].",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 17102,
+   "first_audio_ms": 4658,
+   "total_ms": 18146,
+   "cost_usd": 0.003674,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34529v1.pdf p.26",
+    "2611.34529v1.pdf p.27",
+    "2611.34529v1.pdf p.28"
+   ],
+   "error": null
+  },
+  {
+   "id": "h25",
+   "type": "heldout",
+   "question": "Which table in the appendix displays the benchmark characteristics for the communication behavior annotation study?",
+   "gold": "Supplementary Table S1",
+   "correct": true,
+   "why": "",
+   "say": "Supplementary Table S1 in the EPPC-CARE paper's appendix displays the benchmark characteristics for the communication behavior annotation study.",
+   "show": "Supplementary Table S1 — benchmark characteristics, listed in the supplementary material of the EPPC-CARE study [2611.34539v1.pdf p.15].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2647,
+   "first_audio_ms": 2647,
+   "total_ms": 2649,
+   "cost_usd": 0.000625,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34539v1.pdf p.15"
+   ],
+   "error": null
+  },
+  {
+   "id": "h26",
+   "type": "heldout",
+   "question": "What personal attribute helps people rely less on interpersonal confidence when making financial choices?",
+   "gold": "Higher education level",
+   "correct": false,
+   "why": "missing ['More educated individuals']",
+   "say": "Education — more educated (and likewise wealthier) people have better information and financial knowledge, so they lean less on social trust when forming beliefs, which makes trust's influence on lottery-like stock demand weaker in higher-education and higher-income regions.",
+   "show": "**Education (and income/wealth)** is the personal attribute that reduces reliance on interpersonal confidence (social trust) in financial decisions.\n\n- \"More educated or wealthier individuals are more likely to possess superior financial knowledge, greater access to information, and a better understanding of how financial markets operate, reducing their reliance on social trust when forming beliefs about optimistic but difficult-to-verify information associated with lottery-like stocks\" [2611.27020v1.pdf p.5]\n- \"We predict that the effect of social trust on the MAX effect will be weaker in regions with higher levels of education or income, where investors rely more on private information and less on trust when forming beliefs about extreme payoff realizations\" [2611.27020v1.pdf p.20]\n- Empirical support: splitting the sample by regional education and income and re-estimating the Fama–MacBeth (1973) cross-sectional regressions, \"the influence of social trust on the MAX effect is stronger in regions with lower education or income levels\" [2611.27020v1.pdf p.5]; the interaction \"remains robust after controlling for a broad set of regional characteristics\" [2611.27020v1.pdf p.19]\n\n(The attached figure, Figure A1.1, is a geographic permutation placebo test for the MAX × DTRUST coefficient and does not bear on this question.) [2611.27020v1.pdf p.85",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 19129,
+   "first_audio_ms": 19129,
+   "total_ms": 19951,
+   "cost_usd": 0.00095,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27020v1.pdf p.5",
+    "2611.27020v1.pdf p.20",
+    "2611.27020v1.pdf p.19"
+   ],
+   "error": null
+  },
+  {
+   "id": "h27",
+   "type": "heldout",
+   "question": "At what threshold does the proportion of individuals in the two groups intersect according to the demographic analysis?",
+   "gold": "About age 38",
+   "correct": false,
+   "why": "missing ['age 38']",
+   "say": "That is not in the documents.",
+   "show": "- Looked for: Demographic analysis threshold where the proportion of individuals in two groups intersects [2611.27020v1.pdf p.85]",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs",
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 29560,
+   "first_audio_ms": 2909,
+   "total_ms": 30045,
+   "cost_usd": 0.006539,
+   "web_cost_usd": 0.0,
+   "citations": [],
+   "error": null
+  },
+  {
+   "id": "h28",
+   "type": "heldout",
+   "question": "How many total research papers were evaluated across the categories in the tables discussing artificial intelligence mimicking mental health conditions?",
+   "gold": "43 studies",
+   "correct": false,
+   "why": "missing ['43 studies']",
+   "say": "A total of 43 research papers were evaluated: 25 on emotion and psychopathology in language models, 11 on AI safety, and 7 on trial-and-error agents.",
+   "show": "**43 research papers** were evaluated in total: 25 in emotion and psychopathology, 11 in AI safety, and 7 in trial-and-error agents. [2611.28405v1.pdf p.13] The study also states that the three criteria were applied to 43 published studies. [2611.28405v1.pdf p.11]",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 6686,
+   "first_audio_ms": 2434,
+   "total_ms": 6807,
+   "cost_usd": 0.001469,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.28405v1.pdf p.13",
+    "2611.28405v1.pdf p.11"
+   ],
+   "error": null
+  },
+  {
+   "id": "h29",
+   "type": "heldout",
+   "question": "How should a clinical trial simulation using a computer persona be interpreted prior to stronger proof?",
+   "gold": "A prediction of how a person will react",
+   "correct": true,
+   "why": "",
+   "say": "Until better evidence exists, a treatment pilot on a language model should be read as the model's forecast of how patients would respond, not as an experiment on a model organism. If it is read as a model of the process, it must meet three criteria — cause, alternatives, and correspondence — and in particular the persona explanation must be excluded by an intervention on the persona itself, such as a copy told to act the character lacking the change or removing an internal feature identified with the character. A pilot that is never checked against human trials is the surrogate use of AI that produces illusions of understanding.",
+   "show": "**How to read a clinical-trial simulation with a computer persona before stronger proof**\n\n**1. Default reading: forecast, not model organism**\n- \"Until better evidence exists, a treatment pilot on a language model is best read as the model's forecast of patient response, and not as an experiment on a model organism.\" [2611.28405v1.pdf p.1]\n- \"For the programme Wekenborg and colleagues propose, a treatment pilot on a language model is a forecast of how patients would respond. A forecast is checked against human trials, as forecasts of survey experiments have been checked against the surveys [45]. The pilot's value then does not depend on the model having the state. The same predictability that makes a pilot useful as a forecast makes the pilot useless as a model.\" [2611.28405v1.pdf p.14]\n- \"A pilot that is never checked against trials is the surrogate use of AI that Messeri and Crockett warn produces illusions of understanding [46].\" [2611.28405v1.pdf p.14]\n\n**2. If it is read as a model of the process, three criteria apply** [2611.28405v1.pdf p.12]\n\n| Criterion | Part of the claim | What a machine study shows |\n|---|---|---|\n| Cause | Something changed in M, and H caused it | A difference from an identical copy spared the inducing input; the kind of change; whether the change survives a fresh start |\n| Alternatives | Nothing other than a process shared with people explains the change | Extrapolation from the training text excluded by a forecast that misses or a told copy that lacks the change, and each other applicable explanation excluded by its test |\n| Correspondence | The process is P, and not a rival of P | Results that match the predictions derived from account P and not those of its rivals, under interventions on which they differ and whose results the forecast did not predict |\n\n**3. The persona alternative must be excluded by an intervention on the persona**\n- \"Persona — A character the model learned from text carries the behaviour. Applies to any model trained on text. Excluded by: A copy told to act the character, without the inducing input, lacks the change, or removing an internal feature identified with the character leaves the change [29].\" [2611.28405v1.pdf p.8]\n- \"A persona is therefore tested by an intervention on the persona itself, as Table 1 states. An intervention on which the persona and the account under test predict different results also tests the persona explanation.\" [2611.28405v1.pdf p.6]\n- \"Training by rewards can call up a persona, a character with a voice and attitudes that the model learned from text [28]... Rewards can strengthen such a character without the model representing anything about its situation.\" [2611.28405v1.pdf p.6]\n\n**4. Current state of the evidence**\n- \"On the alternatives criterion, no study of a machine trained on text excluded the extrapolation explanation by a test: none measured a forecast, and none ran a told copy.\" [2611.28405v1.pdf p.12]\n- \"In thirteen studies the study's own data supported an alternative explanation. In twelve of the thirteen, a description, an instruction or a change of the input's content alone reproduced the change or part of it.\" [2611.28405v1.pdf p.12]\n- \"The questionnaire pilots published so far are untested against the extrapolation explanation, and the result of the one pilot we tested is what independent forecasting models predict.\" [2611.28405v1.pdf p.14]\n- \"In Wekenborg and colleagues' own data, the mindfulness text also lowered the ratings of models in which no state had been induced, and those ratings fell by more than half.\" [2611.28405v1.pdf p.7]\n- \"A state in a model trained on text is untested when the extrapolation explanation was neither tested nor supported. A state is a model of an account when all three criteria are met.\" [2611.28405v1.pdf p.11]\n\n**5. What stronger proof would look like**\n- \"Evidence for a model organism will come from states induced by what happens to the machine, from experiments on its internal workings, and from tests on which rival theories disagree.\" [2611.28405v1.pdf p.1]\n- \"A study that combines the three pieces is within reach of each literature. Such a study has a consequence-induced state in identical copies, an account with its rivals, and an intervention on the variable that account names.\" [2611.28405v1.pdf p.14]\n- For a state induced by rewards, \"one control separates a process shared with people from a character strengthened by the rewards. That control is the same protocol on a model never trained on language, which has no character to strengthen.\" [2611.28405v1.pdf p.14]",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs",
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 8640,
+   "first_audio_ms": 2136,
+   "total_ms": 10397,
+   "cost_usd": 0.003688,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.28405v1.pdf p.1",
+    "2611.28405v1.pdf p.14",
+    "2611.28405v1.pdf p.12",
+    "2611.28405v1.pdf p.8",
+    "2611.28405v1.pdf p.6",
+    "2611.28405v1.pdf p.7",
+    "2611.28405v1.pdf p.11"
+   ],
+   "error": null
+  },
+  {
+   "id": "h30",
+   "type": "heldout",
+   "question": "What kind of estimator specifically accounts for the association between pairs that have a common participant?",
+   "gold": "dyadic estimator",
+   "correct": false,
+   "why": "missing ['dyadic estimator (4)']",
+   "say": "A dyadic cluster-robust estimator accounts for dependence between pairs that share a participant; it is equivalent to two-way clustering on senders and receivers.",
+   "show": "The **dyadic cluster-robust estimator** sums score cross-products over all dyad pairs sharing at least one actor, corresponding to two-way clustering on senders and receivers. [2611.34219v1.pdf p.9]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 5870,
+   "first_audio_ms": 5870,
+   "total_ms": 6456,
+   "cost_usd": 0.000582,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34219v1.pdf p.9"
+   ],
+   "error": null
+  },
+  {
+   "id": "h31",
+   "type": "heldout",
+   "question": "What happens to the stock performance pattern when researchers remove the portion of the MAX metric linked to social trust?",
+   "gold": "the anomaly vanishes",
+   "correct": true,
+   "why": "",
+   "say": "When researchers remove the portion of MAX correlated with social trust, the MAX effect disappears: lottery-like stocks no longer exhibit the same underperformance pattern, indicating that the pattern is closely linked to the trust-related component of MAX.",
+   "show": "Researchers construct an orthogonalized MAX measure by removing the component correlated with the social trust index (TRUST). When this measure is used to sort portfolios, the MAX effect disappears, suggesting that the underperformance of lottery-like stocks is closely linked to the trust-related component of MAX. [2611.27020v1.pdf p.6]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4498,
+   "first_audio_ms": 4498,
+   "total_ms": 4548,
+   "cost_usd": 0.001108,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27020v1.pdf p.6"
+   ],
+   "error": null
+  },
+  {
+   "id": "h32",
+   "type": "heldout",
+   "question": "How much did the new hierarchical framework improve Span F1 performance for the Llama model over the ORPO baseline?",
+   "gold": "2.24 percentage points",
+   "correct": true,
+   "why": "",
+   "say": "For Llama-3.1-8B, the EPPC-CARE hierarchical framework improved Span F1 by 2.24 percentage points over the ORPO baseline.",
+   "show": "EPPC-CARE improved Span F1 by **2.24 percentage points** over ORPO for Llama-3.1-8B, and Triplet F1 by 2.25 points over SimPO [2611.34539v1.pdf p.8]. The same comparison is repeated in the discussion: \"For Llama-3.1-8B, it also exceeded the previously reported prompting, preference-optimization, and robustness-oriented baselines, improving Span F1 by 2.24 percentage points over ORPO and Triplet F1 by 2.25 points over SimPO\" [2611.34539v1.pdf p.13].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2713,
+   "first_audio_ms": 2713,
+   "total_ms": 2974,
+   "cost_usd": 0.000799,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34539v1.pdf p.8",
+    "2611.34539v1.pdf p.13"
+   ],
+   "error": null
+  },
+  {
+   "id": "h33",
+   "type": "heldout",
+   "question": "How many total configurations were tested when evaluating phase prediction across various block sizes?",
+   "gold": "46 configurations",
+   "correct": true,
+   "why": "",
+   "say": "A total of 46 configurations were tested.",
+   "show": "46 configurations in total were tested across block sizes m = 3–10, with two Haar-random targets per size. [2611.34384v1.pdf p.8]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3662,
+   "first_audio_ms": 3662,
+   "total_ms": 3778,
+   "cost_usd": 0.000857,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34384v1.pdf p.8"
+   ],
+   "error": null
+  },
+  {
+   "id": "h34",
+   "type": "heldout",
+   "question": "Which specific relabelling technique for network regression models is advised for general application due to its high resilience against variance fluctuations?",
+   "gold": "unweighted predictor permutation",
+   "correct": true,
+   "why": "",
+   "say": "Unweighted predictor permutation is recommended for general use because it is the most robust to variability in the weights and to the relationship between weights and error variance.",
+   "show": "The advised technique is **unweighted predictor permutation**. It is recommended for general use because it is the most robust to variability in the weights and to the relationship between weights and error variance. The paper notes that the DSP procedure corresponds to this approach because its OLS residualization is unweighted and the resulting residual array is relabelled directly. [2611.34219v1.pdf p.8]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 7495,
+   "first_audio_ms": 7495,
+   "total_ms": 8460,
+   "cost_usd": 0.000402,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34219v1.pdf p.8"
+   ],
+   "error": null
+  },
+  {
+   "id": "h35",
+   "type": "heldout",
+   "question": "In the predator-prey simulation for testing the cephalopod's memory model, how large was the grid layout used?",
+   "gold": "12x12 grid",
+   "correct": true,
+   "why": "",
+   "say": "The predator-prey scenario used a 12 by 12 grid world, divided into 9 regions, with a 6 hour duration per day.",
+   "show": "The predator-prey environment was created with three objects (crab, shrimp, predator), a 6 hour duration, and a **12x12 grid** [2611.28409v1.pdf p.5]. The grid is divided into 9 regions (Regions 0–8), with the octopus starting at the top (x=6, y=0) of Region 1 [2611.28409v1.pdf p.5].\n\nFor contrast, the separate episodic-like memory scenario used an 8x8 grid world [2611.28409v1.pdf p.4].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3278,
+   "first_audio_ms": 3278,
+   "total_ms": 3373,
+   "cost_usd": 0.001154,
+   "web_cost_usd": 0.0,
+   "citations": [],
+   "error": null
+  },
+  {
+   "id": "h36",
+   "type": "heldout",
+   "question": "At what speed does the liquid move through the sample cell during the transient-lens detection tests?",
+   "gold": "28 ml/min",
+   "correct": true,
+   "why": "",
+   "say": "In the transient-lens experiments the sample is pumped continuously through the flow cell at a flow rate of 28 ml/min using a peristaltic pump (Masterflex C/L 77122-24); the paper does not state a linear speed in mm/s.",
+   "show": "The document gives the flow rate rather than a linear velocity:\n\n- \"The sample is continuously flowed through the flow cell using a peristaltic pump (Masterflex C/L 77122-24) at a flow rate of 28 ml/min.\" [2611.34361v1.pdf p.7]\n- The cell is a \"200 µm path-length flow cell\" containing an aqueous solution of phloxine B [2611.34361v1.pdf p.7]\n- The flow rate is what sets the modulation contrast: \"In the current experimental setting, contrast is ensured by the sample flow rate,\" with the pump flow \"sufficient to displace the heated sample volume from the pump excitation region within a single ON–OFF modulation cycle\" (10 kHz modulation, 50 µs ON / 50 µs OFF windows) [2611.34361v1.pdf p.6]\n\nNo linear flow speed (e.g. mm/s) is given in the document, and the flow-cell cross-sectional area needed to derive one is not specified.",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 13210,
+   "first_audio_ms": 2773,
+   "total_ms": 13785,
+   "cost_usd": 0.00257,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34361v1.pdf p.7",
+    "2611.34361v1.pdf p.6"
+   ],
+   "error": null
+  },
+  {
+   "id": "h37",
+   "type": "heldout",
+   "question": "What two methods are suggested for estimating the local curve slope?",
+   "gold": "Density ratios and pooled outcome ranks",
+   "correct": true,
+   "why": "",
+   "say": "The two methods are a density-ratio-based estimator and an estimator that uses only pooled outcome ranks.",
+   "show": "The paper proposes two estimators of the unknown local ROC slope: one based on density ratios and the other using only pooled outcome ranks. [2611.34057v1.pdf p.3]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 7140,
+   "first_audio_ms": 7140,
+   "total_ms": 7175,
+   "cost_usd": 0.000547,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34057v1.pdf p.3"
+   ],
+   "error": null
+  },
+  {
+   "id": "h38",
+   "type": "heldout",
+   "question": "How many total data points are included in the rural Colombian territorial peace survey panels?",
+   "gold": "5,032 observations",
+   "correct": false,
+   "why": "missing ['5,032 observations']",
+   "say": "The Colombian territorial peace study's estimation sample contains 12,466 respondents in 66 municipalities across four survey waves (2005, 2011, 2017 and 2023), spread over 238 municipality–wave cells, of which 195 have both rural and urban respondents. Details are on the screen.",
+   "show": "**Total data points: 12,466 respondents** [2611.26882v1.pdf p.9]\n\n| Wave | Covered: Rural | Covered: Urban | Covered Total N | Covered Munic. | Comparison Total N | Comparison Munic. |\n|---|---|---|---|---|---|---|\n| 2005 | 395 | 358 | 753 | 19 | 2272 | 38 |\n| 2011 | 356 | 396 | 752 | 19 | 2276 | 38 |\n| 2017 | 397 | 455 | 852 | 22 | 2336 | 40 |\n| 2023 | 338 | 518 | 856 | 22 | 2369 | 40 |\n| **Total** | 1,486 | 1,727 | **3,213** | — | **9,253** | — |\n\nCovered + comparison = 3,213 + 9,253 = **12,466 respondents** [2611.26882v1.pdf p.32]\n\nOther coverage facts:\n- 66 municipalities in the estimation sample across all four waves; 22 municipalities are covered by both PDET and CITREP [2611.26882v1.pdf p.9]\n- 238 municipality–wave cells in total; both rural and urban respondents are observed in 195 of them, including 80 of the 82 cells in jointly covered municipalities [2611.26882v1.pdf p.9]\n- The 1997 wave is excluded from the estimation sample [2611.26882v1.pdf p.32]\n- The 167 municipalities assigned to peace constituencies are not all surveyed; only 22 are sampled in both 2017 and 2023, so representativeness for all 167 is not established [2611.26882v1.pdf p.42] [2611.26882v1.pdf p.8]\n\nNote: the attached picture is from a different paper (Figure IA1, geographic permutation placebo test, [2611.27020v1.pdf p.85]) and does not relate to the Colombian survey panels.",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 10048,
+   "first_audio_ms": 2661,
+   "total_ms": 10947,
+   "cost_usd": 0.002778,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.26882v1.pdf p.9",
+    "2611.26882v1.pdf p.32",
+    "2611.26882v1.pdf p.42",
+    "2611.26882v1.pdf p.8"
+   ],
+   "error": null
+  },
+  {
+   "id": "h39",
+   "type": "heldout",
+   "question": "Which specific parts of corporate financial reports do researchers analyze to locate mentions of artificial intelligence?",
+   "gold": "business section and management discussion",
+   "correct": true,
+   "why": "",
+   "say": "Researchers read the business section, which is Item 1 of the Form 10-K, and management's discussion and analysis, which is Item 7 of the Form 10-K and Part I, Item 2 of the Form 10-Q. They then scan the sentences in those sections for AI terms such as \"artificial intelligence,\" \"machine learning,\" \"generative AI,\" or \"large language model,\" while excluding risk-factor sections, forward-looking statements, risk language, and boilerplate text.",
+   "show": "Researchers analyze two parts of corporate filings for AI mentions [2611.27210v2.pdf p.13]:\n\n| Part of the report | Filing location |\n|---|---|\n| Business section | Item 1 of Form 10-K |\n| Management's discussion and analysis | Item 7 of Form 10-K; Part I, Item 2 of Form 10-Q |\n\nMethod details:\n- Sentences containing an AI term are identified, such as \"artificial intelligence,\" \"machine learning,\" \"generative AI,\" or \"large language model\" [2611.27210v2.pdf p.13].\n- An **agentic mention** is a sentence containing a term for AI agents or agentic AI, such as \"agentic,\" \"AI agent,\" or \"autonomous agent\" [2611.27210v2.pdf p.13].\n- An **AI deployment mention** is a sentence in which a word of use or adoption — \"use,\" \"deploy,\" \"implement,\" or \"adopt\" — appears within 80 characters of an AI term [2611.27210v2.pdf p.13].\n- Both measures exclude sentences in risk-factor sections and forward-looking statements, sentences with risk language, and boilerplate text; AI deployment mentions also exclude sentences mentioning regulation or competitors [2611.27210v2.pdf p.14].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2153,
+   "first_audio_ms": 2153,
+   "total_ms": 2793,
+   "cost_usd": 0.000731,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27210v2.pdf p.13",
+    "2611.27210v2.pdf p.14"
+   ],
+   "error": null
+  },
+  {
+   "id": "h40",
+   "type": "heldout",
+   "question": "How do researchers define the overall impact of eliminating a specific health hazard on population health decline?",
+   "gold": "The change in morbidity gap when a risk factor is eliminated",
+   "correct": false,
+   "why": "missing ['GO −GR']",
+   "say": "Researchers call this the “deletion effect”: the net change in the morbidity gap when a specific cause or risk factor is removed from a counterfactual life table. It combines the morbidity component—the change in years lived with disability—with the mortality component—the change in life expectancy from added survival—so extra years lived with disability can offset part of the apparent health gain.",
+   "show": "Researchers define the overall impact of eliminating a health hazard as the **deletion effect**: the change in the morbidity gap (MG) between the observed population and a counterfactual population with that cause or risk factor deleted. It has two components:\n\n- **Morbidity component (Γmb):** the change in years lived with disability, reflecting the health loss removed along with the hazard.\n- **Mortality component (Γmt):** the change in life expectancy from the extra years of survival that removing the hazard produces.\n\nThe deletion effect is the sum of these components. For example, in one case Γmb was 1.08 years and Γmt was −",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 16812,
+   "first_audio_ms": 4069,
+   "total_ms": 17092,
+   "cost_usd": 0.003078,
+   "web_cost_usd": 0.0,
+   "citations": [],
+   "error": null
+  },
+  {
+   "id": "h41",
+   "type": "heldout",
+   "question": "In the simulation assessing cephalopod autobiographical recollection, how long must the creature wait before it can consume its favorite meal?",
+   "gold": "3 hours",
+   "correct": true,
+   "why": "",
+   "say": "In the episodic-like memory simulation, the octopus must wait three hours before its preferred food, the shrimp, becomes available — during phase 2 the shrimp is only rewarded at hour 3, while the crab is available every hour.",
+   "show": "**Three hours.** In the episodic-like memory scenario, the octopus agent first learns where the crab and shrimp are (phase 1), then learns that the shrimp — its preferred food — is only available after a 3 hour delay (phase 2) [2611.28409v1.pdf p.3].\n\n- \"During phase 1, the shrimp is available every hour. During phase 2, the shrimp is only available during hour 3.\" [2611.28409v1.pdf p.4]\n- \"In the second phase, the crab is always available, but the shrimp location is only rewarded after 3 hours.\" [2611.28409v1.pdf p.4]\n- The simulation ran for 200 days, each day lasting 3 hours, with an hour equal to 100 simulation time steps [2611.28409v1.pdf p.4]\n- Behaviourally, the episodic memory model \"tended to choose crabs if one hour had passed and shrimp if three hours had passed\" [2611.28409v1.pdf p.6]\n\n(Note: in the separate predator-prey scenario, the shrimp is available from hour 2 to hour 5 [2611.28409v1.pdf p.5].)",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 20187,
+   "first_audio_ms": 18103,
+   "total_ms": 20628,
+   "cost_usd": 0.00137,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.28409v1.pdf p.3",
+    "2611.28409v1.pdf p.4",
+    "2611.28409v1.pdf p.6"
+   ],
+   "error": null
+  },
+  {
+   "id": "h42",
+   "type": "heldout",
+   "question": "Which online repository hosts the image collection of plant varieties published in 2020 by S. Gupta?",
+   "gold": "Kaggle",
+   "correct": true,
+   "why": "",
+   "say": "The image collection is hosted on Kaggle.",
+   "show": "Kaggle — S. Gupta, *Flowers Dataset* (2020): https://www.kaggle.com/datasets/imsparsh/flowers-dataset [2611.34059v1.pdf p.18]",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 5505,
+   "first_audio_ms": 2787,
+   "total_ms": 5784,
+   "cost_usd": 0.001032,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34059v1.pdf p.18",
+    "https://www.kaggle.com/datasets/imsparsh/flowers-dataset"
+   ],
+   "error": null
+  },
+  {
+   "id": "h43",
+   "type": "heldout",
+   "question": "Where did the patient-provider messages used for this clinical communication study originate?",
+   "gold": "Yale New Haven Hospital",
+   "correct": true,
+   "why": "",
+   "say": "The messages came from the patient portal of Yale New Haven Hospital, through a de-identified benchmark of secure patient–provider messages.",
+   "show": "The study used an existing de-identified benchmark derived from secure patient–provider messages collected at Yale New Haven Hospital [2611.34539v1.pdf p.15]. The corpus contained 867 annotated messages from the patient portal of a single health system [2611.34539v1.pdf p.4].",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 5860,
+   "first_audio_ms": 2051,
+   "total_ms": 6263,
+   "cost_usd": 0.000596,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34539v1.pdf p.15",
+    "2611.34539v1.pdf p.4"
+   ],
+   "error": null
+  },
+  {
+   "id": "h44",
+   "type": "heldout",
+   "question": "What percentage of resource savings does the BI approach achieve over the NB spectral budget?",
+   "gold": "29.3 percent",
+   "correct": false,
+   "why": "missing ['29.3%']",
+   "say": "The BI approach achieves 74.8% resource savings over the NB spectral budget for the same 30° linear rotation.",
+   "show": "The BI sheet requires **74.8% less minimum effective susceptibility** than the NB approach for exactly the same rotation. [2611.34146v1.pdf p.5]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4856,
+   "first_audio_ms": 4856,
+   "total_ms": 5056,
+   "cost_usd": 0.001191,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34146v1.pdf p.5"
+   ],
+   "error": null
+  },
+  {
+   "id": "h45",
+   "type": "heldout",
+   "question": "How many theoretical inquiries does the analytical portion of the study cover regarding event reconstruction?",
+   "gold": "Three",
+   "correct": true,
+   "why": "",
+   "say": "The theoretical analysis addresses three questions: when different within-interval censoring allocations lead to the same event reconstruction, an explicit count of the possible within-interval censoring patterns that satisfy a fixed interval-level censoring total, and how to distinguish variation caused by within-interval censoring from other sources of variation.",
+   "show": "The theoretical analysis addresses **three** questions [2611.34326v1.pdf p.11]:\n\n1. When do different within-interval censoring allocations lead to the same event reconstruction?\n2. An explicit count of the possible within-interval censoring patterns that satisfy a fixed interval-level censoring total.\n3. How to distinguish variation caused by within-interval censoring from other sources of variation.\n\n[2611.34326v1.pdf p.11]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2654,
+   "first_audio_ms": 2654,
+   "total_ms": 3120,
+   "cost_usd": 0.001037,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34326v1.pdf p.11"
+   ],
+   "error": null
+  },
+  {
+   "id": "h46",
+   "type": "heldout",
+   "question": "In the statistical model for Colombian regional peace analysis, what does the term represented by the Greek letter pi with subscript tau measure?",
+   "gold": "Additional shift in the countryside versus city disparity",
+   "correct": false,
+   "why": "missing ['additional change in the rural–urban gap']",
+   "say": "In the Colombian peace paper's triple-difference event study, π with subscript tau is the event-study coefficient on the rural-residence × constituency-coverage × wave indicator interaction, so it measures how much the rural–urban engagement gap changed in covered municipalities (PDET plus CITREP) relative to comparison municipalities in that wave, using 2017 as the base year. A positive π₂₀₂₃ means the gap rose more, or fell less, in covered municipalities — a relative rural gain — while a negative value means the reverse and zero means no additional gap change rather than unchanged engagement. Details are on the screen.",
+   "show": "**What π_τ measures**\n\nIn the baseline triple-difference event study of *The Rural Margin of Territorial Peace: Within-Municipality Evidence from Colombia*:\n\nY_imt = α_mt + Σ_{τ≠2017} π_τ (R_i × T_m × 1{t=τ}) + Σ_{τ≠2017} ρ_τ (R_i × 1{t=τ}) + γ_m R_i + X′_i θ + ε_imt  (1) [2611.26882v1.pdf p.11]\n\n- π_τ is the coefficient on the interaction of rural residence (R_i), constituency coverage (T_m) and the wave indicator for year τ, i.e. the **differential change in the rural–urban engagement gap between covered and comparison municipalities in wave τ, relative to the 2017 reference wave** [2611.26882v1.pdf p.11] [2611.26882v1.pdf p.12].\n- The coefficient of interest is **π₂₀₂₃** [2611.26882v1.pdf p.12].\n- With gaps defined as rural minus urban outcomes: a **positive** value means the gap rises more, or falls less, in covered municipalities than in comparison municipalities between 2017 and 2023 (a relative rural gain); a **negative** value indicates the reverse; a **zero** coefficient means no additional gap change, not unchanged engagement [2611.26882v1.pdf p.12].\n- For the standardized indices, magnitudes are in **standard deviations of the outcome in the 2011 rural comparison group**, not percentage or percentage-point changes; the contrast can reflect rural or urban movements and does not by itself measure an absolute change in rural outcomes [2611.26882v1.pdf p.12].\n- The pre-reform coefficients **π₂₀₀₅ and π₂₀₁₁** give the joint pre-trend test H₀: π₂₀₀₅ = π₂₀₁₁ = 0 [2611.26882v1.pdf p.12].\n- Causal interpretation of π₂₀₂₃ requires that, absent the reforms, rural–urban engagement gaps would have evolved in parallel in covered and comparison municipalities (parallel-trends restriction for the gap) [2611.26882v1.pdf p.13].\n\n**Note:** the two attached images are from unrelated papers (a placebo-test figure in *Trust and Lottery-Related Anomalies* [2611.27020v1.pdf p.85] and the AI-GODT pipeline schematic in *Gradient Optical Diffraction Tomography Using Deep Learning–Assisted Amplitude Estimation* [2611.34059v1.pdf p.4]); neither contains the π_τ term.",
+   "tools": [
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 3,
+   "first_say_ms": 9525,
+   "first_audio_ms": 2968,
+   "total_ms": 10537,
+   "cost_usd": 0.002141,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.26882v1.pdf p.11",
+    "2611.26882v1.pdf p.12",
+    "2611.26882v1.pdf p.13"
+   ],
+   "error": null
+  },
+  {
+   "id": "h47",
+   "type": "heldout",
+   "question": "In the computer simulation about marine animal foraging, how many points were given for eating the favored shrimp snack?",
+   "gold": "4",
+   "correct": false,
+   "why": "missing ['reward was 4']",
+   "say": "Eating the shrimp earned 4.0 points.",
+   "show": "Eating the shrimp earned **4.0 points**. [2611.28409v1.pdf p.4]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4177,
+   "first_audio_ms": 4177,
+   "total_ms": 4178,
+   "cost_usd": 0.001074,
+   "web_cost_usd": 0.0,
+   "citations": [],
+   "error": null
+  },
+  {
+   "id": "h48",
+   "type": "heldout",
+   "question": "Which database was used to gather daily equity returns for calculating variables like market beta and maximum daily returns in the financial study?",
+   "gold": "Center for Research in Security Prices",
+   "correct": true,
+   "why": "",
+   "say": "The study used the Center for Research in Security Prices (CRSP) database for daily stock returns.",
+   "show": "Daily stock returns from the Center for Research in Security Prices (CRSP) were used to calculate maximum daily returns (MAX) and market beta (BETA). [2611.27020v1.pdf p.11]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3601,
+   "first_audio_ms": 3601,
+   "total_ms": 3602,
+   "cost_usd": 0.000815,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27020v1.pdf p.11"
+   ],
+   "error": null
+  },
+  {
+   "id": "h49",
+   "type": "heldout",
+   "question": "What type of analysis assists in finding where the deficiency is located?",
+   "gold": "Word-level diagnostics",
+   "correct": true,
+   "why": "",
+   "say": "Word-level diagnostics — a word-level analysis of scores and nominations — is the type of analysis that helps locate where the deficiency lies, since informative scores that never make the top ten point to candidates whose cross-candidate ranking is at fault. In the AliceAI report, error analysis on HardMultiQA similarly pinpointed specialized professional domains as an area for improvement.",
+   "show": "- \"Word-level diagnostics help locate this gap. Informative scores with no nominations identify candidates whose cross-candidate ranking deserves investigation before concluding that their representation lacks useful information.\" [2611.34686v1.pdf p.7]\n- \"A diagnostic distinction between separation and retrieval. Word-level analysis identifies informative scores that fail in the shared candidate ranking… giving a way to diagnose decoding failures beyond aggregate accuracy.\" [2611.34686v1.pdf p.2]\n- \"Error analysis on HardMultiQA highlighted specialized professional domains as an important area for improvement.\" [2611.34529v1.pdf p.9]",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 15061,
+   "first_audio_ms": 3511,
+   "total_ms": 15338,
+   "cost_usd": 0.002763,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34686v1.pdf p.7",
+    "2611.34686v1.pdf p.2",
+    "2611.34529v1.pdf p.9"
+   ],
+   "error": null
+  },
+  {
+   "id": "h50",
+   "type": "heldout",
+   "question": "How does swapping entire graphs of identical dimensions impact the symmetry group in this regression method?",
+   "gold": "It can expand the group by up to G factorial.",
+   "correct": false,
+   "why": "missing ['enlarge the group by at most G!']",
+   "say": "In the Poisson network regression permutation test, the relabelling applied within each network — the same permutation to rows and columns — is the largest group that maps the set of dyads onto itself, and it is what makes the test valid as a stratified permutation test. Swapping entire networks of equal size would enlarge that group by at most G!, but it would only be legitimate if the networks were exchangeable in the relabelled array, which fails as soon as the networks differ in the distribution of the covariates. If the networks have unequal sizes, the argument still holds and only the weighting changes. Details are on the screen.",
+   "show": "**Swapping whole networks vs. relabelling within networks** [2611.34219v1.pdf p.42]\n\n| Aspect | Effect of exchanging whole networks of equal size |\n|---|---|\n| Group size | Enlarges the permutation group by at most G! |\n| Validity condition | Requires the networks to be exchangeable in the relabelled array — \"which fails as soon as they differ in the distribution of the covariates\" |\n| Unequal sizes | \"Unequal sizes leave the argument intact and change the weighting\" |\n\n**Baseline group used in the method:** \"The relabelling within networks, with the same permutation applied to rows and columns, is the largest group that maps the set of dyads onto itself, and the test is valid as a stratified permutation test when actors are exchangeable within a network under the null, the coefficients are common across networks, and no actor belongs to more than one network.\" [2611.34219v1.pdf p.42]\n\n**Related weighting/size facts:** \"A network contributes n_g(n_g − 1) dyads to the score and the actor-level part of κ grows with n_g − 2, so the pooled statistic and the dyadic variance are governed by the largest networks, and the reference reproduces each network's dependence separately.\" [2611.34219v1.pdf p.42]\n\n**Scope note:** Networks that share actors (multiplex or repeated observations) \"require one permutation applied to every network and a variance that clusters across networks on the same actor, and lie outside our results.\" [2611.34219v1.pdf p.42]",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 8244,
+   "first_audio_ms": 1932,
+   "total_ms": 9068,
+   "cost_usd": 0.002224,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34219v1.pdf p.42"
+   ],
+   "error": null
+  },
+  {
+   "id": "h51",
+   "type": "heldout",
+   "question": "What is the lowest possible spectral cost for an NB representative as tiny rotations approach zero?",
+   "gold": "two",
+   "correct": false,
+   "why": "missing ['BNB \\n\\nmin = 2']",
+   "say": "For an NB sheet, the minimum spectral budget stays at B NB min = 2 as the rotation angle θ approaches zero through nonzero rotations, because the symmetry constraint forces the two linear input channels to acquire a relative phase of π, making the representative half-wave-like. Only at the exact identity does the constraint release and the minimum drop to zero, since a transparent sheet becomes admissible.",
+   "show": "- \"Its minimum spectral budget therefore remains B^NB_min = 2 as θ → 0 through nonzero rotations. At the exact identity, however, the symmetry constraint no longer fixes the relative phase; the transparent sheet becomes admissible and the minimum drops to zero.\" [2611.34146v1.pdf p.6]\n- Reason: \"two linear input channels acquire a relative phase of π, even when the prescribed rotation angle is arbitrarily small. In this sense the NB representative is half-wave-like, with a finite retardance whose principal axes change with θ.\" [2611.34146v1.pdf p.6]\n- Contrast: BI sheets \"avoid this constraint because magnetoelectric coupling permits a nonsymmetric forward transmission. Their phase-optimal representatives can approach the identity transmission and zero susceptibility as θ → 0.\" [2611.34146v1.pdf p.6",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3052,
+   "first_audio_ms": 3052,
+   "total_ms": 3616,
+   "cost_usd": 0.000756,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34146v1.pdf p.6"
+   ],
+   "error": null
+  },
+  {
+   "id": "h52",
+   "type": "heldout",
+   "question": "Which specific AI models are primarily linked to shifts in employment ad trends according to the robustness evaluations?",
+   "gold": "closed-weight frontier models",
+   "correct": true,
+   "why": "",
+   "say": "The robustness checks point to closed-weight frontier models — OpenAI's GPT, Anthropic's Claude and Google's Gemini — rather than open-weight models like Meta's Llama: posting growth is mainly associated with exposure to closed-weight frontier agentic token consumption, while open-weight models have limited predictive power. The event study is tied specifically to Anthropic's September 2025 release of Claude Code 2.0, after which firms with higher pre-release agentic exposure saw lower posting growth every month from October 2025. Details are on the screen.",
+   "show": "**Models linked to employment-ad (posting) trends in the robustness evaluations**\n\n| Evidence | Finding | Source |\n|---|---|---|\n| Open vs. closed weight split | \"there is limited predictive power for changes in job postings to the exposure of aggregate AI agentic token consumption of open-weight models, and thus changes in job postings are mainly associated with exposures to aggregate AI agentic consumption of closed-weight frontier models\" | [2611.27210v2.pdf p.5] |\n| Model universe on the platform | Closed-weight models such as OpenAI's GPT, Anthropic's Claude, and Google's Gemini, vs. open-weight models such as Meta's Llama | [2611.27210v2.pdf p.6] |\n| Event-study anchor model | September 2025 release of **Claude Code 2.0** (Anthropic), \"which significantly expanded the capabilities of AI agents\" | [2611.27210v2.pdf p.4] |\n| Post-release effect | Lower posting growth for firms with higher agentic betas in every month from October 2025; 4.73 percent lower posting growth over six months and 4.33 percent over nine months (both significant at the 1 percent level) | [2611.27210v2.pdf p.4] |\n| Broad AI exposure | No statistically significant relation between broad AI realized consumption exposure and subsequent job posting growth once agentic exposure is controlled for | [2611.27210v2.pdf p.1] |\n\n**Other robustness checks (not model-specific):** results hold across beta-estimation windows of 20 to 34 weeks and under alternative factor models (Fama–French three-factor, Carhart four-factor, Fama–French five-factor); quantile regressions show lower posting growth at the bottom, middle, and top of the conditional distribution [2611.27210v2.pdf p.5]. The negative relation is nationwide across the four Census regions [2611.27210v2.pdf p.29].\n\n*Note: the attached picture is from a different paper (Trust and Lottery-Related Anomalies, Figure IA1 geographic permutation placebo test) and contains no information about AI models or job postings.*",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 12544,
+   "first_audio_ms": 2861,
+   "total_ms": 14328,
+   "cost_usd": 0.002951,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27210v2.pdf p.5",
+    "2611.27210v2.pdf p.6",
+    "2611.27210v2.pdf p.4",
+    "2611.27210v2.pdf p.1",
+    "2611.27210v2.pdf p.29"
+   ],
+   "error": null
+  },
+  {
+   "id": "h53",
+   "type": "heldout",
+   "question": "What are the specific percentages for containment breakdown in the three blocked time segments according to the bar graph?",
+   "gold": "4.5, 2.0, and 2.5 percent",
+   "correct": true,
+   "why": "",
+   "say": "In the bar graph of containment failure rates, the right-censored case has a failure rate of 0%, while the three interval-censored replications break down in 4.5% of datasets for Interval 1, 2.0% for Interval 2, and 2.5% for Interval 3. Details are on the screen.",
+   "show": "| Case | Containment failure rate |\n|---|---|\n| Right-censored | 0% |\n| Interval 1 | 4.5% |\n| Interval 2 | 2.0% |\n| Interval 3 | 2.5% |\n\n- Figure S2 alt text: \"Bar chart of failure rates in per cent, which are zero for right-censored data and 4.5, 2.0 and 2.5 for the three interval-censored replications.\" [2611.34045v1.pdf p.25]\n- Text: \"Across three replications of 200 datasets of six to eight observations it failed in 2 to 4.5% of datasets, with a worst violation of 0.0278, always on the lower side, while for right-censored data it contained the Kaplan–Meier estimator in 300 of 300 datasets.\" [2611.34045v1.pdf p.24",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 6307,
+   "first_audio_ms": 3448,
+   "total_ms": 6365,
+   "cost_usd": 0.001578,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34045v1.pdf p.25"
+   ],
+   "error": null
+  },
+  {
+   "id": "h54",
+   "type": "heldout",
+   "question": "What alternative analytical technique does transient-lens detection complement due to how it measures dissipated light energy?",
+   "gold": "fluorescence spectroscopy",
+   "correct": true,
+   "why": "",
+   "say": "Transient-lens detection complements fluorescence spectroscopy: fluorescence measures the fraction of absorbed energy released radiatively, whereas transient-lens detection measures energy dissipated nonradiatively.",
+   "show": "Transient-lens detection complements **fluorescence spectroscopy** because fluorescence probes the fraction of absorbed energy released radiatively, while transient-lens detection detects the energy dissipated nonradiatively. [2611.34361v1.pdf p.1]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 10936,
+   "first_audio_ms": 10936,
+   "total_ms": 11983,
+   "cost_usd": 0.00106,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34361v1.pdf p.1"
+   ],
+   "error": null
+  },
+  {
+   "id": "h55",
+   "type": "heldout",
+   "question": "What primary factor causes amplitude variations during optical tomography when examining thick biological specimens?",
+   "gold": "sample defocusing",
+   "correct": true,
+   "why": "",
+   "say": "Sample defocusing is the primary factor; amplitude variations become more pronounced as sample features move farther from the focal plane, which is especially important for thick specimens.",
+   "show": "The primary factor is **sample defocusing**. Although increased sample thickness, scattering, or absorption can induce significant amplitude variations, defocusing is the main source addressed in this work. Defocus-induced variations increase with a feature’s distance from the focal plane. [2611.34059v1.pdf p.10]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4913,
+   "first_audio_ms": 4913,
+   "total_ms": 5095,
+   "cost_usd": 0.001079,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34059v1.pdf p.10"
+   ],
+   "error": null
+  },
+  {
+   "id": "h56",
+   "type": "heldout",
+   "question": "In a simulation study on survival analysis with exponential events, what percentage of data points are classified as left-censored under the design where no values are exact?",
+   "gold": "41 percent",
+   "correct": false,
+   "why": "missing ['41%']",
+   "say": "I could not confirm that percentage from the documents. The closest design I found — in the interval-censored predictive inference paper — has half the observations exact, with uniform values on (0, 10) and interval widths uniform",
+   "show": "I could not confirm that percentage from the documents. The closest design I found — in the interval-censored predictive inference paper — has half the observations exact, with uniform values on (0, 10) and interval widths uniform",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 12045,
+   "first_audio_ms": 2165,
+   "total_ms": 12050,
+   "cost_usd": 0.003173,
+   "web_cost_usd": 0.0,
+   "citations": [],
+   "error": null
+  },
+  {
+   "id": "h57",
+   "type": "heldout",
+   "question": "Which software platform was utilized for computing the quantitative models?",
+   "gold": "AGEOM",
+   "correct": false,
+   "why": "missing ['AGEOM']",
+   "say": "The documents don't name a specific software platform for the quantitative models. They only state that the GODT tomographic evaluation was performed with open-source code [36], based on an analogous ODT algorithm [37], and that the AI-GODT software will be made publicly available at the repository cited in [34]; the training itself was run on a laptop with an NVIDIA RTX 4080 GPU.",
+   "show": "- \"The GODT tomographic evaluation is performed using open-source code [36], based on an analogous ODT algorithm [37]\" [2611.34059v1.pdf p.4]\n- \"The software developed to estimate the missing amplitude information in AI-GODT will be made publicly available upon publication at the repository cited in [34]. The GODT reconstruction algorithm is available in [36].\" [2611.34059v1.pdf p.12]\n- \"The software and datasets are openly available to facilitate reproducibility and further development.\" [2611.34059v1.pdf p.1]\n- \"can be trained in approximately 15 minutes on a laptop equipped with an NVIDIA RTX 4080 GPU\" [2611.34059v1.pdf p.4]\n- \"The network was trained for 25 epochs using 3,200 computer-generated input–target image pairs, with an additional 400 pairs reserved for validation after each epoch. A batch size of one was used\" [2611.34059v1.pdf p.13]\n\nNote: no named platform (e.g., MATLAB, Python, Julia) appears in the excerpts; the reference [36] for the GODT reconstruction code was not available in the retrieved text.",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs",
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 32293,
+   "first_audio_ms": 3568,
+   "total_ms": 33505,
+   "cost_usd": 0.002622,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34059v1.pdf p.4",
+    "2611.34059v1.pdf p.12",
+    "2611.34059v1.pdf p.1",
+    "2611.34059v1.pdf p.13"
+   ],
+   "error": null
+  },
+  {
+   "id": "h58",
+   "type": "heldout",
+   "question": "In the neural decoding framework, what is the exact length of time covered by the brain activity recording interval for every tagged vocabulary item?",
+   "gold": "three seconds",
+   "correct": false,
+   "why": "missing ['−0.5 to +2.5 s']",
+   "say": "That is not in the documents.",
+   "show": "I searched the MEG2text technical report for the recording-interval length per tagged vocabulary item (queries on \"word onset time window\", \"MEG window length seconds\", \"recording interval for tagged vocabulary item\", \"LibriBrain100 word decoding window\"). The documents describe the task as \"given a neural event at a known word onset, rank the corresponding word among fifty candidates\" [2611.34686v1.pdf p.1] and refer to \"MEG windows\" as inputs to the encoder and readout [2611.34686v1.pdf p.2], but no explicit duration (e.g. in seconds or milliseconds) for the brain-activity interval per tagged vocabulary item is stated in the available excerpts.",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 8288,
+   "first_audio_ms": 2072,
+   "total_ms": 8559,
+   "cost_usd": 0.002089,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34686v1.pdf p.1",
+    "2611.34686v1.pdf p.2"
+   ],
+   "error": null
+  },
+  {
+   "id": "h59",
+   "type": "heldout",
+   "question": "What parameter exclusively determines the lower limit for the magneto-electric effect in the symmetric orientation group?",
+   "gold": "target rotation",
+   "correct": true,
+   "why": "",
+   "say": "The target rotation angle δ exclusively determines the lower limit, through h = 2 tan(δ/2).",
+   "show": "The magnetoelectric coupling floor is \\(B_c \\ge h\\), where \\(h = 2\\tan(\\delta/2)\\). In this symmetric-frame family, h depends only on the target rotation, not on the input or output overlaps. [2611.34146v1.pdf p.9]",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 4294,
+   "first_audio_ms": 1597,
+   "total_ms": 5408,
+   "cost_usd": 0.000545,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34146v1.pdf p.9"
+   ],
+   "error": null
+  },
+  {
+   "id": "h60",
+   "type": "heldout",
+   "question": "How closely do the survival curves match between the two methods across all test locations for the hierarchical information?",
+   "gold": "within 3.3 × 10^-16",
+   "correct": false,
+   "why": "missing ['3.3 × 10−16']",
+   "say": "They match closely: the refitted pseudo-IPD survival curves under the alternative censoring-allocation profiles track the digitized Kaplan–Meier curve almost identically across the 0–3 month interval, with only minor deviations, even though the implied censoring allocations differ visibly.",
+   "show": "The digitized Kaplan–Meier curve and the refitted pseudo-IPD curves are nearly indistinguishable throughout the 0–3 month risk-table interval of the CheckMate 067 nivolumab plus ipilimumab progression-free survival curve; the reconstructed event curves are similar across all working profiles, while the corresponding cumulative censoring allocations differ visibly [2611.34326v1.pdf p.25]. This is consistent with the general finding that similar refitted curves can occur across working profiles even when the underlying censoring and risk-set trajectories differ [2611.34326v1.pdf p.11].",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 18271,
+   "first_audio_ms": 5798,
+   "total_ms": 18597,
+   "cost_usd": 0.004298,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34326v1.pdf p.25",
+    "2611.34326v1.pdf p.11"
+   ],
+   "error": null
+  }
+ ]
+}
