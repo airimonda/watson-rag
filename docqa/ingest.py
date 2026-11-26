@@ -546,6 +546,9 @@ def json_to_text(raw):
     return "\n".join(lines)
 
 
+PDF_TABLES = os.environ.get("WATSON_PDF_TABLES") == "1"  # opt-in, see pdf_page_text
+
+
 def ingest_pdf(ctx, file_id, name, path):
     import pymupdf
 
@@ -575,10 +578,15 @@ def pdf_page_text(page):
     """Page text in reading order, with detected tables written as markdown tables."""
     import pymupdf
 
-    try:
-        tables = page.find_tables().tables
-    except Exception:
-        tables = []
+    # find_tables is off by default: on the Pi 4 it took ~1.9 s per page (45.6 s of a
+    # 46 s, 24-page PDF) while plain text took 0.015 s per page. Table text is still
+    # extracted as ordinary blocks; only the markdown table structure is lost.
+    tables = []
+    if PDF_TABLES:
+        try:
+            tables = page.find_tables().tables
+        except Exception:
+            tables = []
     rects = [pymupdf.Rect(t.bbox) for t in tables]
     items = []
     for b in page.get_text("blocks"):
@@ -802,7 +810,12 @@ def main(argv=None):
     ap.add_argument("--vision-model", default=None)
     ap.add_argument("--concurrency", type=int, default=16)
     ap.add_argument("--max-images", type=int, default=5000)
+    ap.add_argument("--pdf-tables", action="store_true",
+                    help="detect PDF tables as markdown (slow: ~2 s per page on a Pi 4)")
     a = ap.parse_args(argv)
+    if a.pdf_tables:
+        global PDF_TABLES
+        PDF_TABLES = True
     run(a.source, a.db, vision=not a.no_vision, model=a.vision_model,
         concurrency=a.concurrency, max_images=a.max_images)
 
