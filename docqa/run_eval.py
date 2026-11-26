@@ -100,6 +100,10 @@ def summarise(rows):
         "cost_usd": round(sum(r["cost_usd"] for r in rows), 4),
         "web_cost_usd": round(sum(r["web_cost_usd"] for r in rows), 4),
         "errors": sum(1 for r in rows if r["error"]),
+        "first_say_p90_ms": percentile([r["first_say_ms"] for r in rows], 90),
+        "rounds_distribution": {k: sum(1 for r in rows if r["rounds"] == k) for k in sorted({r["rounds"] for r in rows})},
+        "other_model_calls": sum(1 for r in rows for m in (r.get("timings") or {}).get("models", [])
+                                 if m and m != llm.default_model()),  # fallback model answered
     }
 
 
@@ -110,7 +114,16 @@ def print_summary(s):
     print("%-14s %4d %8d %8.0f%%" % ("ALL", s["n"], s["correct"], 100 * s["accuracy"]))
     for key in ("first_say_ms", "first_audio_ms", "total_ms", "rounds"):
         print("%-15s median %s   p95 %s" % (key, s[key]["median"], s[key]["p95"]))
+    print("first_say p90 %s, rounds %s, calls answered by another model %s" % (
+        s["first_say_p90_ms"], s["rounds_distribution"], s["other_model_calls"]))
     print("cost $%.4f (web tool $%.4f), errors %d" % (s["cost_usd"], s["web_cost_usd"], s["errors"]))
+
+
+def knobs():
+    """The general settings this run used (env vars), recorded in the output file."""
+    return {"model": llm.default_model(), "provider_sort": llm.provider_sort(),
+            "max_rounds": harness.max_rounds(), "prefetch_k": harness.prefetch_k(),
+            "reasoning_effort": llm.reasoning_effort()}
 
 
 async def run_all(db, questions, out_path, model_name):
@@ -132,6 +145,7 @@ async def run_all(db, questions, out_path, model_name):
                 "first_audio_ms": tm.get("first_audio_ms"), "total_ms": tm.get("total_ms"),
                 "cost_usd": done["cost_usd"], "web_cost_usd": done["web_cost_usd"],
                 "citations": done["citations"], "error": done["error"],
+                "timings": tm,   # rounds_ms, first_token_rounds_ms (model wait per round), models, ...
             })
             print("%s %-4s %-12s %s r=%d %s  %s%s" % (
                 "ok  " if ok else "MISS", q["id"], q["type"], "%5s ms" % tm.get("total_ms"), done["rounds"],
@@ -141,7 +155,7 @@ async def run_all(db, questions, out_path, model_name):
         summary = summarise(rows)
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
         with open(out_path, "w", encoding="utf-8") as f:
-            json.dump({"model": model_name, "summary": summary, "results": rows}, f, indent=1, ensure_ascii=False)
+            json.dump({"model": model_name, "knobs": knobs(), "summary": summary, "results": rows}, f, indent=1, ensure_ascii=False)
     print_summary(summary)
     print("wrote %s" % out_path)
     return summary

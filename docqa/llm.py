@@ -20,6 +20,7 @@ from docqa.openrouter import URL, api_key, retryable
 
 DEFAULT_MODEL = "minimax/minimax-m3.1-flash"
 FALLBACK_MODEL = "google/gemini-3.5-flash-lite"
+DEFAULT_REASONING_EFFORT = "medium"
 TRIES_PER_MODEL = 3
 
 
@@ -29,6 +30,24 @@ class LLMError(RuntimeError):
 
 def default_model():
     return os.environ.get("WATSON_LLM_MODEL") or DEFAULT_MODEL
+
+
+def reasoning_effort():
+    """How hard the model may think, sent as reasoning.effort.  WATSON_REASONING_EFFORT overrides
+    the default ("medium"); "off" asks for reasoning to be switched off (returns None).
+
+    Why not "off": minimax-m3.1-flash and gemini flash-lite refuse it ("reasoning is mandatory").
+    The client then used to drop the field, and the model reasoned without a limit: on the forced
+    final answer it often spent all of max_tokens thinking and returned nothing, so every capped
+    question paid three failed tries (~25 s) before the fallback model answered.
+    """
+    value = (os.environ.get("WATSON_REASONING_EFFORT") or DEFAULT_REASONING_EFFORT).strip().lower()
+    return None if value in ("off", "none", "false") else value
+
+
+def provider_sort():
+    """OpenRouter provider routing: "latency", "throughput" or "price"; empty = OpenRouter's default."""
+    return os.environ.get("WATSON_PROVIDER_SORT") or None
 
 
 class LLM:
@@ -79,7 +98,7 @@ class LLM:
             "usage": {"include": True},
         }
         if model not in self._no_reasoning_flag:
-            payload["reasoning"] = {"enabled": False}
+            payload["reasoning"] = {"effort": reasoning_effort()} if reasoning_effort() else {"enabled": False}
         if stream:
             payload["stream"] = True
         if tools:
@@ -87,6 +106,8 @@ class LLM:
             payload["tool_choice"] = tool_choice or "auto"
         if plugins:
             payload["plugins"] = plugins
+        if provider_sort():
+            payload["provider"] = {"sort": provider_sort()}
         return payload
 
     async def _backoff(self, attempt):
@@ -129,13 +150,13 @@ class LLM:
 
     async def _stream_once(self, payload):
         client = self._http()
+        t0 = asyncio.get_running_loop().time()  # first_token_s counts from sending the request
         async with client.stream("POST", URL, json=payload, headers=self._headers()) as resp:
             if resp.status_code != 200:
                 body = (await resp.aread()).decode("utf-8", "replace")
                 raise self._failure(resp.status_code, body)
             text, calls, cost, first = [], {}, 0.0, None
             loop = asyncio.get_running_loop()
-            t0 = loop.time()
             async for line in resp.aiter_lines():
                 if not line.startswith("data:"):  # blank keep-alives and ": OPENROUTER PROCESSING"
                     continue

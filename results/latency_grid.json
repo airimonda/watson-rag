@@ -1,0 +1,753 @@
+{
+ "A": {
+  "desc": "baseline (defaults: 4 rounds, K=8, minimax, no reasoning setting)",
+  "held": {
+   "name": "A",
+   "kind": "held",
+   "n": 60,
+   "judged": 50,
+   "strict": 38,
+   "med": 8003.5,
+   "p90": 19027,
+   "dist": {
+    "1": 25,
+    "2": 6,
+    "3": 7,
+    "4": 22
+   },
+   "cost": 0.119,
+   "err": 0,
+   "other": 1,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 4,
+    "prefetch_k": 8
+   },
+   "one_n": 25,
+   "one_ft": 3645,
+   "one_round": 3903,
+   "one_fsay": 3829
+  },
+  "scale": {
+   "name": "A",
+   "kind": "scale",
+   "n": 60,
+   "judged": 0,
+   "strict": 51,
+   "med": 9596.5,
+   "p90": 22095,
+   "dist": {
+    "1": 27,
+    "2": 5,
+    "3": 2,
+    "4": 26
+   },
+   "cost": 0.116,
+   "err": 0,
+   "other": 3,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 4,
+    "prefetch_k": 8
+   },
+   "one_n": 27,
+   "one_ft": 3949,
+   "one_round": 4364,
+   "one_fsay": 4232
+  }
+ },
+ "A2": {
+  "desc": "A again (noise)",
+  "held": {
+   "name": "A2",
+   "kind": "held",
+   "n": 60,
+   "judged": 46,
+   "strict": 38,
+   "med": 6025.0,
+   "p90": 18901,
+   "dist": {
+    "1": 26,
+    "2": 11,
+    "3": 4,
+    "4": 19
+   },
+   "cost": 0.093,
+   "err": 0,
+   "other": 2,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 4,
+    "prefetch_k": 8
+   },
+   "one_n": 26,
+   "one_ft": 3105.0,
+   "one_round": 3600.0,
+   "one_fsay": 3256.5
+  },
+  "scale": {
+   "name": "A2",
+   "kind": "scale",
+   "n": 60,
+   "judged": 0,
+   "strict": 50,
+   "med": 7280.5,
+   "p90": 23197,
+   "dist": {
+    "1": 26,
+    "2": 6,
+    "3": 4,
+    "4": 24
+   },
+   "cost": 0.127,
+   "err": 0,
+   "other": 9,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "reasoning_effort": null
+   },
+   "one_n": 26,
+   "one_ft": 2700.5,
+   "one_round": 2976.0,
+   "one_fsay": 2893.0
+  }
+ },
+ "B": {
+  "desc": "MAX_ROUNDS=2",
+  "held": {
+   "name": "B",
+   "kind": "held",
+   "n": 60,
+   "judged": 45,
+   "strict": 32,
+   "med": 5735.5,
+   "p90": 17325,
+   "dist": {
+    "1": 26,
+    "2": 34
+   },
+   "cost": 0.062,
+   "err": 0,
+   "other": 5,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 2,
+    "prefetch_k": 8
+   },
+   "one_n": 26,
+   "one_ft": 3442.0,
+   "one_round": 3923.0,
+   "one_fsay": 3538.0
+  },
+  "scale": null
+ },
+ "C": {
+  "desc": "MAX_ROUNDS=2 PREFETCH_K=12",
+  "held": {
+   "name": "C",
+   "kind": "held",
+   "n": 60,
+   "judged": 42,
+   "strict": 32,
+   "med": 5525.5,
+   "p90": 25359,
+   "dist": {
+    "1": 28,
+    "2": 32
+   },
+   "cost": 0.075,
+   "err": 0,
+   "other": 5,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 2,
+    "prefetch_k": 12
+   },
+   "one_n": 28,
+   "one_ft": 3849.0,
+   "one_round": 4249.5,
+   "one_fsay": 4020.5
+  },
+  "scale": null
+ },
+ "F1": {
+  "desc": "reasoning effort low, 4 rounds",
+  "held": {
+   "name": "F1",
+   "kind": "held",
+   "n": 60,
+   "judged": 47,
+   "strict": 32,
+   "med": 4618.0,
+   "p90": 10949,
+   "dist": {
+    "1": 29,
+    "2": 13,
+    "3": 8,
+    "4": 10
+   },
+   "cost": 0.065,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "reasoning_effort": "low"
+   },
+   "one_n": 29,
+   "one_ft": 2737,
+   "one_round": 3248,
+   "one_fsay": 2784
+  },
+  "scale": {
+   "name": "F1",
+   "kind": "scale",
+   "n": 60,
+   "judged": 0,
+   "strict": 46,
+   "med": 5569.5,
+   "p90": 15897,
+   "dist": {
+    "1": 30,
+    "2": 9,
+    "3": 4,
+    "4": 17
+   },
+   "cost": 0.075,
+   "err": 0,
+   "other": 1,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "reasoning_effort": "low"
+   },
+   "one_n": 30,
+   "one_ft": 3103.5,
+   "one_round": 3404.5,
+   "one_fsay": 3183.5
+  }
+ },
+ "F2": {
+  "desc": "effort low, 2 rounds",
+  "held": {
+   "name": "F2",
+   "kind": "held",
+   "n": 60,
+   "judged": 47,
+   "strict": 32,
+   "med": 3683.0,
+   "p90": 7231,
+   "dist": {
+    "1": 30,
+    "2": 30
+   },
+   "cost": 0.049,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 2,
+    "prefetch_k": 8,
+    "reasoning_effort": "low"
+   },
+   "one_n": 30,
+   "one_ft": 2812.5,
+   "one_round": 3105.0,
+   "one_fsay": 2901.0
+  },
+  "scale": {
+   "name": "F2",
+   "kind": "scale",
+   "n": 60,
+   "judged": 0,
+   "strict": 44,
+   "med": 3703.5,
+   "p90": 7621,
+   "dist": {
+    "1": 30,
+    "2": 30
+   },
+   "cost": 0.058,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 2,
+    "prefetch_k": 8,
+    "reasoning_effort": "low"
+   },
+   "one_n": 30,
+   "one_ft": 2963.5,
+   "one_round": 3157.5,
+   "one_fsay": 2998.0
+  }
+ },
+ "F3": {
+  "desc": "effort low, 3 rounds",
+  "held": {
+   "name": "F3",
+   "kind": "held",
+   "n": 60,
+   "judged": 49,
+   "strict": 37,
+   "med": 5331.5,
+   "p90": 10500,
+   "dist": {
+    "1": 29,
+    "2": 8,
+    "3": 23
+   },
+   "cost": 0.072,
+   "err": 0,
+   "other": 1,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 3,
+    "prefetch_k": 8,
+    "reasoning_effort": "low"
+   },
+   "one_n": 29,
+   "one_ft": 2673,
+   "one_round": 3003,
+   "one_fsay": 2743
+  },
+  "scale": {
+   "name": "F3",
+   "kind": "scale",
+   "n": 60,
+   "judged": 0,
+   "strict": 44,
+   "med": 3769.5,
+   "p90": 10355,
+   "dist": {
+    "1": 36,
+    "2": 5,
+    "3": 19
+   },
+   "cost": 0.057,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 3,
+    "prefetch_k": 8,
+    "reasoning_effort": "low"
+   },
+   "one_n": 36,
+   "one_ft": 2765.5,
+   "one_round": 2914.0,
+   "one_fsay": 2831.5
+  }
+ },
+ "G": {
+  "desc": "effort low, 2 rounds, K=12",
+  "held": {
+   "name": "G",
+   "kind": "held",
+   "n": 60,
+   "judged": 43,
+   "strict": 29,
+   "med": 3343.0,
+   "p90": 7248,
+   "dist": {
+    "1": 32,
+    "2": 28
+   },
+   "cost": 0.058,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 2,
+    "prefetch_k": 12,
+    "reasoning_effort": "low"
+   },
+   "one_n": 32,
+   "one_ft": 2525.5,
+   "one_round": 3039.0,
+   "one_fsay": 2752.5
+  },
+  "scale": null
+ },
+ "D": {
+  "desc": "effort low, 2 rounds, PROVIDER_SORT=latency",
+  "held": {
+   "name": "D",
+   "kind": "held",
+   "n": 60,
+   "judged": 47,
+   "strict": 29,
+   "med": 3053.5,
+   "p90": 6319,
+   "dist": {
+    "1": 34,
+    "2": 26
+   },
+   "cost": 0.067,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": "latency",
+    "max_rounds": 2,
+    "prefetch_k": 8,
+    "reasoning_effort": "low"
+   },
+   "one_n": 34,
+   "one_ft": 2334.0,
+   "one_round": 2564.0,
+   "one_fsay": 2386.5
+  },
+  "scale": null
+ },
+ "M2": {
+  "desc": "effort medium, 2 rounds",
+  "held": {
+   "name": "M2",
+   "kind": "held",
+   "n": 60,
+   "judged": 45,
+   "strict": 33,
+   "med": 4187.0,
+   "p90": 8298,
+   "dist": {
+    "1": 30,
+    "2": 30
+   },
+   "cost": 0.065,
+   "err": 0,
+   "other": 1,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 2,
+    "prefetch_k": 8,
+    "reasoning_effort": "medium"
+   },
+   "one_n": 30,
+   "one_ft": 2822.5,
+   "one_round": 3315.0,
+   "one_fsay": 2941.5
+  },
+  "scale": {
+   "name": "M2",
+   "kind": "scale",
+   "n": 60,
+   "judged": 0,
+   "strict": 44,
+   "med": 4536.0,
+   "p90": 9459,
+   "dist": {
+    "1": 29,
+    "2": 31
+   },
+   "cost": 0.063,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 2,
+    "prefetch_k": 8,
+    "reasoning_effort": "medium"
+   },
+   "one_n": 29,
+   "one_ft": 3194,
+   "one_round": 3280,
+   "one_fsay": 3287
+  }
+ },
+ "M4": {
+  "desc": "effort medium, 4 rounds  (CHOSEN)",
+  "held": {
+   "name": "M4",
+   "kind": "held",
+   "n": 60,
+   "judged": 50,
+   "strict": 35,
+   "med": 3814.0,
+   "p90": 12036,
+   "dist": {
+    "1": 29,
+    "2": 13,
+    "3": 6,
+    "4": 12
+   },
+   "cost": 0.071,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "reasoning_effort": "medium"
+   },
+   "one_n": 29,
+   "one_ft": 2247,
+   "one_round": 2548,
+   "one_fsay": 2420
+  },
+  "scale": {
+   "name": "M4",
+   "kind": "scale",
+   "n": 60,
+   "judged": 0,
+   "strict": 50,
+   "med": 3959.5,
+   "p90": 14223,
+   "dist": {
+    "1": 32,
+    "2": 9,
+    "3": 3,
+    "4": 16
+   },
+   "cost": 0.082,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": null,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "reasoning_effort": "medium"
+   },
+   "one_n": 32,
+   "one_ft": 2463.5,
+   "one_round": 2686.5,
+   "one_fsay": 2514.0
+  }
+ },
+ "M5": {
+  "desc": "effort medium, 4 rounds, PROVIDER_SORT=latency",
+  "held": {
+   "name": "M5",
+   "kind": "held",
+   "n": 60,
+   "judged": 52,
+   "strict": 38,
+   "med": 4679.0,
+   "p90": 10817,
+   "dist": {
+    "1": 26,
+    "2": 15,
+    "3": 5,
+    "4": 14
+   },
+   "cost": 0.084,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": "latency",
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "reasoning_effort": "medium"
+   },
+   "one_n": 26,
+   "one_ft": 2190.0,
+   "one_round": 2691.5,
+   "one_fsay": 2348.5
+  },
+  "scale": {
+   "name": "M5",
+   "kind": "scale",
+   "n": 60,
+   "judged": 0,
+   "strict": 48,
+   "med": 6797.5,
+   "p90": 16586,
+   "dist": {
+    "1": 15,
+    "2": 13,
+    "3": 1,
+    "4": 31
+   },
+   "cost": 0.097,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "minimax/minimax-m3.1-flash",
+    "provider_sort": "latency",
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "reasoning_effort": "medium"
+   },
+   "one_n": 15,
+   "one_ft": 2168,
+   "one_round": 2362,
+   "one_fsay": 2220
+  }
+ },
+ "E1": {
+  "desc": "effort low, 2 rounds, gemini-3.5-flash-lite",
+  "held": {
+   "name": "E1",
+   "kind": "held",
+   "n": 60,
+   "judged": 40,
+   "strict": 26,
+   "med": 4521.5,
+   "p90": 5748,
+   "dist": {
+    "1": 17,
+    "2": 43
+   },
+   "cost": 0.191,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "google/gemini-3.5-flash-lite",
+    "provider_sort": null,
+    "max_rounds": 2,
+    "prefetch_k": 8,
+    "reasoning_effort": "low"
+   },
+   "one_n": 17,
+   "one_ft": 2131,
+   "one_round": 2514,
+   "one_fsay": 2277
+  },
+  "scale": null
+ },
+ "E2": {
+  "desc": "effort low, 2 rounds, gemini-3.1-flash-lite",
+  "held": {
+   "name": "E2",
+   "kind": "held",
+   "n": 60,
+   "judged": 37,
+   "strict": 24,
+   "med": 2982.5,
+   "p90": 5335,
+   "dist": {
+    "1": 57,
+    "2": 3
+   },
+   "cost": 0.1,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "google/gemini-3.1-flash-lite",
+    "provider_sort": null,
+    "max_rounds": 2,
+    "prefetch_k": 8,
+    "reasoning_effort": "low"
+   },
+   "one_n": 57,
+   "one_ft": 2769,
+   "one_round": 3328,
+   "one_fsay": 2930
+  },
+  "scale": null
+ },
+ "E3": {
+  "desc": "effort low, 2 rounds, claude-haiku-5.5",
+  "held": {
+   "name": "E3",
+   "kind": "held",
+   "n": 60,
+   "judged": 44,
+   "strict": 34,
+   "med": 4905.5,
+   "p90": 8552,
+   "dist": {
+    "1": 42,
+    "2": 18
+   },
+   "cost": 0.076,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "anthropic/claude-haiku-5.5",
+    "provider_sort": null,
+    "max_rounds": 2,
+    "prefetch_k": 8,
+    "reasoning_effort": "low"
+   },
+   "one_n": 42,
+   "one_ft": 4491.0,
+   "one_round": 4673.0,
+   "one_fsay": 4553.5
+  },
+  "scale": null
+ },
+ "E4": {
+  "desc": "effort low, 2 rounds, gpt-4.1-nano",
+  "held": {
+   "name": "E4",
+   "kind": "held",
+   "n": 60,
+   "judged": 30,
+   "strict": 16,
+   "med": 4403.0,
+   "p90": 7526,
+   "dist": {
+    "1": 37,
+    "2": 23
+   },
+   "cost": 0.063,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "openai/gpt-4.1-nano",
+    "provider_sort": null,
+    "max_rounds": 2,
+    "prefetch_k": 8,
+    "reasoning_effort": "low"
+   },
+   "one_n": 37,
+   "one_ft": 3718,
+   "one_round": 4366,
+   "one_fsay": 3960
+  },
+  "scale": null
+ },
+ "E5": {
+  "desc": "effort low, 2 rounds, llama-4-scout",
+  "held": {
+   "name": "E5",
+   "kind": "held",
+   "n": 60,
+   "judged": 27,
+   "strict": 15,
+   "med": 2715.0,
+   "p90": 4166,
+   "dist": {
+    "1": 60
+   },
+   "cost": 0.057,
+   "err": 0,
+   "other": 0,
+   "knobs": {
+    "model": "meta-llama/llama-4-scout",
+    "provider_sort": null,
+    "max_rounds": 2,
+    "prefetch_k": 8,
+    "reasoning_effort": "low"
+   },
+   "one_n": 60,
+   "one_ft": 2408.0,
+   "one_round": 3598.0,
+   "one_fsay": 2715.0
+  },
+  "scale": null
+ }
+}

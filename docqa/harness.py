@@ -25,6 +25,7 @@ from docqa import llm as llm_mod
 from docqa import store
 
 MAX_ROUNDS = 4            # model calls in one answer; the last one has the tools switched off
+PREFETCH_K = 8            # chunks found with the question itself and put in the first prompt
 WALL_SECONDS = 30         # after this the next model call must answer with what it has
 TOOL_TIMEOUT = {"search_docs": 2.0, "sql": 2.0, "web": 15.0}
 RESULT_CHARS = 6000       # about 1,500 tokens per tool result
@@ -220,6 +221,25 @@ class ReplyParser:
                 break
 
 
+def _env_int(name, default):
+    """Positive int from the environment, else the default (a bad value never breaks an answer)."""
+    try:
+        v = int(os.environ.get(name, ""))
+    except ValueError:
+        return default
+    return v if v >= 1 else default
+
+
+def max_rounds():
+    """Model calls before the forced final answer: WATSON_MAX_ROUNDS or MAX_ROUNDS."""
+    return _env_int("WATSON_MAX_ROUNDS", MAX_ROUNDS)
+
+
+def prefetch_k():
+    """Pre-retrieved chunks in the first prompt: WATSON_PREFETCH_K or PREFETCH_K."""
+    return _env_int("WATSON_PREFETCH_K", PREFETCH_K)
+
+
 # ---------------------------------------------------------------- prompt pieces
 
 def label_of(hit):
@@ -398,7 +418,7 @@ async def answer(db, question, history=None, on_event=None, llm=None):
                 await _emit(on_event, {"type": "show", "delta": value})
 
     # 1. pre-retrieve (a few ms of SQLite, off the event loop)
-    hits = await asyncio.to_thread(store.search, db, [question], 8)
+    hits = await asyncio.to_thread(store.search, db, [question], prefetch_k())
     images = await asyncio.to_thread(pick_images, db, hits)
     state["labels"].update(label_of(h) for h in hits)
     timings["retrieve_ms"] = ms()
@@ -443,10 +463,13 @@ async def answer(db, question, history=None, on_event=None, llm=None):
 
     # 2-3. model rounds
     rounds = 0
+    round_limit = max_rounds()
+    timings["max_rounds"], timings["prefetch_k"] = round_limit, prefetch_k()
+    timings["first_token_rounds_ms"], timings["models"] = [], []
     try:
         while True:
             rounds += 1
-            final = rounds >= MAX_ROUNDS or time.monotonic() - t0 > WALL_SECONDS
+            final = rounds >= round_limit or time.monotonic() - t0 > WALL_SECONDS
             if final and rounds > 1:
                 messages.append({"role": "system", "content": "Answer now with what you have, in the SAY / SHOW format. Do not call tools."})
             t_round = time.monotonic()
@@ -462,6 +485,9 @@ async def answer(db, question, history=None, on_event=None, llm=None):
             await push(parser.finish() if not (done["tool_calls"] and not final) else [])
             state["cost"] += done.get("cost") or 0.0
             timings["rounds_ms"].append(round((time.monotonic() - t_round) * 1000))
+            if done.get("first_token_s") is not None:  # model wait (send -> first token) of this round
+                timings["first_token_rounds_ms"].append(round(done["first_token_s"] * 1000))
+            timings["models"].append(done.get("model"))
             calls = done["tool_calls"]
             if not calls or final:
                 break
