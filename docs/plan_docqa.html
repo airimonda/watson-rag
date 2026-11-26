@@ -79,10 +79,84 @@ li+li{margin-top:4px}
   <p>A voice assistant on a Raspberry Pi 4B (4 GB). It answers questions from an unseen zip of documents and adds web sources when the documents are not enough. The display shows the full answer; Watson speaks only the short part.</p>
   <div class="meta">
     <span class="pill ok">v3 · approved 2026-11-25</span>
+    <span class="pill warn">Status updated 2026-11-26 13:40</span>
     <span class="pill">2026-11-25</span>
     <span class="pill">v3: realtime ingest, display on Mac, cost cap</span>
   </div>
 </header>
+
+<section id="status">
+  <span class="eyebrow">Where we are · 2026-11-26</span>
+  <h2>Steps 1–5 done, pilot live, two weak spots found</h2>
+  <div class="scroll"><table>
+    <tr><th>Step</th><th>State</th><th>Result</th></tr>
+    <tr><td>1 Speech gate on the Pi</td><td><span class="pill ok">done</span></td><td>Piper lessac-medium + whisper tiny.en (Kokoro failed)</td></tr>
+    <tr><td>2 Strip ME3</td><td><span class="pill ok">done</span></td><td>4,470 lines of smart-home and task code removed; ME3 kept as tag <code>me3-final</code></td></tr>
+    <tr><td>3 Eval set</td><td><span class="pill ok">done</span></td><td>25-file demo corpus, 60 questions; plus a 480-file per-type scale corpus</td></tr>
+    <tr><td>4 Ingest + index</td><td><span class="pill ok">done</span></td><td>One SQLite file; 2 speed fixes found on the Pi (PDF tables, xlsx)</td></tr>
+    <tr><td>5 Agent harness</td><td><span class="pill ok">done</span></td><td>3 tools, SAY/SHOW; short answers now spoken in full</td></tr>
+    <tr><td>Pilot UI, stage A (typed questions)</td><td><span class="pill ok">live</span></td><td><code>http://localhost:8301</code> through the SSH tunnel; Piper speaks on the Pi</td></tr>
+    <tr><td>Fix docx/csv answers + latency</td><td><span class="pill warn">next</span></td><td>See the answer report below</td></tr>
+    <tr><td>6 LLM probe from the Pi</td><td><span class="pill warn">next</span></td><td>First-token time swings 0.85–9.3 s</td></tr>
+    <tr><td>Pilot stage B: spoken questions (Pi mic, Whisper, barge-in)</td><td><span class="pill">on hold</span></td><td>Paused by you</td></tr>
+    <tr><td>8 Rehearsal</td><td><span class="pill">later</span></td><td>Unseen zip, spoken questions, full report</td></tr>
+  </table></div>
+</section>
+
+<section id="reports">
+  <span class="eyebrow">Report 1 · ingest on the Pi, 480 files, 40 per type (740 MB zip)</span>
+  <h2>xlsx was 55% of ingest time; fixed</h2>
+  <div class="scroll"><table>
+    <tr><th>Type</th><th>MB</th><th>Parse s</th><th>s per file</th><th>Right file in top 8</th></tr>
+    <tr><td><strong>xlsx</strong></td><td class="num">21</td><td class="num"><strong>444</strong></td><td class="num">11.6</td><td class="num">92%</td></tr>
+    <tr><td>pdf_scanned</td><td class="num">84</td><td class="num">115</td><td class="num">2.9</td><td class="num">100%</td></tr>
+    <tr><td>csv</td><td class="num">82</td><td class="num">76</td><td class="num">1.4</td><td class="num">98%</td></tr>
+    <tr><td>docx</td><td class="num">133</td><td class="num">71</td><td class="num">1.9</td><td class="num">100%</td></tr>
+    <tr><td>pdf</td><td class="num">224</td><td class="num">31</td><td class="num">0.75</td><td class="num">95%</td></tr>
+    <tr><td>pptx</td><td class="num">133</td><td class="num">31</td><td class="num">0.73</td><td class="num">100%</td></tr>
+    <tr><td>jpg</td><td class="num">80</td><td class="num">17</td><td class="num">0.43</td><td class="num">100%</td></tr>
+    <tr><td>txt</td><td class="num">0.8</td><td class="num">13</td><td class="num">0.32</td><td class="num">95%</td></tr>
+    <tr><td>json, html, md, png</td><td class="num">195</td><td class="num">15</td><td class="num">≤0.13</td><td class="num">98–100%</td></tr>
+    <tr><td><strong>all</strong></td><td class="num">953</td><td class="num"><strong>812</strong></td><td class="num">0.59</td><td class="num"><strong>98%</strong></td></tr>
+  </table></div>
+  <ul>
+    <li>Phase A (text) 13.8 min, missing the 5 min target. Phase B (463 captions) 92 s and $0.37, no failures. Search 14–25 ms on 12,700 chunks.</li>
+    <li>Fix 1: PDF table detection took 45.6 s of a 46 s arXiv paper, so it is now opt-in (<code>22d38cc</code>).</li>
+    <li>Fix 2: xlsx now uses python-calamine, 0.5 s instead of 10.4 s per workbook (<code>d74ed48</code>). Expected phase A after the fix: about 7 min. Re-measure next.</li>
+  </ul>
+
+  <span class="eyebrow">Report 2 · answers on the Pi, 10 questions per type (114 of 120 done)</span>
+  <h2>docx and csv answers are weak even when search finds the file</h2>
+  <div class="scroll"><table>
+    <tr><th>Type</th><th>Correct</th><th>Median time</th><th>Slowest</th></tr>
+    <tr><td><strong>docx</strong></td><td><span class="pill bad">1/10</span></td><td class="num">24.7 s</td><td class="num">47.5 s</td></tr>
+    <tr><td><strong>csv</strong></td><td><span class="pill bad">3/10</span></td><td class="num">21.3 s</td><td class="num">33.4 s</td></tr>
+    <tr><td>xlsx</td><td><span class="pill warn">8/10</span></td><td class="num">9.6 s</td><td class="num">18.1 s</td></tr>
+    <tr><td>md</td><td><span class="pill warn">8/10</span></td><td class="num">3.8 s</td><td class="num">19.3 s</td></tr>
+    <tr><td>txt</td><td><span class="pill warn">8/10</span></td><td class="num">2.8 s</td><td class="num">40.5 s</td></tr>
+    <tr><td>pdf</td><td><span class="pill ok">9/10</span></td><td class="num">6.1 s</td><td class="num">63.7 s</td></tr>
+    <tr><td>pdf_scanned</td><td><span class="pill ok">10/10</span></td><td class="num">10.2 s</td><td class="num">25.8 s</td></tr>
+    <tr><td>pptx</td><td><span class="pill ok">10/10</span></td><td class="num">16.1 s</td><td class="num">27.6 s</td></tr>
+    <tr><td>html</td><td><span class="pill ok">10/10</span></td><td class="num">5.4 s</td><td class="num">15.5 s</td></tr>
+    <tr><td>json</td><td><span class="pill ok">10/10</span></td><td class="num">4.5 s</td><td class="num">23.6 s</td></tr>
+    <tr><td>png</td><td><span class="pill ok">10/10</span></td><td class="num">3.4 s</td><td class="num">21.4 s</td></tr>
+    <tr><td>jpg (4 so far)</td><td><span class="pill ok">4/4</span></td><td class="num">4.7 s</td><td class="num">15.0 s</td></tr>
+    <tr><td><strong>all so far</strong></td><td><strong>91/114 (80%)</strong></td><td colspan="2">many answers take 3–4 search rounds</td></tr>
+  </table></div>
+  <p>Small 25-file demo set on the Mac: 60/60 correct, first spoken sentence 3.5 s median. On the Pi pilot: retrieval 12 ms, first SAY 2.6 s, first audio 4.9 s (Piper cold start). OpenRouter first byte varied from 0.85 s to 9.3 s on trivial calls.</p>
+</section>
+
+<section id="next">
+  <span class="eyebrow">Plan from here</span>
+  <h2>Fix what measured weak, in this order</h2>
+  <ol class="steps">
+    <li><div><strong>docx and csv answers</strong><span class="d">Search finds the file (100% / 98%), but the model says “not in the documents”. Likely the chunk holding the fact (a table) lacks the entity name. Check the chunks, then fix chunking generally (title in every chunk prefix), not per question</span></div><span class="t">half a day</span></li>
+    <li><div><strong>Answer latency</strong><span class="d">Too many search rounds. Better first retrieval, at most 2 rounds for spoken questions, and pin the fastest OpenRouter provider or switch model (LLM probe from the Pi)</span></div><span class="t">1 day</span></li>
+    <li><div><strong>Ingest speed</strong><span class="d">Re-measure after the xlsx fix; if still over 5 min, parse files on all 4 cores</span></div><span class="t">half a day</span></li>
+    <li><div><strong>Pilot stage B: spoken questions</strong><span class="d">Pi mic, VAD, whisper tiny.en, barge-in stops Piper. On hold until you say go</span></div><span class="t">1 day</span></li>
+    <li><div><strong>Old .doc / .xls / .ppt</strong><span class="d">Needs LibreOffice on the Pi (sudo, your password). Today such files are skipped</span></div><span class="t">1 h</span></li>
+  </ol>
+</section>
 
 <section>
   <span class="eyebrow">The brief</span>
