@@ -15,7 +15,7 @@ sys.path.insert(0, ROOT)
 import httpx
 
 from docqa import harness, llm, run_eval, store
-from docqa.harness import ReplyParser
+from docqa.harness import ReplyParser, show_is_long
 
 
 # ---------------------------------------------------------------- helpers
@@ -119,14 +119,25 @@ def parse(pieces):
 def test_parser_labeled_and_split_everywhere():
     text = "SAY: Net income was PHP 61.4 million. Details are on the screen.\nSHOW:\n## Result\n61.4 [a.pdf p.1]"
     whole, p1 = parse([text])
-    assert [x for x in whole if x[0] == "say"] == [("say", "Net income was PHP 61.4 million."), ("say", "Details are on the screen.")]
+    # short SHOW: the screen pointer is dropped, the short answer is spoken in full
+    assert [x for x in whole if x[0] == "say"] == [("say", "Net income was PHP 61.4 million.")]
     assert p1.show == "## Result\n61.4 [a.pdf p.1]", repr(p1.show)
     for step in (1, 2, 3, 7):  # the same answer however the tokens happen to be cut
         pieces = [text[i:i + step] for i in range(0, len(text), step)]
         got, p = parse(pieces)
-        assert p.say == "Net income was PHP 61.4 million. Details are on the screen.", (step, p.say)
+        assert p.say == "Net income was PHP 61.4 million.", (step, p.say)
         assert p.show == p1.show, (step, p.show)
         assert [x for x in got if x[0] == "say"] == [x for x in whole if x[0] == "say"]
+
+
+def test_screen_pointer_only_for_long_show():
+    long_show = "| Hub | Sales |\n|---|---|\n| Cebu | 276.6 |\n| Davao | 34.2 |"
+    got, p = parse(["SAY: Cebu sold the most. Details are on the screen.\nSHOW:\n" + long_show])
+    assert [x[1] for x in got if x[0] == "say"] == ["Cebu sold the most.", "Details are on the screen."]
+    assert p.say == "Cebu sold the most. Details are on the screen."
+    got, p = parse(["SAY: It weighs 18.6 kg. Details are on the screen.\nSHOW:\nThe label shows **18.6 kg**. [shipping_label.png]"])
+    assert p.say == "It weighs 18.6 kg.", p.say
+    assert show_is_long("One. Two. Three sentences here.") and not show_is_long("Short answer. [a.pdf p.1]")
 
 
 def test_parser_emits_sentence_as_soon_as_it_ends():
@@ -159,8 +170,8 @@ async def t_basic(tmp):
     fake = FakeLLM([["SAY: The fleet has 18 reefer trucks. ", "Details are on the screen.\n", "SHOW:\n",
                      "18 reefer trucks [fleet.json summary]\n", "See https://example.org/x."]])
     events, done = await run(db, "How many reefer trucks?", fake, history=[{"question": "hi", "say": "hello"}])
-    assert kinds(events) == ["say", "say", "show", "show", "done"], kinds(events)
-    assert [e["text"] for e in events if e["type"] == "say"] == ["The fleet has 18 reefer trucks.", "Details are on the screen."]
+    assert kinds(events) == ["say", "show", "show", "done"], kinds(events)
+    assert [e["text"] for e in events if e["type"] == "say"] == ["The fleet has 18 reefer trucks."]
     assert "".join(e["delta"] for e in events if e["type"] == "show") == done["show"]
     assert done["say"].startswith("The fleet has 18") and done["rounds"] == 1 and not done["used_web"]
     assert done["citations"] == ["fleet.json summary", "https://example.org/x"], done["citations"]
@@ -515,7 +526,7 @@ def without_tmp(fn):
 
 
 TESTS = [test_scoring_rules, test_parser_labeled_and_split_everywhere, test_parser_emits_sentence_as_soon_as_it_ends,
-         test_parser_without_labels_and_variants]
+         test_parser_without_labels_and_variants, test_screen_pointer_only_for_long_show]
 TESTS += [with_tmp(f) for f in (t_basic, t_say_streams_before_show_finishes, t_tools_parallel_and_filler_once,
                                 t_round_cap, t_wall_clock_cap, t_tool_timeout_and_errors, t_result_truncated,
                                 t_cancel_mid_stream, t_cancel_during_tools, t_llm_error_gives_spoken_fallback,

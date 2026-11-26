@@ -63,8 +63,12 @@ SYSTEM = """You are Watson, a voice assistant that answers questions about the u
 Your answer is spoken aloud and also shown on a screen.
 
 OUTPUT FORMAT (plain text, exactly this shape):
-SAY: <the answer itself in at most ~20 words, as you would say it aloud. No tables, lists, URLs, file names or citations. \
-If any fact came from the web, say "from the web". End with "Details are on the screen." only when SHOW adds more than SAY.>
+SAY: <what you say aloud, with no tables, lists, URLs, file names or citations. If any fact came from the web, \
+say "from the web". \
+If the whole answer fits in one or two short sentences, SAY is that complete answer and you do NOT mention the screen. \
+Only if the answer is long (a list, a table, several figures, a comparison or a summary) does SAY give the gist in one \
+sentence and end with "Details are on the screen.">
+Citations alone never count as "more": a short answer with its citation is still a short answer.
 SHOW:
 <markdown for the screen: the full answer, a small table if it helps, a citation like [annual_report_2025.pdf p.3] \
 right after each fact taken from a document, and web sources as URLs.>
@@ -94,6 +98,28 @@ cite the file in SHOW.
 
 # ---------------------------------------------------------------- reply parser
 
+SCREEN_POINTER = re.compile(r"\b(details|more)\b.*\bon (the )?screen\b", re.I)
+_CITATION = re.compile(r"\[[^\]]*\]")
+
+
+def show_is_long(show):
+    """True when the screen text says clearly more than one or two sentences.
+
+    The user's rule: a short answer (1-2 sentences) is spoken in full and needs no
+    pointer to the screen; only long answers (tables, lists, several sentences) do.
+    Citations and markdown marks don't count toward length.
+    """
+    lines = [l.strip() for l in show.splitlines() if l.strip()]
+    if sum(1 for l in lines if l.startswith("|")) >= 3:            # a table: header, rule, a row
+        return True
+    if sum(1 for l in lines if re.match(r"([-*+]|\d+[.)])\s", l)) >= 3:  # a list
+        return True
+    text = _CITATION.sub("", " ".join(l for l in lines if not l.startswith("|")))
+    text = re.sub(r"https?://\S+|[#*_`>]", "", text)
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", text) if len(s.strip()) > 3]
+    return len(sentences) > 2 or len(text) > 320
+
+
 class ReplyParser:
     """Splits the streamed "SAY: ...\\nSHOW: ..." text into say sentences and show deltas.
 
@@ -110,13 +136,20 @@ class ReplyParser:
         self.buf = ""
         self.say_parts, self.show_parts = [], []
         self._show_started = False
+        self.held_pointer = None  # "Details are on the screen." waits until SHOW is known
 
     def feed(self, delta):
         self.buf += delta
         return self._advance(final=False)
 
     def finish(self):
-        return self._advance(final=True)
+        out = self._advance(final=True)
+        # The "look at the screen" sentence was held back; say it only if SHOW is long.
+        if self.held_pointer and show_is_long(self.show):
+            self.say_parts.append(self.held_pointer)
+            out.append(("say", self.held_pointer))
+        self.held_pointer = None
+        return out
 
     @property
     def say(self):
@@ -178,7 +211,9 @@ class ReplyParser:
             m = self.SENTENCE_END.search(text)
             sentence, text = (text[:m.end()], text[m.end():]) if m else (text, "")
             sentence = sentence.strip()
-            if sentence:
+            if sentence and SCREEN_POINTER.search(sentence):
+                self.held_pointer = sentence  # decided in finish()
+            elif sentence:
                 self.say_parts.append(sentence)
                 out.append(("say", sentence))
             if not text:
