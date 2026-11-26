@@ -19,7 +19,10 @@ import httpx
 from docqa.openrouter import URL, api_key, retryable
 
 DEFAULT_MODEL = "minimax/minimax-m3.1-flash"
-FALLBACK_MODEL = "google/gemini-3.5-flash-lite"
+# Fallback = a different provider, so a minimax outage on demo day is covered.
+# claude-haiku-5.5 under the chosen setup (effort medium, 4 rounds) scored 46/60 judged on
+# the held-out papers vs minimax 50/60 (run-to-run noise is ~4), first SAY 4.4 s median.
+FALLBACK_MODEL = os.environ.get("WATSON_LLM_FALLBACK", "anthropic/claude-haiku-5.5")
 DEFAULT_REASONING_EFFORT = "medium"
 TRIES_PER_MODEL = 3
 

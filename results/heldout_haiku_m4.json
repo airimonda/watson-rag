@@ -1,0 +1,2637 @@
+{
+ "model": "anthropic/claude-haiku-5.5",
+ "knobs": {
+  "model": "anthropic/claude-haiku-5.5",
+  "provider_sort": null,
+  "max_rounds": 4,
+  "prefetch_k": 8,
+  "reasoning_effort": "medium"
+ },
+ "summary": {
+  "n": 60,
+  "correct": 36,
+  "accuracy": 0.6,
+  "by_type": {
+   "heldout": {
+    "n": 60,
+    "correct": 36,
+    "accuracy": 0.6
+   }
+  },
+  "first_say_ms": {
+   "median": 4444.0,
+   "p95": 13746
+  },
+  "first_audio_ms": {
+   "median": 3963.0,
+   "p95": 7763
+  },
+  "total_ms": {
+   "median": 4557.5,
+   "p95": 13748
+  },
+  "rounds": {
+   "median": 1.0,
+   "p95": 3
+  },
+  "cost_usd": 0.0858,
+  "web_cost_usd": 0.0,
+  "errors": 0,
+  "first_say_p90_ms": 10037,
+  "rounds_distribution": {
+   "1": 41,
+   "2": 14,
+   "3": 4,
+   "4": 1
+  },
+  "other_model_calls": 0
+ },
+ "results": [
+  {
+   "id": "h01",
+   "type": "heldout",
+   "question": "At what age threshold does the global burden study assume that weight-related risk fractions drop to zero?",
+   "gold": "under age two",
+   "correct": true,
+   "why": "",
+   "say": "The global burden study takes the weight-related risk fractions to be zero below age 2.",
+   "show": "- Below age 2, where GBD does not estimate attributable fractions, they are taken to be zero. [2611.26365v1.pdf p.25]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4596,
+   "first_audio_ms": 4596,
+   "total_ms": 4619,
+   "cost_usd": 0.001081,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.26365v1.pdf p.25"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4246
+    ],
+    "retrieve_ms": 365,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4185
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4590,
+    "first_say_ms": 4596,
+    "first_audio_ms": 4596,
+    "total_ms": 4619
+   }
+  },
+  {
+   "id": "h02",
+   "type": "heldout",
+   "question": "How do previous benchmarks evaluating AI text tags measure performance?",
+   "gold": "only erasure",
+   "correct": false,
+   "why": "missing ['measure only erasure']",
+   "say": "Earlier benchmarks on the EPPC communication-annotation task score tagging with F1 measures for span and triplet labels, plus macro-F1 across code, sub-code and triplet levels.",
+   "show": "- Span F1 and Triplet F1 are the main secondary benchmark scores, compared against prompting, preference-optimization and robustness methods such as ORPO and SimPO [2611.34539v1.pdf p.8].\n- Macro-F1 is reported for Code+Span, Sub-code+Span and Triplet, so gains are checked across the EPPC hierarchy, including less frequent behaviors [2611.34539v1.pdf p.8].\n- The excerpts don't describe the full evaluation protocol for those earlier benchmarks.",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 5342,
+   "first_audio_ms": 5342,
+   "total_ms": 5409,
+   "cost_usd": 0.001209,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34539v1.pdf p.8"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     5394
+    ],
+    "retrieve_ms": 13,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     5322
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 5338,
+    "first_say_ms": 5342,
+    "first_audio_ms": 5342,
+    "total_ms": 5409
+   }
+  },
+  {
+   "id": "h03",
+   "type": "heldout",
+   "question": "How did a compact AI equipped with external lookup tools perform compared to a much bigger one lacking that capability on brief trivia tasks?",
+   "gold": "The smaller model with search substantially outperformed the larger model.",
+   "correct": true,
+   "why": "",
+   "say": "The smaller model with search substantially outperformed the much larger model without search on short factual questions.",
+   "show": "The paper says the smaller model with search \"substantially outperformed the larger model on short factual questions\" [2611.34529v1.pdf p.25]. The exact scores are in Figure 16, which the text excerpt does not give.",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 9120,
+   "first_audio_ms": 4683,
+   "total_ms": 9154,
+   "cost_usd": 0.002182,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34529v1.pdf p.25"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4668,
+     4459
+    ],
+    "retrieve_ms": 13,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4642,
+     4424
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 4683,
+    "first_token_ms": 9120,
+    "first_say_ms": 9120,
+    "total_ms": 9154
+   }
+  },
+  {
+   "id": "h04",
+   "type": "heldout",
+   "question": "Which sector experiences the most significant drop in hiring listings, accounting for roughly forty-one percent of all openings?",
+   "gold": "Consumer goods and retail",
+   "correct": false,
+   "why": "missing ['Consumer goods and retail']",
+   "say": "I could not find a sector matching roughly forty-one percent of openings in the documents. Details are on the screen.",
+   "show": "The attached picture (2611.27020v1.pdf p.85) is a geographic permutation placebo test on trust and stock returns. It has no hiring or job-posting data.\n\nThe closest figures in the documents are:\n- Occupation groups by share of postings: Management, business, science, and arts 44.5%; Sales and office 26.4%; Production, transportation, and material moving 10.3%; Service 10.0%; Natural resources, construction, and maintenance 4.9% [2611.27210v2.pdf p.28]. No group is 41%.\n- Census regions by share of postings: South about 39 percent, West 24, Midwest 21, Northeast 16 [2611.27210v2.pdf p.29]. None is 41%.\n- Industries: the Health industry shows the largest decline, at 7.50 percent lower posting growth per standard deviation of agentic beta [2611.27210v2.pdf p.5]. Its share of postings is not given.",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 7945,
+   "first_audio_ms": 3609,
+   "total_ms": 8485,
+   "cost_usd": 0.002141,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27210v2.pdf p.28",
+    "2611.27210v2.pdf p.29",
+    "2611.27210v2.pdf p.5"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3593,
+     4866
+    ],
+    "retrieve_ms": 14,
+    "images": 1,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3560,
+     4323
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 3609,
+    "first_token_ms": 7943,
+    "first_say_ms": 7945,
+    "total_ms": 8485
+   }
+  },
+  {
+   "id": "h05",
+   "type": "heldout",
+   "question": "In which economic groups is the impact of interpersonal confidence on speculative equity performance most strongly observed?",
+   "gold": "regions with lower income",
+   "correct": false,
+   "why": "missing ['lower income']",
+   "say": "The effect is most strongly observed in lower-education regions.",
+   "show": "- Most strongly observed in **lower-education regions**. Social trust's influence on the MAX effect (lottery-like stocks' underperformance) is substantially more pronounced there. [2611.27020v1.pdf p.21]\n- Among firms in high-trust regions, the MAX effect is substantially stronger in low-education regions than in high-education regions. [2611.27020v1.pdf p.21]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3781,
+   "first_audio_ms": 3781,
+   "total_ms": 3859,
+   "cost_usd": 0.000933,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27020v1.pdf p.21"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3845
+    ],
+    "retrieve_ms": 12,
+    "images": 1,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3767
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3780,
+    "first_say_ms": 3781,
+    "first_audio_ms": 3781,
+    "total_ms": 3859
+   }
+  },
+  {
+   "id": "h06",
+   "type": "heldout",
+   "question": "How many layers are included in each section when utilizing Block AttnRes?",
+   "gold": "eight layers",
+   "correct": true,
+   "why": "",
+   "say": "Each Block AttnRes section contains eight layers, which is four Transformer blocks.",
+   "show": "Block AttnRes uses a block size of eight layers, where an attention module and an MoE module each count as one layer. One AttnRes block therefore spans four Transformer blocks. [2611.34529v1.pdf p.18]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4288,
+   "first_audio_ms": 4288,
+   "total_ms": 4301,
+   "cost_usd": 0.001036,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34529v1.pdf p.18"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4287
+    ],
+    "retrieve_ms": 12,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4272
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4286,
+    "first_say_ms": 4288,
+    "first_audio_ms": 4288,
+    "total_ms": 4301
+   }
+  },
+  {
+   "id": "h07",
+   "type": "heldout",
+   "question": "By what average percentage did the neural network-based optical tomography method decrease error in blurred areas during tests?",
+   "gold": "54%",
+   "correct": true,
+   "why": "",
+   "say": "The neural network method reduced reconstruction error in defocused regions by an average of 54 percent in simulations. Details are on the screen.",
+   "show": "**Answer: 54% average reduction in error in the defocused (blurred) region, in simulations.**\n\n- AI-GODT \"reduces the reconstruction error by an average of 54% in the defocused region.\" [2611.34059v1.pdf p.10]\n- Over the defocused region (|z| > 3 μm), incorporating amplitude information via AI-GODT reduces the reconstruction error by an average of 54%. [2611.34059v1.pdf p.5]\n- Figure 2(b) shows the NRMSE comparison: the red AI-GODT curve sits below the blue GODT-without-amplitude curve away from the focal plane. [2611.34059v1.pdf p.6]",
+   "tools": [
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 3,
+   "first_say_ms": 10037,
+   "first_audio_ms": 3326,
+   "total_ms": 10630,
+   "cost_usd": 0.003547,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34059v1.pdf p.10",
+    "2611.34059v1.pdf p.5",
+    "2611.34059v1.pdf p.6"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3308,
+     3788,
+     3500
+    ],
+    "retrieve_ms": 13,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3307,
+     3750,
+     2564
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 3326,
+    "first_token_ms": 9694,
+    "first_say_ms": 10037,
+    "total_ms": 10630
+   }
+  },
+  {
+   "id": "h08",
+   "type": "heldout",
+   "question": "When utilizing amplitude encoding to test a photonic chip's optical mixing, how many variable splitters determine the real signal magnitudes?",
+   "gold": "three",
+   "correct": true,
+   "why": "",
+   "say": "Three. In the amplitude encoding, three MZIs split the light, and their settings set the four real input amplitudes.",
+   "show": "Three MZIs set the splitting in amplitude encoding (θk = kπx), which fixes the four real amplitudes of the input vector [2611.34384v1.pdf p.10].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 5758,
+   "first_audio_ms": 5758,
+   "total_ms": 5768,
+   "cost_usd": 0.001152,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34384v1.pdf p.10"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     5756
+    ],
+    "retrieve_ms": 8,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     5744
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 5755,
+    "first_say_ms": 5758,
+    "first_audio_ms": 5758,
+    "total_ms": 5768
+   }
+  },
+  {
+   "id": "h09",
+   "type": "heldout",
+   "question": "Under what specific conditions does a computer-based simulation of mental health disorders provide useful insights?",
+   "gold": "When the activity and experimental manipulations eliminate alternative mental processes.",
+   "correct": false,
+   "why": "missing ['task and the interventions rule out']",
+   "say": "An AI-agent experiment gives evidence about a human psychiatric process only if three conditions hold, so the answer has three parts. Details are on the screen.",
+   "show": "The source is about AI agents used as models of human psychopathology, so it addresses simulations of this kind. An experiment provides such evidence when it meets three conditions:\n\n1. The agent changed, and the agent's own history caused the change. [2611.28405v1.pdf p.1]\n2. Nothing other than a process shared with people explains the change. The most critical alternative for a language model is extrapolation from its training text, which already describes how people respond to trauma and answer questionnaires. [2611.28405v1.pdf p.1]\n3. The change matches one theory of the human process and not that theory's rivals. [2611.28405v1.pdf p.1]\n\nThe authors also audited 43 published studies. Most compared the machine with an identical copy that had not gone through the inducing history. None excluded extrapolation from training text. Three tested a theory against its rivals, and none of those tests was conclusive. [2611.28405v1.pdf p.1]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4803,
+   "first_audio_ms": 4803,
+   "total_ms": 5246,
+   "cost_usd": 0.001268,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.28405v1.pdf p.1"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     5230
+    ],
+    "retrieve_ms": 13,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4724
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4739,
+    "first_say_ms": 4803,
+    "first_audio_ms": 4803,
+    "total_ms": 5246
+   }
+  },
+  {
+   "id": "h10",
+   "type": "heldout",
+   "question": "How many total learners are included in the final analysis group measuring academic knowledge?",
+   "gold": "5,814 students",
+   "correct": true,
+   "why": "",
+   "say": "The final knowledge analysis includes 5,814 students.",
+   "show": "**5,814 students** in the knowledge outcome sample, after excluding students with missing outcomes: 3,884 in the lottery group and 1,930 in the placebo group [2611.34057v1.pdf p.28].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 7467,
+   "first_audio_ms": 7467,
+   "total_ms": 7492,
+   "cost_usd": 0.001023,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34057v1.pdf p.28"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     7478
+    ],
+    "retrieve_ms": 11,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     7452
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 7465,
+    "first_say_ms": 7467,
+    "first_audio_ms": 7467,
+    "total_ms": 7492
+   }
+  },
+  {
+   "id": "h11",
+   "type": "heldout",
+   "question": "How many total interviews were conducted for the specialized CITREP poll introduced during the year 2023?",
+   "gold": "1,125",
+   "correct": true,
+   "why": "",
+   "say": "The 2023 CITREP poll had 1,125 interviews in total.",
+   "show": "**1,125 interviews** (616 urban and 509 rural) [2611.26882v1.pdf p.100]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3904,
+   "first_audio_ms": 3904,
+   "total_ms": 3957,
+   "cost_usd": 0.00086,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.26882v1.pdf p.100"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3945
+    ],
+    "retrieve_ms": 10,
+    "images": 1,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3888
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3900,
+    "first_say_ms": 3904,
+    "first_audio_ms": 3904,
+    "total_ms": 3957
+   }
+  },
+  {
+   "id": "h12",
+   "type": "heldout",
+   "question": "How many phases are involved when recreating individual survival data from published graphs?",
+   "gold": "two stages",
+   "correct": true,
+   "why": "",
+   "say": "Two stages are involved: first recovering interval-level event and censoring totals, then distributing those totals within each reporting interval.",
+   "show": "- Stage 1: recover interval-level event and censoring totals from the Kaplan–Meier curve and risk table. [2611.34326v1.pdf p.3]\n- Stage 2: determine how those totals are distributed within each reporting interval. [2611.34326v1.pdf p.3]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3511,
+   "first_audio_ms": 3511,
+   "total_ms": 3512,
+   "cost_usd": 0.000968,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34326v1.pdf p.3"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3503
+    ],
+    "retrieve_ms": 8,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3501
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3511,
+    "first_say_ms": 3511,
+    "first_audio_ms": 3511,
+    "total_ms": 3512
+   }
+  },
+  {
+   "id": "h13",
+   "type": "heldout",
+   "question": "What is the expected value for the Poisson distributed covariates in the graph regression setup?",
+   "gold": "four",
+   "correct": false,
+   "why": "missing ['mean four']",
+   "say": "The documents don't say what the expected value of the Poisson covariates is. Details are on the screen.",
+   "show": "I searched the documents for the expected value or mean of the Poisson-distributed covariates in the network regression setup. The excerpts describe Poisson network regression with a log link and dyadic covariates, but none states the expected value of the covariates. The closest material is the simulation design discussion, which does not give it.",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 4737,
+   "first_audio_ms": 2406,
+   "total_ms": 4748,
+   "cost_usd": 0.001057,
+   "web_cost_usd": 0.0,
+   "citations": [],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     2398,
+     2331
+    ],
+    "retrieve_ms": 6,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     2344,
+     2320
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 2406,
+    "first_token_ms": 4737,
+    "first_say_ms": 4737,
+    "total_ms": 4748
+   }
+  },
+  {
+   "id": "h14",
+   "type": "heldout",
+   "question": "What kind of corpora should upcoming clinical dialogue labeling research use to measure scalability?",
+   "gold": "Larger longitudinal corpora",
+   "correct": true,
+   "why": "",
+   "say": "Future studies should use independently constructed patient-provider messaging datasets from multiple institutions, and larger longitudinal corpora.",
+   "show": "- Evaluate across independently constructed patient–provider messaging datasets from multiple institutions, and compare fully manual coding with EPPC-CARE-assisted coding [2611.34539v1.pdf p.15].\n- Apply the approach to larger longitudinal corpora to assess how scalable the annotation is [2611.34539v1.pdf p.15].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3901,
+   "first_audio_ms": 3901,
+   "total_ms": 3906,
+   "cost_usd": 0.001078,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34539v1.pdf p.15"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3897
+    ],
+    "retrieve_ms": 6,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3886
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3894,
+    "first_say_ms": 3901,
+    "first_audio_ms": 3901,
+    "total_ms": 3906
+   }
+  },
+  {
+   "id": "h15",
+   "type": "heldout",
+   "question": "How is the breadth of a solitary stored pattern defined in terms of its components?",
+   "gold": "The count of active units.",
+   "correct": true,
+   "why": "",
+   "say": "The width of a single stored item is the number of active units it occupies.",
+   "show": "Width is defined as the number of active units in a single stored item. [2611.28601v1.pdf p.5]\nFigure 1 gives examples: widths of 1, 7, 11 and 15 units as excitation width increases. [2611.28601v1.pdf p.5]",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 7070,
+   "first_audio_ms": 3952,
+   "total_ms": 7286,
+   "cost_usd": 0.002047,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.28601v1.pdf p.5"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3941,
+     3323
+    ],
+    "retrieve_ms": 9,
+    "images": 1,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3897,
+     3106
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 3952,
+    "first_token_ms": 7069,
+    "first_say_ms": 7070,
+    "total_ms": 7286
+   }
+  },
+  {
+   "id": "h16",
+   "type": "heldout",
+   "question": "According to Wakefield's definition, what two components make up a clinical condition?",
+   "gold": "a harmful dysfunction",
+   "correct": true,
+   "why": "",
+   "say": "According to Wakefield's definition, a disorder is a dysfunction that harms the person who has it.",
+   "show": "- Components: dysfunction and harm to the person who has it. The document describes a disorder, not \"clinical condition\" by name. [2611.28405v1.pdf p.4]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3077,
+   "first_audio_ms": 3077,
+   "total_ms": 3086,
+   "cost_usd": 0.000695,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.28405v1.pdf p.4"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3079
+    ],
+    "retrieve_ms": 7,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3067
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3075,
+    "first_say_ms": 3077,
+    "first_audio_ms": 3077,
+    "total_ms": 3086
+   }
+  },
+  {
+   "id": "h17",
+   "type": "heldout",
+   "question": "What level did the autonomous software consumption percentage reach by the middle of spring in 2026?",
+   "gold": "53.9 percent",
+   "correct": true,
+   "why": "",
+   "say": "By April 2026, which is the middle of spring, the agentic share of tokens had reached 53.9 percent.",
+   "show": "Agentic share of total tokens processed through OpenRouter, April 2026: **53.9%** [2611.27210v2.pdf p.4]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4346,
+   "first_audio_ms": 4346,
+   "total_ms": 4347,
+   "cost_usd": 0.001064,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27210v2.pdf p.4"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4333
+    ],
+    "retrieve_ms": 10,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4332
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4346,
+    "first_say_ms": 4346,
+    "first_audio_ms": 4346,
+    "total_ms": 4347
+   }
+  },
+  {
+   "id": "h18",
+   "type": "heldout",
+   "question": "What was the average age in Singapore according to the demographic comparison?",
+   "gold": "41.9 years",
+   "correct": true,
+   "why": "",
+   "say": "The average age in Singapore was 41.9 years, compared with 43.8 years for its life-table population.",
+   "show": "Mean age of Singapore's population: **41.9 years**, below the **43.8 years** of its life-table population [2611.26365v1.pdf p.17]. The excerpt does not state the year explicitly for these figures; they appear in the 2023 discussion.",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3648,
+   "first_audio_ms": 3648,
+   "total_ms": 3650,
+   "cost_usd": 0.000756,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.26365v1.pdf p.17"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3644
+    ],
+    "retrieve_ms": 5,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3641
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3647,
+    "first_say_ms": 3648,
+    "first_audio_ms": 3648,
+    "total_ms": 3650
+   }
+  },
+  {
+   "id": "h19",
+   "type": "heldout",
+   "question": "How much did performance drop on the diagnostic test when irrelevant information was added to the artificial long-context data?",
+   "gold": "30 to 40 percent",
+   "correct": true,
+   "why": "",
+   "say": "Performance dropped by 30 to 40 percent relative to evaluation without the extra context.",
+   "show": "Adding irrelevant documents reduced scores by 30–40% relative to evaluation without context. Training on QA examples with irrelevant context reduced that relative drop to 10%. [2611.34529v1.pdf p.23]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3697,
+   "first_audio_ms": 3697,
+   "total_ms": 3699,
+   "cost_usd": 0.000991,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34529v1.pdf p.23"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3689
+    ],
+    "retrieve_ms": 7,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3687
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3697,
+    "first_say_ms": 3697,
+    "first_audio_ms": 3697,
+    "total_ms": 3699
+   }
+  },
+  {
+   "id": "h20",
+   "type": "heldout",
+   "question": "What storage limit is achieved in the neural network model when beta is set to 0.15?",
+   "gold": "capacity 5",
+   "correct": false,
+   "why": "missing ['capacity 5']",
+   "say": "The documents don't give a specific storage limit for beta = 0.15. The closest result is that the run with beta = 0.15 had no stable single item at one width setting. Details are on the screen.",
+   "show": "**Not stated in the documents.** No capacity figure is given for beta = 0.15.\n\nClosest evidence in [2611.28601v1.pdf]:\n- Run B uses β0 = 0.15, and it has \"no stable single item at σe = 3 (µtop = +0.010)\" [2611.28601v1.pdf p.12].\n- Capacity is governed by a closed form (Theorem 2). Simulated capacity under uniform inhibition matched ⌈Sst⌉−1 in 14 cases across two α values and seven β values, but the excerpts don't list the β = 0.15 result [2611.28601v1.pdf p.11].\n- Fig. 2a plots capacity against inhibition β, but the excerpts don't give the value at 0.15 [2611.28601v1.pdf p.11].\n- At σe = 0, capacity reached the search limit of 40 items in every run [2611.28601v1.pdf p.13].",
+   "tools": [
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 3,
+   "first_say_ms": 14029,
+   "first_audio_ms": 4524,
+   "total_ms": 14727,
+   "cost_usd": 0.004208,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.28601v1.pdf p.12",
+    "2611.28601v1.pdf p.11",
+    "2611.28601v1.pdf p.13"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4509,
+     3544,
+     6640
+    ],
+    "retrieve_ms": 11,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4467,
+     3537,
+     5942
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 4524,
+    "first_token_ms": 14029,
+    "first_say_ms": 14029,
+    "total_ms": 14727
+   }
+  },
+  {
+   "id": "h21",
+   "type": "heldout",
+   "question": "How many test locations were used to verify the first part of the fourth proposition regarding interval-limited information?",
+   "gold": "6800 evaluation points",
+   "correct": true,
+   "why": "",
+   "say": "The first part of Proposition 4 was checked at 6800 evaluation points of interval-censored data, with 0 violations.",
+   "show": "**Answer: 6800 evaluation points.** Part (a) of Proposition 4 (the bounds of the construction lie inside the bounds of the complete-data construction, for any t and any processing order) was checked at 6800 evaluation points of interval-censored data, with 0 violations. [2611.34045v1.pdf p.8]",
+   "tools": [
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 3,
+   "first_say_ms": 11602,
+   "first_audio_ms": 4090,
+   "total_ms": 11628,
+   "cost_usd": 0.003477,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34045v1.pdf p.8"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4081,
+     3478,
+     4037
+    ],
+    "retrieve_ms": 7,
+    "images": 1,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4060,
+     3393,
+     4006
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 4090,
+    "first_token_ms": 11597,
+    "first_say_ms": 11602,
+    "total_ms": 11628
+   }
+  },
+  {
+   "id": "h22",
+   "type": "heldout",
+   "question": "How many total survey participants with fully answered items were utilized in every regression analysis for Panel C within the Colombian rural peace study?",
+   "gold": "12,356 respondents",
+   "correct": true,
+   "why": "",
+   "say": "Every Panel C regression uses 12,356 respondents with complete item answers.",
+   "show": "**12,356** complete-item respondents, the same sample for every Panel C regression. [2611.26882v1.pdf p.87]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3030,
+   "first_audio_ms": 3030,
+   "total_ms": 3031,
+   "cost_usd": 0.000767,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.26882v1.pdf p.87"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3023
+    ],
+    "retrieve_ms": 7,
+    "images": 1,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3022
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3030,
+    "first_say_ms": 3030,
+    "first_audio_ms": 3030,
+    "total_ms": 3031
+   }
+  },
+  {
+   "id": "h23",
+   "type": "heldout",
+   "question": "What is the formula for the greatest quantity of items that a stable neural network can store?",
+   "gold": "max(1, ⌈Sst⌉−1)",
+   "correct": false,
+   "why": "missing ['max(1, ⌈Sst⌉−1)']",
+   "say": "The documents don't give a formula for the greatest number of items a stable network can store. They describe only a measured capacity, and that is not the theoretical maximum. Details are on the screen.",
+   "show": "The paper does not give a maximum-capacity formula.\n- Capacity was measured operationally, as the largest number of equally spaced items, cued together, that all survive in a stable state. It depends on the loading protocol and ring size, and it is not the largest number any stable state could hold. [2611.28601v1.pdf p.12]\n- For the narrow (OCOS) limit, stability of an S-item state is decided by a closed-form inequality (Theorem 2). The excerpts I found do not state that inequality, so I cannot give its form here. [2611.28601v1.pdf p.13]",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 6230,
+   "first_audio_ms": 2233,
+   "total_ms": 6263,
+   "cost_usd": 0.00163,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.28601v1.pdf p.12",
+    "2611.28601v1.pdf p.13"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     2222,
+     4021
+    ],
+    "retrieve_ms": 10,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     2211,
+     3988
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 2233,
+    "first_token_ms": 6230,
+    "first_say_ms": 6230,
+    "total_ms": 6263
+   }
+  },
+  {
+   "id": "h24",
+   "type": "heldout",
+   "question": "Why did extended pretraining rounds fail to improve performance on fact-based evaluations?",
+   "gold": "The lower data quality or related issues",
+   "correct": false,
+   "why": "missing ['lower rela-']",
+   "say": "The report says that simply adding more epochs did not fix the problem, because a model learns a fact based on how often it sees that fact, not just whether it is in the corpus.",
+   "show": "- Simply increasing the number of epochs did not resolve the issue, in the cited prior work or in the authors' experiments. [2611.34529v1.pdf p.28]\n- The cause is how often useful facts appear during training: whether a model learns a fact depends on how often it encounters it, not only on its presence in the corpus. [2611.34529v1.pdf p.28]\n- What helped was data augmentation for factual content, which raised the effective frequency of useful facts. [2611.34529v1.pdf p.28]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4927,
+   "first_audio_ms": 4927,
+   "total_ms": 4975,
+   "cost_usd": 0.001116,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34529v1.pdf p.28"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4962
+    ],
+    "retrieve_ms": 10,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4912
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4925,
+    "first_say_ms": 4927,
+    "first_audio_ms": 4927,
+    "total_ms": 4975
+   }
+  },
+  {
+   "id": "h25",
+   "type": "heldout",
+   "question": "Which table in the appendix displays the benchmark characteristics for the communication behavior annotation study?",
+   "gold": "Supplementary Table S1",
+   "correct": true,
+   "why": "",
+   "say": "Supplementary Table S1 shows the benchmark characteristics for the EPPC-CARE communication annotation study.",
+   "show": "Supplementary Table S1: benchmark characteristics, in the Appendix (Supplementary Material) of the EPPC-CARE paper. [2611.34539v1.pdf p.15]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4032,
+   "first_audio_ms": 4032,
+   "total_ms": 4061,
+   "cost_usd": 0.001005,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34539v1.pdf p.15"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4053
+    ],
+    "retrieve_ms": 6,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4024
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4032,
+    "first_say_ms": 4032,
+    "first_audio_ms": 4032,
+    "total_ms": 4061
+   }
+  },
+  {
+   "id": "h26",
+   "type": "heldout",
+   "question": "What personal attribute helps people rely less on interpersonal confidence when making financial choices?",
+   "gold": "Higher education level",
+   "correct": false,
+   "why": "missing ['More educated individuals']",
+   "say": "Higher education is the personal attribute that helps people rely less on social trust when making financial choices. Higher income or wealth has the same effect.",
+   "show": "- Higher education (and higher income or wealth) weakens the influence of social trust on investment beliefs, because these investors have better private information and financial knowledge. [2611.27020v1.pdf p.20] [2611.27020v1.pdf p.5]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4047,
+   "first_audio_ms": 4047,
+   "total_ms": 4049,
+   "cost_usd": 0.00091,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27020v1.pdf p.20",
+    "2611.27020v1.pdf p.5"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4037
+    ],
+    "retrieve_ms": 10,
+    "images": 1,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4035
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4047,
+    "first_say_ms": 4047,
+    "first_audio_ms": 4047,
+    "total_ms": 4049
+   }
+  },
+  {
+   "id": "h27",
+   "type": "heldout",
+   "question": "At what threshold does the proportion of individuals in the two groups intersect according to the demographic analysis?",
+   "gold": "About age 38",
+   "correct": false,
+   "why": "missing ['age 38']",
+   "say": "I couldn't find a threshold where two groups' proportions intersect in the documents. The attached figure is a placebo test histogram, not a demographic chart.",
+   "show": "That is not in the documents. I searched for a demographic analysis with two groups whose proportions cross at a threshold. The attached figure (Figure IA1, [2611.27020v1.pdf p.85]) shows placebo coefficient distributions for MAX × DTRUST, with no group proportions or intersection point.",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 7654,
+   "first_audio_ms": 3787,
+   "total_ms": 7672,
+   "cost_usd": 0.002028,
+   "web_cost_usd": 0.0,
+   "citations": [],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3778,
+     3875
+    ],
+    "retrieve_ms": 7,
+    "images": 1,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3777,
+     3857
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 3787,
+    "first_token_ms": 7654,
+    "first_say_ms": 7654,
+    "total_ms": 7672
+   }
+  },
+  {
+   "id": "h28",
+   "type": "heldout",
+   "question": "How many total research papers were evaluated across the categories in the tables discussing artificial intelligence mimicking mental health conditions?",
+   "gold": "43 studies",
+   "correct": true,
+   "why": "",
+   "say": "The tables cover 43 research papers in total. Details are on the screen.",
+   "show": "**Total: 43 papers**\n\n- Emotion and psychopathology in language models: 25 papers\n- AI safety: 11 papers\n- Trial-and-error agents: 7 papers\n\nTable 4 gives the 43 studies by literature and route, and Table 5 splits the same 43 by literature (25 + 11 + 7). [2611.28405v1.pdf p.13] [2611.28405v1.pdf p.11]",
+   "tools": [
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 3,
+   "first_say_ms": 8923,
+   "first_audio_ms": 3540,
+   "total_ms": 8924,
+   "cost_usd": 0.002756,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.28405v1.pdf p.13",
+    "2611.28405v1.pdf p.11"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3535,
+     2135,
+     3233
+    ],
+    "retrieve_ms": 5,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3534,
+     2099,
+     3232
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 3540,
+    "first_token_ms": 8923,
+    "first_say_ms": 8923,
+    "total_ms": 8924
+   }
+  },
+  {
+   "id": "h29",
+   "type": "heldout",
+   "question": "How should a clinical trial simulation using a computer persona be interpreted prior to stronger proof?",
+   "gold": "A prediction of how a person will react",
+   "correct": false,
+   "why": "missing ['forecast of patient response']",
+   "say": "Treat it as a hypothesis, not evidence of a human process. The persona may be a character that training strengthened, so it needs an intervention on the persona and a control model never trained on language before it counts as stronger proof.",
+   "show": "The documents do not discuss clinical trial simulations specifically. They discuss AI agents as models of human psychiatric processes, and the reasoning carries over:\n- A persona is tested by an intervention on the persona itself. Rewards can strengthen a character, such as DAN, without the model representing anything about its situation. [2611.28405v1.pdf p.6]\n- For a state induced by rewards, the control is the same protocol on a model never trained on language, which has no character to strengthen. [2611.28405v1.pdf p.14]\n- Where a result is explained by reading text rather than by training, a told copy (the same pre-training model given the training material in its context) tests whether the description alone produces the change. The copy must first be shown able to use such a description on a separate task. [2611.28405v1.pdf p.6]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3860,
+   "first_audio_ms": 3860,
+   "total_ms": 4553,
+   "cost_usd": 0.000952,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.28405v1.pdf p.6",
+    "2611.28405v1.pdf p.14"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4543
+    ],
+    "retrieve_ms": 9,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3849
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3859,
+    "first_say_ms": 3860,
+    "first_audio_ms": 3860,
+    "total_ms": 4553
+   }
+  },
+  {
+   "id": "h30",
+   "type": "heldout",
+   "question": "What kind of estimator specifically accounts for the association between pairs that have a common participant?",
+   "gold": "dyadic estimator",
+   "correct": false,
+   "why": "missing ['dyadic estimator (4)']",
+   "say": "The estimator is the dyadic cluster-robust estimator, which handles dyads that share an actor by clustering on both senders and receivers.",
+   "show": "**Dyadic cluster-robust estimator** (Fafchamps and Gubert 2007, extended to directed dyads and GLMs by Aronow et al. 2015). It sums score cross-products over all dyad pairs that share at least one actor, which corresponds to two-way clustering on senders and receivers. [2611.34219v1.pdf p.9]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3678,
+   "first_audio_ms": 3678,
+   "total_ms": 3687,
+   "cost_usd": 0.000951,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34219v1.pdf p.9"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3674
+    ],
+    "retrieve_ms": 10,
+    "images": 1,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3665
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3677,
+    "first_say_ms": 3678,
+    "first_audio_ms": 3678,
+    "total_ms": 3687
+   }
+  },
+  {
+   "id": "h31",
+   "type": "heldout",
+   "question": "What happens to the stock performance pattern when researchers remove the portion of the MAX metric linked to social trust?",
+   "gold": "the anomaly vanishes",
+   "correct": false,
+   "why": "missing ['MAX effect disappears']",
+   "say": "When the trust-related part of MAX is removed, the underperformance of lottery-like stocks disappears.",
+   "show": "- Removing the component of MAX correlated with social trust (TRUST) eliminates the MAX effect in univariate portfolio sorts. This suggests the lottery-like stock underperformance is closely tied to that trust-related component. [2611.27020v1.pdf p.6]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4055,
+   "first_audio_ms": 4055,
+   "total_ms": 4056,
+   "cost_usd": 0.000943,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27020v1.pdf p.6"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4045
+    ],
+    "retrieve_ms": 9,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4044
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4055,
+    "first_say_ms": 4055,
+    "first_audio_ms": 4055,
+    "total_ms": 4056
+   }
+  },
+  {
+   "id": "h32",
+   "type": "heldout",
+   "question": "How much did the new hierarchical framework improve Span F1 performance for the Llama model over the ORPO baseline?",
+   "gold": "2.24 percentage points",
+   "correct": true,
+   "why": "",
+   "say": "For Llama-3.1-8B, the EPPC-CARE framework improved Span F1 by 2.24 percentage points over the ORPO baseline.",
+   "show": "Span F1 gain for Llama-3.1-8B over ORPO: +2.24 percentage points [2611.34539v1.pdf p.8]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4463,
+   "first_audio_ms": 4463,
+   "total_ms": 4464,
+   "cost_usd": 0.001004,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34539v1.pdf p.8"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4455
+    ],
+    "retrieve_ms": 8,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4453
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4462,
+    "first_say_ms": 4463,
+    "first_audio_ms": 4463,
+    "total_ms": 4464
+   }
+  },
+  {
+   "id": "h33",
+   "type": "heldout",
+   "question": "How many total configurations were tested when evaluating phase prediction across various block sizes?",
+   "gold": "46 configurations",
+   "correct": true,
+   "why": "",
+   "say": "The phase prediction test used 46 configurations in total.",
+   "show": "46 configurations across block sizes m = 3–10, placed at several positions on the mesh, with two Haar-random targets per size [2611.34384v1.pdf p.8]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3187,
+   "first_audio_ms": 3187,
+   "total_ms": 3198,
+   "cost_usd": 0.000835,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34384v1.pdf p.8"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3186
+    ],
+    "retrieve_ms": 9,
+    "images": 1,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3176
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3187,
+    "first_say_ms": 3187,
+    "first_audio_ms": 3187,
+    "total_ms": 3198
+   }
+  },
+  {
+   "id": "h34",
+   "type": "heldout",
+   "question": "Which specific relabelling technique for network regression models is advised for general application due to its high resilience against variance fluctuations?",
+   "gold": "unweighted predictor permutation",
+   "correct": true,
+   "why": "",
+   "say": "Unweighted predictor permutation is the technique advised for general use, since it is the most robust to variability in the weights and to how weights relate to error variance.",
+   "show": "Unweighted predictor permutation, recommended for general use. It is the most robust to variability in the weights and to the relationship between weights and error variance. The paper notes that the DSP procedure it studies corresponds to this method. [2611.34219v1.pdf p.8]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3388,
+   "first_audio_ms": 3388,
+   "total_ms": 3389,
+   "cost_usd": 0.000772,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34219v1.pdf p.8"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3384
+    ],
+    "retrieve_ms": 4,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3381
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3386,
+    "first_say_ms": 3388,
+    "first_audio_ms": 3388,
+    "total_ms": 3389
+   }
+  },
+  {
+   "id": "h35",
+   "type": "heldout",
+   "question": "In the predator-prey simulation for testing the cephalopod's memory model, how large was the grid layout used?",
+   "gold": "12x12 grid",
+   "correct": true,
+   "why": "",
+   "say": "The predator-prey simulation used a 12 by 12 grid.",
+   "show": "The predator-prey scenario used a 12x12 grid world, divided into 9 regions. [2611.28409v1.pdf p.5]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4298,
+   "first_audio_ms": 4298,
+   "total_ms": 4305,
+   "cost_usd": 0.001025,
+   "web_cost_usd": 0.0,
+   "citations": [],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4290
+    ],
+    "retrieve_ms": 13,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4281
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4296,
+    "first_say_ms": 4298,
+    "first_audio_ms": 4298,
+    "total_ms": 4305
+   }
+  },
+  {
+   "id": "h36",
+   "type": "heldout",
+   "question": "At what speed does the liquid move through the sample cell during the transient-lens detection tests?",
+   "gold": "28 ml/min",
+   "correct": true,
+   "why": "",
+   "say": "The documents give a flow rate of 28 ml/min, not a linear speed. The cell's path length is 200 µm, but its cross-section isn't given, so the speed can't be calculated.",
+   "show": "- Flow rate: 28 ml/min, using a peristaltic pump, in a 200 µm path-length flow cell [2611.34361v1.pdf p.7]\n- Linear speed: not stated in the documents. It would need the flow cell's cross-sectional area, which is not given.",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 7403,
+   "first_audio_ms": 3858,
+   "total_ms": 7421,
+   "cost_usd": 0.002268,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34361v1.pdf p.7"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3843,
+     3552
+    ],
+    "retrieve_ms": 10,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3821,
+     3534
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 3858,
+    "first_token_ms": 7403,
+    "first_say_ms": 7403,
+    "total_ms": 7421
+   }
+  },
+  {
+   "id": "h37",
+   "type": "heldout",
+   "question": "What two methods are suggested for estimating the local curve slope?",
+   "gold": "Density ratios and pooled outcome ranks",
+   "correct": true,
+   "why": "",
+   "say": "The paper suggests two estimators of the unknown local ROC slope: one based on density ratios, and one that uses only pooled outcome ranks.",
+   "show": "- Density-ratio-based estimator [2611.34057v1.pdf p.3]\n- Estimator using only pooled outcome ranks [2611.34057v1.pdf p.3]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4062,
+   "first_audio_ms": 4062,
+   "total_ms": 4079,
+   "cost_usd": 0.001032,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34057v1.pdf p.3"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4066
+    ],
+    "retrieve_ms": 9,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4048
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4061,
+    "first_say_ms": 4062,
+    "first_audio_ms": 4062,
+    "total_ms": 4079
+   }
+  },
+  {
+   "id": "h38",
+   "type": "heldout",
+   "question": "How many total data points are included in the rural Colombian territorial peace survey panels?",
+   "gold": "5,032 observations",
+   "correct": false,
+   "why": "missing ['5,032 observations']",
+   "say": "The rural Colombia panels include 12,466 respondents across 66 municipalities in all four waves. Details are on the screen.",
+   "show": "- **Total: 12,466 respondents** in 66 municipalities across all four waves [2611.26882v1.pdf p.9]\n- The panel also has 238 municipality–wave cells, of which 195 have both rural and urban respondents [2611.26882v1.pdf p.9]\n- The attached US trust figure (p.85) is not relevant to this question.",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4416,
+   "first_audio_ms": 4416,
+   "total_ms": 4457,
+   "cost_usd": 0.000879,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.26882v1.pdf p.9"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4446
+    ],
+    "retrieve_ms": 9,
+    "images": 1,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4405
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4416,
+    "first_say_ms": 4416,
+    "first_audio_ms": 4416,
+    "total_ms": 4457
+   }
+  },
+  {
+   "id": "h39",
+   "type": "heldout",
+   "question": "Which specific parts of corporate financial reports do researchers analyze to locate mentions of artificial intelligence?",
+   "gold": "business section and management discussion",
+   "correct": true,
+   "why": "",
+   "say": "Researchers search the business section, Item 1 of Form 10-K, and management's discussion and analysis, Item 7 of Form 10-K and Part I, Item 2 of Form 10-Q.",
+   "show": "- Business section: Item 1 of Form 10-K [2611.27210v2.pdf p.13]\n- Management's discussion and analysis: Item 7 of Form 10-K and Part I, Item 2 of Form 10-Q [2611.27210v2.pdf p.13]\n- Excluded from the counts: risk-factor sections and forward-looking statements [2611.27210v2.pdf p.14]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3812,
+   "first_audio_ms": 3812,
+   "total_ms": 3814,
+   "cost_usd": 0.000727,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27210v2.pdf p.13",
+    "2611.27210v2.pdf p.14"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3802
+    ],
+    "retrieve_ms": 11,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3800
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3811,
+    "first_say_ms": 3812,
+    "first_audio_ms": 3812,
+    "total_ms": 3814
+   }
+  },
+  {
+   "id": "h40",
+   "type": "heldout",
+   "question": "How do researchers define the overall impact of eliminating a specific health hazard on population health decline?",
+   "gold": "The change in morbidity gap when a risk factor is eliminated",
+   "correct": false,
+   "why": "missing ['GO −GR']",
+   "say": "Researchers usually measure it with cause-deletion life-table studies: they remove a disease from the life table and see how years of life and years lived with disability change. Details are on the screen.",
+   "show": "- Health expectancies, usually computed by Sullivan's method, are a favoured tool. Studies delete causes from life tables to show how mortality and morbidity interact. [2611.26365v1.pdf p.3]\n- Eliminating a highly fatal disease such as cancer adds years lived with disability, because people it would have killed survive to ages where other disability is common. [2611.26365v1.pdf p.3]\n- Eliminating a disabling but rarely fatal condition such as arthritis removes years lived with disability. [2611.26365v1.pdf p.3]\n- The net effect therefore depends on both fatality and disability. Trend studies report a widening Morbidity Gap, but they leave open how much of that widening falling mortality would produce on its own, with age-specific YLD rates unchanged. [2611.26365v1.pdf p.3]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3882,
+   "first_audio_ms": 3882,
+   "total_ms": 4562,
+   "cost_usd": 0.000945,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.26365v1.pdf p.3"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4554
+    ],
+    "retrieve_ms": 7,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3870
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3878,
+    "first_say_ms": 3882,
+    "first_audio_ms": 3882,
+    "total_ms": 4562
+   }
+  },
+  {
+   "id": "h41",
+   "type": "heldout",
+   "question": "In the simulation assessing cephalopod autobiographical recollection, how long must the creature wait before it can consume its favorite meal?",
+   "gold": "3 hours",
+   "correct": true,
+   "why": "",
+   "say": "The shrimp, its favorite food, is only available after a 3 hour delay in the second phase of the simulation.",
+   "show": "**Answer:** 3 hours. In phase 2 the shrimp is only rewarded after 3 hours, while the crab is always available [2611.28409v1.pdf p.4]. The paper studies episodic-like memory rather than autobiographical recollection, so this is the closest match.",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4102,
+   "first_audio_ms": 4102,
+   "total_ms": 4134,
+   "cost_usd": 0.00112,
+   "web_cost_usd": 0.0,
+   "citations": [],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4128
+    ],
+    "retrieve_ms": 5,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4094
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4100,
+    "first_say_ms": 4102,
+    "first_audio_ms": 4102,
+    "total_ms": 4134
+   }
+  },
+  {
+   "id": "h42",
+   "type": "heldout",
+   "question": "Which online repository hosts the image collection of plant varieties published in 2020 by S. Gupta?",
+   "gold": "Kaggle",
+   "correct": true,
+   "why": "",
+   "say": "The Flowers Dataset by S. Gupta (2020) is hosted on Kaggle, according to the reference list of the paper on AI-assisted optical diffraction tomography. It is a set of flower images, not a dataset explicitly described as plant varieties.",
+   "show": "- Repository: Kaggle, at https://www.kaggle.com/datasets/imsparsh/flowers-dataset [2611.34059v1.pdf p.18]\n- Reference: S. Gupta, \"Flowers Dataset,\" (2020) [2611.34059v1.pdf p.18]\n- The paper describes it as \"a publicly available Kaggle dataset [42] containing over 4,000 images of flowers\" [2611.34059v1.pdf p.12]",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 5506,
+   "first_audio_ms": 2838,
+   "total_ms": 5725,
+   "cost_usd": 0.001587,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34059v1.pdf p.18",
+    "2611.34059v1.pdf p.12",
+    "https://www.kaggle.com/datasets/imsparsh/flowers-dataset"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     2829,
+     2879
+    ],
+    "retrieve_ms": 8,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     2787,
+     2660
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 2838,
+    "first_token_ms": 5506,
+    "first_say_ms": 5506,
+    "total_ms": 5725
+   }
+  },
+  {
+   "id": "h43",
+   "type": "heldout",
+   "question": "Where did the patient-provider messages used for this clinical communication study originate?",
+   "gold": "Yale New Haven Hospital",
+   "correct": true,
+   "why": "",
+   "say": "The messages came from the patient portal of a single health system, Yale New Haven Hospital. Details are on the screen.",
+   "show": "- Source: secure patient–provider messages collected at Yale New Haven Hospital, from the patient portal of a single health system [2611.34539v1.pdf p.15] [2611.34539v1.pdf p.4]\n- The corpus is the de-identified EPPCMinerBen benchmark: 867 annotated messages and 5,516 communication-behavior annotations [2611.34539v1.pdf p.4]\n- The data was collected under Yale New Haven Hospital IRB approval, and this study was a secondary analysis of de-identified data [2611.34539v1.pdf p.15]",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 4829,
+   "first_audio_ms": 2972,
+   "total_ms": 5551,
+   "cost_usd": 0.00156,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34539v1.pdf p.15",
+    "2611.34539v1.pdf p.4"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     2963,
+     2571
+    ],
+    "retrieve_ms": 8,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     2941,
+     1608
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 2972,
+    "first_token_ms": 4588,
+    "first_say_ms": 4829,
+    "total_ms": 5551
+   }
+  },
+  {
+   "id": "h44",
+   "type": "heldout",
+   "question": "What percentage of resource savings does the BI approach achieve over the NB spectral budget?",
+   "gold": "29.3 percent",
+   "correct": false,
+   "why": "missing ['29.3%']",
+   "say": "The BI approach needs 74.8% less minimum effective susceptibility than NB for a 30-degree linear rotation.",
+   "show": "BI needs 74.8% less minimum effective susceptibility than NB for the same 30° linear rotation (BI minimum ≈0.5040 vs. NB minimum = 2) [2611.34146v1.pdf p.5]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4340,
+   "first_audio_ms": 4340,
+   "total_ms": 4408,
+   "cost_usd": 0.001141,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34146v1.pdf p.5"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4398
+    ],
+    "retrieve_ms": 8,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4325
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4336,
+    "first_say_ms": 4340,
+    "first_audio_ms": 4340,
+    "total_ms": 4408
+   }
+  },
+  {
+   "id": "h45",
+   "type": "heldout",
+   "question": "How many theoretical inquiries does the analytical portion of the study cover regarding event reconstruction?",
+   "gold": "Three",
+   "correct": true,
+   "why": "",
+   "say": "The theoretical analysis covers three questions.",
+   "show": "The theoretical analysis addresses three questions: when different within-interval censoring allocations give the same event reconstruction, how many within-interval censoring patterns satisfy a fixed interval-level total, and how variation from within-interval censoring is distinguished from other variation. [2611.34326v1.pdf p.11]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3431,
+   "first_audio_ms": 3431,
+   "total_ms": 3438,
+   "cost_usd": 0.000988,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34326v1.pdf p.11"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3427
+    ],
+    "retrieve_ms": 8,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3421
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3431,
+    "first_say_ms": 3431,
+    "first_audio_ms": 3431,
+    "total_ms": 3438
+   }
+  },
+  {
+   "id": "h46",
+   "type": "heldout",
+   "question": "In the statistical model for Colombian regional peace analysis, what does the term represented by the Greek letter pi with subscript tau measure?",
+   "gold": "Additional shift in the countryside versus city disparity",
+   "correct": false,
+   "why": "missing ['additional change in the rural–urban gap']",
+   "say": "The pi-tau term is the triple-difference event-study coefficient on rural residence, covered municipality, and year. It measures how much the rural-urban engagement gap changed in covered municipalities, relative to comparison municipalities, in year tau compared with the 2017 baseline.",
+   "show": "In the baseline triple-difference event study, pi-tau is the coefficient on the interaction Ri × Tm × 1{t = τ}, where Ri is rural residence, Tm is peace-constituency coverage, and the year indicator picks out period τ. It captures the change in the rural-urban engagement gap between covered and comparison municipalities in year τ, relative to 2017 (2017 is the omitted reference year). [2611.26882v1.pdf p.11]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4664,
+   "first_audio_ms": 4664,
+   "total_ms": 5026,
+   "cost_usd": 0.001327,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.26882v1.pdf p.11"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     5016
+    ],
+    "retrieve_ms": 8,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4653
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4663,
+    "first_say_ms": 4664,
+    "first_audio_ms": 4664,
+    "total_ms": 5026
+   }
+  },
+  {
+   "id": "h47",
+   "type": "heldout",
+   "question": "In the computer simulation about marine animal foraging, how many points were given for eating the favored shrimp snack?",
+   "gold": "4",
+   "correct": true,
+   "why": "",
+   "say": "The shrimp reward was 4.0 points.",
+   "show": "Shrimp Reward: 4.0 points [2611.28409v1.pdf p.4, Table 1]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3592,
+   "first_audio_ms": 3592,
+   "total_ms": 3602,
+   "cost_usd": 0.000958,
+   "web_cost_usd": 0.0,
+   "citations": [],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3592
+    ],
+    "retrieve_ms": 8,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3581
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3592,
+    "first_say_ms": 3592,
+    "first_audio_ms": 3592,
+    "total_ms": 3602
+   }
+  },
+  {
+   "id": "h48",
+   "type": "heldout",
+   "question": "Which database was used to gather daily equity returns for calculating variables like market beta and maximum daily returns in the financial study?",
+   "gold": "Center for Research in Security Prices",
+   "correct": true,
+   "why": "",
+   "say": "The daily stock returns came from the Center for Research in Security Prices (CRSP).",
+   "show": "The paper states that daily stock returns were taken from the Center for Research in Security Prices (CRSP), and these were used to compute MAX and BETA. [2611.27020v1.pdf p.11]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3009,
+   "first_audio_ms": 3009,
+   "total_ms": 3050,
+   "cost_usd": 0.000765,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27020v1.pdf p.11"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3039
+    ],
+    "retrieve_ms": 9,
+    "images": 1,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     2994
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3004,
+    "first_say_ms": 3009,
+    "first_audio_ms": 3009,
+    "total_ms": 3050
+   }
+  },
+  {
+   "id": "h49",
+   "type": "heldout",
+   "question": "What type of analysis assists in finding where the deficiency is located?",
+   "gold": "Word-level diagnostics",
+   "correct": true,
+   "why": "",
+   "say": "Word-level diagnostics help locate the gap.",
+   "show": "Word-level diagnostics help locate the gap. Informative scores with no nominations flag candidates whose cross-candidate ranking should be checked before concluding that their representation lacks useful information. [2611.34686v1.pdf p.7]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4438,
+   "first_audio_ms": 4438,
+   "total_ms": 4765,
+   "cost_usd": 0.001068,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34686v1.pdf p.7"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4753
+    ],
+    "retrieve_ms": 10,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4425
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4437,
+    "first_say_ms": 4438,
+    "first_audio_ms": 4438,
+    "total_ms": 4765
+   }
+  },
+  {
+   "id": "h50",
+   "type": "heldout",
+   "question": "How does swapping entire graphs of identical dimensions impact the symmetry group in this regression method?",
+   "gold": "It can expand the group by up to G factorial.",
+   "correct": false,
+   "why": "missing ['enlarge the group by at most G!']",
+   "say": "Swapping whole networks would enlarge the permutation group by at most G factorial, but the paper says that only works if the networks are exchangeable, which fails once they differ in covariate distribution. Details are on the screen.",
+   "show": "- The baseline symmetry group is relabelling actors within each network, applied to rows and columns together. The paper calls this the largest group that maps the set of dyads onto itself [2611.34219v1.pdf p.42].\n- Swapping entire equal-size networks would enlarge this group by at most G! (G being the number of networks) [2611.34219v1.pdf p.42].\n- That enlargement is only valid if the networks are exchangeable in the relabelled array. This fails as soon as they differ in covariate distribution [2611.34219v1.pdf p.42].\n- The paper's own design avoids this: networks are equal in size, generated with the same parameters, and disjoint in actors, and the relabelling stays within networks [2611.34219v1.pdf p.42].\n- The methods section confirms that each permutation draw applies an independent actor relabelling within each network [2611.34219v1.pdf p.22].",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 4767,
+   "first_audio_ms": 2769,
+   "total_ms": 5793,
+   "cost_usd": 0.001697,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34219v1.pdf p.42",
+    "2611.34219v1.pdf p.22"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     2757,
+     3015
+    ],
+    "retrieve_ms": 11,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     2741,
+     1685
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 2769,
+    "first_token_ms": 4463,
+    "first_say_ms": 4767,
+    "total_ms": 5793
+   }
+  },
+  {
+   "id": "h51",
+   "type": "heldout",
+   "question": "What is the lowest possible spectral cost for an NB representative as tiny rotations approach zero?",
+   "gold": "two",
+   "correct": false,
+   "why": "missing ['BNB \\n\\nmin = 2']",
+   "say": "For an NB representative, the minimum spectral budget stays at 2 as tiny nonzero rotations approach zero. It only drops to zero at the exact identity.",
+   "show": "Minimum NB spectral budget, B_min^NB = 2 as θ → 0 through nonzero rotations; it drops to 0 only at the exact identity. [2611.34146v1.pdf p.6]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4053,
+   "first_audio_ms": 4053,
+   "total_ms": 4256,
+   "cost_usd": 0.000863,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34146v1.pdf p.6"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4252
+    ],
+    "retrieve_ms": 4,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4046
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4051,
+    "first_say_ms": 4053,
+    "first_audio_ms": 4053,
+    "total_ms": 4256
+   }
+  },
+  {
+   "id": "h52",
+   "type": "heldout",
+   "question": "Which specific AI models are primarily linked to shifts in employment ad trends according to the robustness evaluations?",
+   "gold": "closed-weight frontier models",
+   "correct": true,
+   "why": "",
+   "say": "The robustness tests point to closed-weight frontier models, not open-weight ones. Details are on the screen.",
+   "show": "The robustness tests say changes in job postings are mainly associated with agentic AI consumption of closed-weight frontier models. Limited predictive power was found for open-weight models. The paper does not name specific models in this section.\n[2611.27210v2.pdf p.5]\n\nThe attached figure (Figure IA1, geographic permutation placebo test) concerns trust and MAX effects in the other paper, not AI models, so it does not answer this question.",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 6626,
+   "first_audio_ms": 4559,
+   "total_ms": 7219,
+   "cost_usd": 0.001969,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27210v2.pdf p.5"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4548,
+     2650
+    ],
+    "retrieve_ms": 9,
+    "images": 1,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4546,
+     1828
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 4559,
+    "first_token_ms": 6398,
+    "first_say_ms": 6626,
+    "total_ms": 7219
+   }
+  },
+  {
+   "id": "h53",
+   "type": "heldout",
+   "question": "What are the specific percentages for containment breakdown in the three blocked time segments according to the bar graph?",
+   "gold": "4.5, 2.0, and 2.5 percent",
+   "correct": false,
+   "why": "missing ['4.5, 2.0 and 2.5']",
+   "say": "The bar graph in the paper on nonparametric predictive inference shows containment failure rates of 4.5%, 2.0% and 2.5% for the three interval-censored replications. Details are on the screen.",
+   "show": "- Interval 1: 4.5% failure rate [2611.34045v1.pdf p.25]\n- Interval 2: 2.0% failure rate [2611.34045v1.pdf p.25]\n- Interval 3: 2.5% failure rate [2611.34045v1.pdf p.25]\n- Right-censored data: 0% [2611.34045v1.pdf p.25]\n\nThe attached figures from 2611.34326v1.pdf (p.24 and p.25) are line and step charts of censoring profiles, not a bar graph of containment, so I used the bar graph from 2611.34045v1.pdf p.25 instead. I read the values from the figure's alt text.",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 7781,
+   "first_audio_ms": 7781,
+   "total_ms": 8145,
+   "cost_usd": 0.001333,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34045v1.pdf p.25"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     8136
+    ],
+    "retrieve_ms": 8,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     7771
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 7781,
+    "first_say_ms": 7781,
+    "first_audio_ms": 7781,
+    "total_ms": 8145
+   }
+  },
+  {
+   "id": "h54",
+   "type": "heldout",
+   "question": "What alternative analytical technique does transient-lens detection complement due to how it measures dissipated light energy?",
+   "gold": "fluorescence spectroscopy",
+   "correct": true,
+   "why": "",
+   "say": "Transient-lens detection complements fluorescence spectroscopy, because it measures the energy dissipated nonradiatively while fluorescence measures the energy released radiatively.",
+   "show": "Fluorescence spectroscopy. Transient-lens detection measures energy dissipated nonradiatively, while fluorescence probes the fraction of absorbed energy released radiatively [2611.34361v1.pdf p.1].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4450,
+   "first_audio_ms": 4450,
+   "total_ms": 4490,
+   "cost_usd": 0.001022,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34361v1.pdf p.1"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4477
+    ],
+    "retrieve_ms": 9,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4436
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 4449,
+    "first_say_ms": 4450,
+    "first_audio_ms": 4450,
+    "total_ms": 4490
+   }
+  },
+  {
+   "id": "h55",
+   "type": "heldout",
+   "question": "What primary factor causes amplitude variations during optical tomography when examining thick biological specimens?",
+   "gold": "sample defocusing",
+   "correct": true,
+   "why": "",
+   "say": "The main factor identified is sample defocusing: amplitude variations grow with distance of a feature from the focal plane.",
+   "show": "- Sample defocusing is the source of amplitude variation the paper focuses on. Increased thickness, scattering, or absorption can also cause amplitude variations, but defocus is the one emphasized. [2611.34059v1.pdf p.10]\n- Defocus-induced amplitude variations become more pronounced the farther a sample feature is from the focal plane. [2611.34059v1.pdf p.10]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3974,
+   "first_audio_ms": 3974,
+   "total_ms": 3988,
+   "cost_usd": 0.000963,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34059v1.pdf p.10"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3977
+    ],
+    "retrieve_ms": 8,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3960
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 3972,
+    "first_say_ms": 3974,
+    "first_audio_ms": 3974,
+    "total_ms": 3988
+   }
+  },
+  {
+   "id": "h56",
+   "type": "heldout",
+   "question": "In a simulation study on survival analysis with exponential events, what percentage of data points are classified as left-censored under the design where no values are exact?",
+   "gold": "41 percent",
+   "correct": true,
+   "why": "",
+   "say": "In the exponential-events simulation with no exact values, 41% of observations are left-censored.",
+   "show": "- Left-censored share, no-exact design: **41%** [2611.34045v1.pdf p.9]\n- Context: events exponential with mean five; the other design (mixed) makes an observation exact with probability one half. The no-exact design splits into 41% left-censored, 12% right-censored and 47% interval-censored [2611.34045v1.pdf p.9].",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 5965,
+   "first_audio_ms": 3832,
+   "total_ms": 6437,
+   "cost_usd": 0.002354,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34045v1.pdf p.9"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3820,
+     2594
+    ],
+    "retrieve_ms": 10,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3791,
+     1841
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 3832,
+    "first_token_ms": 5684,
+    "first_say_ms": 5965,
+    "total_ms": 6437
+   }
+  },
+  {
+   "id": "h57",
+   "type": "heldout",
+   "question": "Which software platform was utilized for computing the quantitative models?",
+   "gold": "AGEOM",
+   "correct": false,
+   "why": "missing ['AGEOM']",
+   "say": "The documents don't name a software platform. They do say the tomographic evaluation used open-source code and the network trained on an NVIDIA RTX 4080 GPU. Details are on the screen.",
+   "show": "The documents do not name a software platform (such as MATLAB, Python, or PyTorch) for computing the models.\nWhat they do say:\n- The GODT tomographic evaluation uses open-source code [2611.34059v1.pdf p.4], based on an analogous ODT algorithm.\n- The DNN is a lightweight supervised ResNet convolutional model, trained in about 15 minutes on a laptop with an NVIDIA RTX 4080 GPU [2611.34059v1.pdf p.4].\n- The implementation is openly available, and the source code is referenced as [34] [2611.34059v1.pdf p.2]. The reference list entry is not among the excerpts, so I could not check which platform it uses.",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 11076,
+   "first_audio_ms": 6910,
+   "total_ms": 11434,
+   "cost_usd": 0.002352,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34059v1.pdf p.4",
+    "2611.34059v1.pdf p.2"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     6897,
+     4515
+    ],
+    "retrieve_ms": 9,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     6874,
+     4154
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 6910,
+    "first_token_ms": 11073,
+    "first_say_ms": 11076,
+    "total_ms": 11434
+   }
+  },
+  {
+   "id": "h58",
+   "type": "heldout",
+   "question": "In the neural decoding framework, what is the exact length of time covered by the brain activity recording interval for every tagged vocabulary item?",
+   "gold": "three seconds",
+   "correct": false,
+   "why": "missing ['−0.5 to +2.5 s']",
+   "say": "The documents I searched don't state how long the brain recording window is for each word.",
+   "show": "I searched the MEG2text report for the window length around each word onset and found no duration. The excerpts mention MEG \"windows\" and word onsets, but give no time span. [2611.34686v1.pdf p.1] [2611.34686v1.pdf p.2]",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 13746,
+   "first_audio_ms": 2529,
+   "total_ms": 13748,
+   "cost_usd": 0.004011,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34686v1.pdf p.1",
+    "2611.34686v1.pdf p.2"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     2518,
+     1861,
+     2048,
+     7278
+    ],
+    "retrieve_ms": 10,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     2494,
+     1851,
+     2036,
+     7275
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 2529,
+    "first_token_ms": 13745,
+    "first_say_ms": 13746,
+    "total_ms": 13748
+   }
+  },
+  {
+   "id": "h59",
+   "type": "heldout",
+   "question": "What parameter exclusively determines the lower limit for the magneto-electric effect in the symmetric orientation group?",
+   "gold": "target rotation",
+   "correct": false,
+   "why": "missing ['target rotation']",
+   "say": "The orientation-imposed coupling floor, labelled h, sets the minimum when m is at most h. Details are on the screen.",
+   "show": "- **Parameter: h**, the orientation-imposed coupling floor. When m ≤ h, the minimum budget is B_min = h, so the coupling floor alone sets the limit [2611.34146v1.pdf p.9].\n- When m > h, the optimum instead balances direct and coupling resources, so h no longer sets the minimum [2611.34146v1.pdf p.9].\n- The excerpt does not use the phrase \"symmetric orientation group.\" It discusses the frame-rotation family, where h is the coupling floor. I have matched the question to that case.",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 78010,
+   "first_audio_ms": 73758,
+   "total_ms": 78109,
+   "cost_usd": 0.001941,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34146v1.pdf p.9"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     73748,
+     4336
+    ],
+    "retrieve_ms": 9,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4518,
+     4237
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5",
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_audio_ms": 73758,
+    "first_token_ms": 78010,
+    "first_say_ms": 78010,
+    "total_ms": 78109
+   }
+  },
+  {
+   "id": "h60",
+   "type": "heldout",
+   "question": "How closely do the survival curves match between the two methods across all test locations for the hierarchical information?",
+   "gold": "within 3.3 × 10^-16",
+   "correct": false,
+   "why": "missing ['3.3 × 10−16']",
+   "say": "In the CheckMate 067 0–3 month interval, the reconstructed survival curves track the digitized Kaplan–Meier curve closely, with only small visible gaps near 2.5 to 2.75 months. The excerpts give no numeric agreement measure and cover only that one interval, not all test locations.",
+   "show": "- Figure 2, Panel A: the digitized KM curve and the refitted pseudo-IPD curves for the Guyot-style even, linear, front-loaded and back-loaded profiles nearly overlap. The main visible departures are small steps around 2.5 to 2.75 months [2611.34326v1.pdf p.25].\n- The caption says the reconstructed event curves are similar across profiles, while the implied censoring allocations differ visibly [2611.34326v1.pdf p.25].\n- The across-profile sensitivity range is given in Supplementary Section S5.2, which is not among the excerpts [2611.34326v1.pdf p.11].\n- The excerpts do not show what \"hierarchical information\" refers to, or a second method beyond the profile comparison, so I could not confirm the comparison you mean.",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 7763,
+   "first_audio_ms": 7763,
+   "total_ms": 7789,
+   "cost_usd": 0.001494,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34326v1.pdf p.11"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     7771
+    ],
+    "retrieve_ms": 16,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     7743
+    ],
+    "models": [
+     "anthropic/claude-haiku-5.5"
+    ],
+    "first_token_ms": 7761,
+    "first_say_ms": 7763,
+    "first_audio_ms": 7763,
+    "total_ms": 7789
+   }
+  }
+ ]
+}
