@@ -240,12 +240,13 @@ def guess_title(md):
     under "2. Operating summary") still names what the document is about. Measured
     on the Pi scale set: without it, 0/5 docx answer chunks were found by search.
     """
-    lines = [l.strip() for l in md[:4000].splitlines() if l.strip()]
-    for l in lines:
+    # The first line that is a heading or a short plain line wins. A docx Title style
+    # comes through MarkItDown as plain text above the first "#" heading, so preferring
+    # "#" headings picked "1. Overview" instead of "Rupoen Hub: site operating report".
+    for l in (l.strip() for l in md[:4000].splitlines()):
         if l.startswith("#"):
             return l.lstrip("#").strip()[:120]
-    for l in lines:
-        if not l.startswith(("|", "-", "*", "!", "<")) and 3 <= len(l) <= 120:
+        if l and not l.startswith(("|", "-", "*", "!", "<")) and 3 <= len(l) <= 120:
             return l
     return ""
 
