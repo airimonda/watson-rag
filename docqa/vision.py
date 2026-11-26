@@ -11,7 +11,8 @@ import random
 
 import httpx
 
-URL = "https://openrouter.ai/api/v1/chat/completions"
+from docqa.openrouter import URL, api_key, retryable
+
 DEFAULT_MODEL = "google/gemini-3.5-flash-lite"
 MAX_TRIES = 6
 
@@ -29,34 +30,6 @@ PROMPT = (
 
 def default_model():
     return os.environ.get("WATSON_VISION_MODEL") or DEFAULT_MODEL
-
-
-def api_key():
-    """Key from the environment, else from ~/.hermes/.env or ~/me3/.env.  Never printed."""
-    key = os.environ.get("OPENROUTER_API_KEY")
-    if key:
-        return key.strip()
-    for path in ("~/.hermes/.env", "~/me3/.env"):
-        try:
-            with open(os.path.expanduser(path), encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if line.startswith("export "):
-                        line = line[7:]
-                    if line.startswith("OPENROUTER_API_KEY="):
-                        value = line.split("=", 1)[1].strip().strip("'\"")
-                        if value:
-                            return value
-        except OSError:
-            continue
-    return None
-
-
-def _retryable(resp):
-    if resp.status_code == 429 or resp.status_code >= 500:
-        return True
-    # OpenRouter sometimes fails a request with 400 "cannot be relayed"; trying again works.
-    return resp.status_code == 400 and "cannot be relayed" in resp.text
 
 
 async def caption_one(client, sem, path, model, key, sleep=asyncio.sleep):
@@ -101,7 +74,7 @@ async def caption_one(client, sem, path, model, key, sleep=asyncio.sleep):
             continue
         body_text = resp.text[:200].replace(key, "***") if key else resp.text[:200]
         last = "HTTP %d: %s" % (resp.status_code, body_text)
-        if not _retryable(resp):
+        if not retryable(resp.status_code, resp.text):
             break
     raise RuntimeError(last)
 

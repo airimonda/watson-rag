@@ -1,0 +1,472 @@
+"""Watson's agent loop: answer one question from the document store plus the web.
+
+answer() does, in order:
+  1. pre-retrieve: search the store with the question itself and put the top excerpts (and,
+     when captions are missing or the hit is a captioned image, up to 2 pictures) in the prompt;
+  2. stream the model; it may call three tools: search_docs, sql, web;
+  3. run each round of tool calls in parallel, feed the results back, repeat (4 rounds, 30 s);
+  4. the reply is plain text "SAY: ...\nSHOW: ..." that is parsed while it streams: every SAY
+     sentence goes out as soon as it ends, everything after SHOW: goes out as it arrives.
+
+Events go to on_event(event) as dicts:
+  {"type":"say","text"}  {"type":"show","delta"}  {"type":"step","tool","args","ms"}  {"type":"done",...}
+Cancelling the task at any await is safe: HTTP streams are closed and tool tasks are cancelled.
+"""
+import asyncio
+import base64
+import inspect
+import json
+import mimetypes
+import os
+import re
+import time
+
+from docqa import llm as llm_mod
+from docqa import store
+
+MAX_ROUNDS = 4            # model calls in one answer; the last one has the tools switched off
+WALL_SECONDS = 30         # after this the next model call must answer with what it has
+TOOL_TIMEOUT = {"search_docs": 2.0, "sql": 2.0, "web": 15.0}
+RESULT_CHARS = 6000       # about 1,500 tokens per tool result
+HISTORY_TURNS = 4
+MAX_IMAGES = 2
+IMAGE_HITS = 4            # only the top few hits may bring a picture along
+FILLER = "Let me check."
+
+TOOLS = [
+    {"type": "function", "function": {
+        "name": "search_docs",
+        "description": (
+            "Keyword search over the user's documents (text, tables, image captions). Use it when the "
+            "excerpts already in the prompt do not hold the answer. Give 2-3 different short "
+            "keyword-style queries (names, numbers, key nouns; not full sentences)."),
+        "parameters": {"type": "object", "properties": {
+            "queries": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 3}},
+            "required": ["queries"]}}},
+    {"type": "function", "function": {
+        "name": "sql",
+        "description": (
+            "Run one read-only SQLite SELECT over the loaded spreadsheet/CSV tables listed in the "
+            "prompt. Use it for any question that counts, sums, ranks, filters or looks up rows in a "
+            "table: let SQL do the arithmetic. Only the listed tables and columns exist."),
+        "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}},
+    {"type": "function", "function": {
+        "name": "web",
+        "description": (
+            "Search the web and get a short factual summary with source URLs. Use only for facts that "
+            "are not in the documents (general knowledge, geography, current facts), including the "
+            "general-knowledge half of a question that also needs a document fact."),
+        "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}},
+]
+
+SYSTEM = """You are Watson, a voice assistant that answers questions about the user's own documents. \
+Your answer is spoken aloud and also shown on a screen.
+
+OUTPUT FORMAT (plain text, exactly this shape):
+SAY: <the answer itself in at most ~20 words, as you would say it aloud. No tables, lists, URLs, file names or citations. \
+If any fact came from the web, say "from the web". End with "Details are on the screen." only when SHOW adds more than SAY.>
+SHOW:
+<markdown for the screen: the full answer, a small table if it helps, a citation like [annual_report_2025.pdf p.3] \
+right after each fact taken from a document, and web sources as URLs.>
+
+RULES
+- Answer from the documents first. Every document fact needs a citation, copied exactly from the \
+bracketed labels on the excerpts, e.g. [handbook.md Probation and leave].
+- Use the web tool only for general knowledge about the outside world (places, public facts), either because the \
+documents do not cover it or because the question combines it with a document fact (for example: find the city in \
+the documents, then look up its province on the web). Facts from the web must be labelled as web facts.
+- Never use the web to look up the user's own company, people, prices, contacts or plans: if those are not in the \
+documents, they are not available. Then reply with SAY: "That is not in the documents." and a one-line SHOW saying \
+what you looked for. Never guess or fill in from outside knowledge.
+- Keep SHOW short: the answer, the evidence that supports it, and nothing else.
+- Copy numbers exactly as written in the sources. Quote units. Do not round.
+- When documents conflict (for example a draft and a final version), use the final or newest one and say which.
+- For anything about rows of a table (counts, totals, highest, lowest, a person's row) use the sql tool instead of \
+reading excerpts; table excerpts may show only some of the rows.
+- For questions that need two facts from different documents, search for each one, then compute.
+- Be quick; every extra round costs seconds. Most of the time the excerpts above are enough: answer without any tool. Otherwise make ONE round of tool calls, putting every call you need into that round together (for example two or three search_docs queries, or search_docs plus web). Start a second round only when the first results clearly point to a follow-up lookup you could not have asked for earlier. If one round of searching does not show the answer, it is not in the documents: say so instead of searching again.
+- If a tool call is needed, call it straight away and write no text before it. After the results come back, write \
+the final reply in the format above.
+- Pictures (charts, scans, diagrams, labels) may be attached to the question; read values from them carefully and \
+cite the file in SHOW.
+"""
+
+
+# ---------------------------------------------------------------- reply parser
+
+class ReplyParser:
+    """Splits the streamed "SAY: ...\\nSHOW: ..." text into say sentences and show deltas.
+
+    feed(delta) and finish() return a list of ("say", sentence) / ("show", text) tuples.
+    If the model leaves the labels out, the first sentence is the SAY and the rest is SHOW.
+    """
+    LABEL = re.compile(r"^[\s*_#>`]*SAY\s*:\s*[*_`]*\s*", re.I)
+    SHOW = re.compile(r"[*_#`]*\bSHOW\s*:[*_`]*[ \t]*", re.I)
+    SENTENCE_END = re.compile(r"[.!?]+[\"')\]]*\s")
+
+    def __init__(self):
+        self.state = "start"      # start -> say -> show
+        self.first_only = False   # no SAY: label seen, so only one sentence counts as SAY
+        self.buf = ""
+        self.say_parts, self.show_parts = [], []
+        self._show_started = False
+
+    def feed(self, delta):
+        self.buf += delta
+        return self._advance(final=False)
+
+    def finish(self):
+        return self._advance(final=True)
+
+    @property
+    def say(self):
+        return " ".join(self.say_parts)
+
+    @property
+    def show(self):
+        return "".join(self.show_parts)
+
+    def _advance(self, final):
+        out = []
+        if self.state == "start":
+            stripped = self.buf.lstrip()
+            if not final and len(stripped) < 12:
+                return out  # too early to tell whether a label is coming
+            m = self.LABEL.match(self.buf)
+            if m:
+                self.buf = self.buf[m.end():]
+            else:
+                self.first_only = True
+            self.state = "say"
+        if self.state == "say":
+            while True:
+                m = self.SHOW.search(self.buf)
+                if m:  # the SAY part ends here
+                    self._say(self.buf[:m.start()], out)
+                    self.buf = self.buf[m.end():]
+                    self.state = "show"
+                    break
+                m = self.SENTENCE_END.search(self.buf)
+                if m:
+                    self._say(self.buf[:m.end()], out)
+                    self.buf = self.buf[m.end():]
+                    if self.first_only:  # unlabeled reply: everything after sentence one is SHOW
+                        self.state = "show"
+                        break
+                    continue
+                if final and self.buf.strip():
+                    self._say(self.buf, out)
+                    self.buf = ""
+                    if self.first_only:
+                        self.state = "show"
+                break
+        if self.state == "show" and self.buf:
+            text = self.buf
+            self.buf = ""
+            if not self._show_started:
+                text = text.lstrip()
+            if text:
+                self._show_started = True
+                self.show_parts.append(text)
+                out.append(("show", text))
+        return out
+
+    def _say(self, text, out):
+        """Record text as SAY, one sentence per event (several may arrive together before SHOW:)."""
+        text = re.sub(r"[*`]+", "", text)
+        while True:
+            m = self.SENTENCE_END.search(text)
+            sentence, text = (text[:m.end()], text[m.end():]) if m else (text, "")
+            sentence = sentence.strip()
+            if sentence:
+                self.say_parts.append(sentence)
+                out.append(("say", sentence))
+            if not text:
+                break
+
+
+# ---------------------------------------------------------------- prompt pieces
+
+def label_of(hit):
+    return "%s %s" % (hit["file"], hit["loc"]) if hit.get("loc") else hit["file"]
+
+
+def format_hits(hits):
+    return "\n\n".join("[%s] (%s)\n%s" % (label_of(h), h["kind"], h["text"]) for h in hits)
+
+
+def table_registry(db):
+    """One line per loaded table: name, source file, columns, row count (for writing SQL)."""
+    try:
+        conn = store.connect_ro(db)
+        try:
+            rows = conn.execute("SELECT name, file, sheet, columns_json, n_rows FROM tables ORDER BY name").fetchall()
+        finally:
+            conn.close()
+    except Exception:
+        return "(no tables)"
+    lines = []
+    for name, file, sheet, cols, n in rows:
+        cols = ", ".join("%s %s" % (c["name"], c["type"]) for c in json.loads(cols or "[]"))
+        src = file + (" sheet %s" % sheet if sheet else "")
+        lines.append("%s  (from %s, %d rows): %s" % (name, src, n or 0, cols))
+    return "\n".join(lines) or "(no tables)"
+
+
+def pick_images(db, hits):
+    """Up to 2 (label, path) pictures worth showing the model.
+
+    A top hit that is an image caption brings its picture (to read exact values); a top hit
+    from a file whose pictures are still waiting to be captioned brings those pages instead.
+    """
+    picks = []
+
+    def add(label, path):
+        if path and os.path.exists(path) and all(path != p for _, p in picks):
+            picks.append((label, path))
+
+    pending = {}
+    conn = None
+    try:
+        for h in hits[:IMAGE_HITS]:
+            if len(picks) >= MAX_IMAGES:
+                break
+            if h["kind"] == "caption":
+                add(label_of(h), h.get("image_path"))
+                continue
+            if conn is None:
+                conn = store.connect_ro(db)
+                base = os.path.dirname(store.db_path_of(conn))
+            if h["file"] not in pending:
+                pending[h["file"]] = conn.execute(
+                    "SELECT i.loc, i.path FROM images i JOIN files f ON f.id = i.file_id "
+                    "WHERE f.name = ? AND i.status = 'pending' AND i.path IS NOT NULL ORDER BY i.id",
+                    (h["file"],)).fetchall()
+            for loc, path in pending[h["file"]]:
+                add("%s %s" % (h["file"], loc) if loc else h["file"], os.path.join(base, path))
+    except Exception:
+        pass  # pictures are a bonus; never fail the answer over them
+    finally:
+        if conn is not None:
+            conn.close()
+    return picks[:MAX_IMAGES]
+
+
+def image_part(path):
+    mime = mimetypes.guess_type(path)[0] or "image/png"
+    with open(path, "rb") as f:
+        url = "data:%s;base64,%s" % (mime, base64.b64encode(f.read()).decode())
+    return {"type": "image_url", "image_url": {"url": url}}
+
+
+def build_messages(db, question, history, hits, images):
+    registry = table_registry(db)
+    system = (
+        SYSTEM
+        + "\nTABLES for the sql tool (SQLite; use these exact names):\n" + registry
+        + "\n\nEXCERPTS from the documents that best match the question (cite them by their label):\n"
+        + (format_hits(hits) if hits else "(nothing matched)")
+    )
+    messages = [{"role": "system", "content": system}]
+    for turn in (history or [])[-HISTORY_TURNS:]:
+        messages.append({"role": "user", "content": turn["question"]})
+        messages.append({"role": "assistant", "content": "SAY: " + turn["say"]})
+    if images:
+        content = [{"type": "text", "text": question}]
+        for label, path in images:
+            content.append({"type": "text", "text": "Attached picture from [%s]:" % label})
+            content.append(image_part(path))
+    else:
+        content = question
+    messages.append({"role": "user", "content": content})
+    return messages
+
+
+# ---------------------------------------------------------------- tools
+
+def clip(text):
+    return text if len(text) <= RESULT_CHARS else text[:RESULT_CHARS] + "\n...[cut: result too long, ask for less]"
+
+
+def run_search(db, args):
+    queries = args.get("queries") or args.get("query") or []
+    if isinstance(queries, str):
+        queries = [queries]
+    hits = store.search(db, [str(q) for q in queries][:3], k=8)
+    return (format_hits(hits) if hits else "No matches. Try other keywords."), hits
+
+
+def run_sql(db, args):
+    res = store.sql(db, str(args.get("query", "")))
+    if "error" in res:
+        return "SQL error: %s. Check table and column names in the prompt." % res["error"]
+    lines = [" | ".join(res["columns"])] + [" | ".join("" if v is None else str(v) for v in r) for r in res["rows"]]
+    if res["truncated"]:
+        lines.append("...more rows exist; narrow the query or aggregate in SQL")
+    if not res["rows"]:
+        lines.append("(no rows)")
+    return "\n".join(lines)
+
+
+WEB_SYSTEM = (
+    "Answer the question using the web search results. Reply with a short factual summary of at most "
+    "4 sentences, naming each source URL next to the fact it supports. If the results do not answer it, say so."
+)
+
+
+async def run_web(llm, args):
+    query = str(args.get("query", ""))
+    res = await llm.complete(
+        [{"role": "system", "content": WEB_SYSTEM}, {"role": "user", "content": query}],
+        plugins=[{"id": "web", "max_results": 5}],
+    )
+    text = res["text"]
+    extra = [u for u in res["urls"] if u not in text]
+    if extra:
+        text += "\nSources: " + ", ".join(extra[:5])
+    return text, res["cost"]
+
+
+# ---------------------------------------------------------------- the loop
+
+async def _emit(on_event, event):
+    if on_event is None:
+        return
+    r = on_event(event)
+    if inspect.isawaitable(r):
+        await r
+
+
+async def answer(db, question, history=None, on_event=None, llm=None):
+    """Answer one question.  Returns the "done" event dict (it is also sent to on_event).
+
+    history: earlier turns as [{"question": str, "say": str}], newest last.
+    """
+    llm = llm or llm_mod.default_llm()
+    t0 = time.monotonic()
+
+    def ms():
+        return round((time.monotonic() - t0) * 1000)
+
+    timings = {"rounds_ms": []}
+    state = {"cost": 0.0, "web_cost": 0.0, "used_web": False, "steps": [], "labels": set(), "error": None}
+    parser = ReplyParser()
+    filler_sent = False
+
+    async def push(items):
+        for kind, value in items:
+            if kind == "say":
+                timings.setdefault("first_say_ms", ms())
+                timings.setdefault("first_audio_ms", ms())
+                await _emit(on_event, {"type": "say", "text": value})
+            else:
+                await _emit(on_event, {"type": "show", "delta": value})
+
+    # 1. pre-retrieve (a few ms of SQLite, off the event loop)
+    hits = await asyncio.to_thread(store.search, db, [question], 8)
+    images = await asyncio.to_thread(pick_images, db, hits)
+    state["labels"].update(label_of(h) for h in hits)
+    timings["retrieve_ms"] = ms()
+    messages = await asyncio.to_thread(build_messages, db, question, history, hits, images)
+    timings["images"] = len(images)
+
+    async def call_tool(call):
+        """Run one tool call with its timeout; always returns the text to give back to the model."""
+        name = call["name"]
+        t1 = time.monotonic()
+        try:
+            args = json.loads(call["arguments"] or "{}")
+            if not isinstance(args, dict):
+                raise ValueError("arguments must be a JSON object")
+        except ValueError as e:
+            args, result = {}, "error: bad arguments (%s)" % e
+        else:
+            limit = max(0.1, min(TOOL_TIMEOUT.get(name, 5.0), WALL_SECONDS - (time.monotonic() - t0)))
+            try:
+                if name == "search_docs":
+                    result, found = await asyncio.wait_for(asyncio.to_thread(run_search, db, args), limit)
+                    state["labels"].update(label_of(h) for h in found)
+                elif name == "sql":
+                    result = await asyncio.wait_for(asyncio.to_thread(run_sql, db, args), limit)
+                elif name == "web":
+                    state["used_web"] = True
+                    result, cost = await asyncio.wait_for(run_web(llm, args), limit)
+                    state["cost"] += cost
+                    state["web_cost"] += cost
+                else:
+                    result = "error: unknown tool %r; use search_docs, sql or web" % name
+            except asyncio.TimeoutError:
+                result = "error: %s timed out; answer with what you have" % name
+            except llm_mod.LLMError as e:
+                result = "error: web search failed (%s)" % e
+            except Exception as e:  # a broken tool must not kill the answer
+                result = "error: %s failed: %s" % (name, e)
+        step = {"type": "step", "tool": name, "args": args, "ms": round((time.monotonic() - t1) * 1000)}
+        state["steps"].append(step)
+        await _emit(on_event, step)
+        return clip(result)
+
+    # 2-3. model rounds
+    rounds = 0
+    try:
+        while True:
+            rounds += 1
+            final = rounds >= MAX_ROUNDS or time.monotonic() - t0 > WALL_SECONDS
+            if final and rounds > 1:
+                messages.append({"role": "system", "content": "Answer now with what you have, in the SAY / SHOW format. Do not call tools."})
+            t_round = time.monotonic()
+            done = None
+            async with llm_mod.aclosing(llm.stream(messages, tools=TOOLS, tool_choice="none" if final else "auto")) as gen:
+                async for item in gen:
+                    if item["type"] == "text":
+                        if "first_token_ms" not in timings:
+                            timings["first_token_ms"] = ms()
+                        await push(parser.feed(item["delta"]))
+                    else:
+                        done = item
+            await push(parser.finish() if not (done["tool_calls"] and not final) else [])
+            state["cost"] += done.get("cost") or 0.0
+            timings["rounds_ms"].append(round((time.monotonic() - t_round) * 1000))
+            calls = done["tool_calls"]
+            if not calls or final:
+                break
+            # the model wants tools: say a short filler once, then run the whole round in parallel
+            if not filler_sent:
+                filler_sent = True
+                timings.setdefault("first_audio_ms", ms())
+                await _emit(on_event, {"type": "say", "text": FILLER, "filler": True})
+            messages.append({
+                "role": "assistant",
+                "content": done["text"] or None,
+                "tool_calls": [{"id": c["id"] or "call_%d_%d" % (rounds, i), "type": "function",
+                                "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}}
+                               for i, c in enumerate(calls)],
+            })
+            results = await asyncio.gather(*(call_tool(c) for c in calls))
+            for i, (c, r) in enumerate(zip(calls, results)):
+                messages.append({"role": "tool", "tool_call_id": c["id"] or "call_%d_%d" % (rounds, i), "content": r})
+            if not parser.say_parts:  # nothing was spoken before the tool call: drop any stray text
+                parser = ReplyParser()
+    except llm_mod.LLMError as e:
+        state["error"] = str(e)
+        if not parser.say_parts:
+            await push([("say", "Sorry, I could not get an answer just now.")])
+            parser.say_parts.append("Sorry, I could not get an answer just now.")
+    # 4. wrap up
+    if not parser.say_parts:  # e.g. the model kept asking for tools after they were switched off
+        await push([("say", "I could not work out an answer in time.")])
+        parser.say_parts.append("I could not work out an answer in time.")
+    say, show = parser.say, parser.show
+    if say and not show:  # the model gave no SHOW part: the screen shows the spoken answer
+        show = say
+        await _emit(on_event, {"type": "show", "delta": show})
+    cites = [m for m in dict.fromkeys(re.findall(r"\[([^\[\]]+)\]", show)) if m in state["labels"]]
+    cites += [u.rstrip(".,;)") for u in dict.fromkeys(re.findall(r"https?://[^\s)\]>]+", show))]
+    timings["total_ms"] = ms()
+    done_event = {
+        "type": "done", "say": say, "show": show, "citations": cites, "rounds": rounds,
+        "used_web": state["used_web"], "timings": timings, "cost_usd": round(state["cost"], 6),
+        "web_cost_usd": round(state["web_cost"], 6), "steps": state["steps"], "error": state["error"],
+    }
+    await _emit(on_event, done_event)
+    return done_event

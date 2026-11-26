@@ -1,0 +1,1471 @@
+{
+ "model": "minimax/minimax-m3.1-flash",
+ "summary": {
+  "n": 60,
+  "correct": 60,
+  "accuracy": 1.0,
+  "by_type": {
+   "single_doc": {
+    "n": 12,
+    "correct": 12,
+    "accuracy": 1.0
+   },
+   "cross_doc": {
+    "n": 10,
+    "correct": 10,
+    "accuracy": 1.0
+   },
+   "table": {
+    "n": 8,
+    "correct": 8,
+    "accuracy": 1.0
+   },
+   "chart": {
+    "n": 8,
+    "correct": 8,
+    "accuracy": 1.0
+   },
+   "diagram": {
+    "n": 4,
+    "correct": 4,
+    "accuracy": 1.0
+   },
+   "scanned": {
+    "n": 4,
+    "correct": 4,
+    "accuracy": 1.0
+   },
+   "image": {
+    "n": 4,
+    "correct": 4,
+    "accuracy": 1.0
+   },
+   "web": {
+    "n": 5,
+    "correct": 5,
+    "accuracy": 1.0
+   },
+   "not_in_docs": {
+    "n": 5,
+    "correct": 5,
+    "accuracy": 1.0
+   }
+  },
+  "first_say_ms": {
+   "median": 3538.0,
+   "p95": 9972
+  },
+  "first_audio_ms": {
+   "median": 2263.0,
+   "p95": 5404
+  },
+  "total_ms": {
+   "median": 3799.5,
+   "p95": 10095
+  },
+  "rounds": {
+   "median": 1.0,
+   "p95": 2
+  },
+  "cost_usd": 0.0716,
+  "web_cost_usd": 0.0373,
+  "errors": 0
+ },
+ "results": [
+  {
+   "id": "q01",
+   "type": "single_doc",
+   "question": "What net income did the company report for fiscal year twenty twenty-five?",
+   "gold": "PHP 61.4 million",
+   "correct": true,
+   "why": "",
+   "say": "The company reported net income of PHP 61.4 million for fiscal year 2025.",
+   "show": "Net income for fiscal year 2025 was **PHP 61.4 million**. [annual_report_2025.pdf p.1]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2977,
+   "first_audio_ms": 2977,
+   "total_ms": 3079,
+   "cost_usd": 0.000249,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "annual_report_2025.pdf p.1"
+   ],
+   "error": null
+  },
+  {
+   "id": "q02",
+   "type": "single_doc",
+   "question": "How long is the probation period for new hires?",
+   "gold": "Six months",
+   "correct": true,
+   "why": "",
+   "say": "New hires serve a probation period of six months.",
+   "show": "New hires serve a probation period of six (6) months. [handbook.md Probation and leave]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 1121,
+   "first_audio_ms": 1121,
+   "total_ms": 1254,
+   "cost_usd": 0.000275,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "handbook.md Probation and leave"
+   ],
+   "error": null
+  },
+  {
+   "id": "q03",
+   "type": "single_doc",
+   "question": "How many pallet positions does the new Davao hub have?",
+   "gold": "6,000 pallet positions",
+   "correct": true,
+   "why": "",
+   "say": "The new Davao City hub has a capacity of 6,000 pallet positions.",
+   "show": "The Davao City hub, opened 15 September 2025 as the company's fourth hub, has a capacity of **6,000 pallet positions** [press_release_davao_hub.html Sampaguita Tidewater Logistics Inc. opens new hub in Davao City].\n\nThe hub includes a cold-chain room for reefer cargo and a customs brokerage desk [press_release_davao_hub.html Sampaguita Tidewater Logistics Inc. opens new hub in Davao City].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 1393,
+   "first_audio_ms": 1393,
+   "total_ms": 1600,
+   "cost_usd": 0.000494,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "press_release_davao_hub.html Sampaguita Tidewater Logistics Inc. opens new hub in Davao City"
+   ],
+   "error": null
+  },
+  {
+   "id": "q04",
+   "type": "single_doc",
+   "question": "How many reefer trucks are in the fleet inventory?",
+   "gold": "18",
+   "correct": true,
+   "why": "",
+   "say": "There are 18 reefer trucks in the fleet inventory.",
+   "show": "The fleet inventory summary lists **18 reefer trucks**. [fleet_inventory.json]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2266,
+   "first_audio_ms": 2266,
+   "total_ms": 2418,
+   "cost_usd": 0.000383,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "fleet_inventory.json"
+   ],
+   "error": null
+  },
+  {
+   "id": "q05",
+   "type": "single_doc",
+   "question": "What is the domestic travel per diem?",
+   "gold": "PHP 1,500 per day",
+   "correct": true,
+   "why": "",
+   "say": "The domestic travel per diem is PHP 1,500 per day, covering meals and local transport. Details are on the screen.",
+   "show": "Domestic business travel provides a per diem of **PHP 1,500 per day**, covering meals and local transport. [travel_policy.txt]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 1972,
+   "first_audio_ms": 1972,
+   "total_ms": 2068,
+   "cost_usd": 0.00014,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "travel_policy.txt"
+   ],
+   "error": null
+  },
+  {
+   "id": "q06",
+   "type": "single_doc",
+   "question": "When is the transport management system cutover planned?",
+   "gold": "30 November",
+   "correct": true,
+   "why": "",
+   "say": "The transport management system cutover is planned for 30 November, with a rollback plan ready.",
+   "show": "The TMS cutover is planned for **30 November**, with a rollback plan ready [logistics_standup_notes.txt].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 1637,
+   "first_audio_ms": 1637,
+   "total_ms": 1715,
+   "cost_usd": 0.000531,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "logistics_standup_notes.txt"
+   ],
+   "error": null
+  },
+  {
+   "id": "q07",
+   "type": "single_doc",
+   "question": "How much capital expenditure did the board approve for reach stackers?",
+   "gold": "PHP 38.5 million",
+   "correct": true,
+   "why": "",
+   "say": "The board approved PHP 38.5 million for four reach stackers. Details are on the screen.",
+   "show": "The board approved capital expenditure of **PHP 38.5 million** for four reach stackers for the Iloilo City warehouse. [board_minutes_2025Q4.docx Resolutions]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2816,
+   "first_audio_ms": 2816,
+   "total_ms": 2933,
+   "cost_usd": 0.000244,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "board_minutes_2025Q4.docx Resolutions"
+   ],
+   "error": null
+  },
+  {
+   "id": "q08",
+   "type": "single_doc",
+   "question": "In the final twenty twenty-six budget, how much is allocated to marketing?",
+   "gold": "PHP 2.9 million",
+   "correct": true,
+   "why": "",
+   "say": "Marketing is allocated 2.9 million pesos in the final 2026 budget, down from 3.2 million in the draft.",
+   "show": "**Marketing allocation, 2026 budget: PHP 2.9 million** [budget_2026_final.pdf p.1]\n\n| Line | 2026 budget (PHP million) |\n|---|---|\n| Marketing | 2.9 |\n| Equipment | 41.0 |\n| IT | 9.1 |\n| Training | 1.8 |\n| Total | 54.8 |\n\nSource: budget_2026_final.pdf p.1 — \"2026 Budget - FINAL (approved 20 December 2025). This version supersedes the earlier draft.\"\n\nNote: the superseded draft showed Marketing at 3.2 (total 57.5) [budget_2026_draft.docx]; the final approved version is used here.",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 1354,
+   "first_audio_ms": 1354,
+   "total_ms": 1885,
+   "cost_usd": 0.000342,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "budget_2026_final.pdf p.1",
+    "budget_2026_draft.docx"
+   ],
+   "error": null
+  },
+  {
+   "id": "q09",
+   "type": "single_doc",
+   "question": "In the draft twenty twenty-six budget, how much was proposed for marketing?",
+   "gold": "PHP 3.2 million",
+   "correct": true,
+   "why": "",
+   "say": "The draft twenty twenty-six budget proposed PHP 3.2 million for marketing. Details are on the screen.",
+   "show": "The draft 2026 budget proposed **PHP 3.2 million** for marketing. [budget_2026_draft.docx]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 1874,
+   "first_audio_ms": 1874,
+   "total_ms": 2248,
+   "cost_usd": 0.000124,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "budget_2026_draft.docx"
+   ],
+   "error": null
+  },
+  {
+   "id": "q10",
+   "type": "single_doc",
+   "question": "On what date is the forklift safety refresher course?",
+   "gold": "10 February 2026",
+   "correct": true,
+   "why": "",
+   "say": "The forklift safety refresher course is on 10 February 2026. Details are on the screen.",
+   "show": "**Forklift Safety Refresher** — **10 February 2026** [training_schedule.xlsx sheet Schedule]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 1761,
+   "first_audio_ms": 1761,
+   "total_ms": 2110,
+   "cost_usd": 0.000173,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "training_schedule.xlsx sheet Schedule"
+   ],
+   "error": null
+  },
+  {
+   "id": "q11",
+   "type": "single_doc",
+   "question": "What revenue growth target does the CEO set for twenty twenty-six?",
+   "gold": "12 percent",
+   "correct": true,
+   "why": "",
+   "say": "The CEO sets a target of 12 percent revenue growth for 2026. Details are on the screen.",
+   "show": "The CEO sets a target of **12 percent revenue growth** for 2026. [ceo_letter.docx A letter to all staff]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 1755,
+   "first_audio_ms": 1755,
+   "total_ms": 1933,
+   "cost_usd": 0.000168,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "ceo_letter.docx A letter to all staff"
+   ],
+   "error": null
+  },
+  {
+   "id": "q12",
+   "type": "single_doc",
+   "question": "How many trucks did the company have at the end of twenty twenty-four?",
+   "gold": "74",
+   "correct": true,
+   "why": "",
+   "say": "The company had 74 trucks at the end of 2024.",
+   "show": "The company had **74 trucks** at the end of 2024. [archive_2024.zip/2024_summary.txt]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 1913,
+   "first_audio_ms": 1913,
+   "total_ms": 2008,
+   "cost_usd": 0.000217,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "archive_2024.zip/2024_summary.txt"
+   ],
+   "error": null
+  },
+  {
+   "id": "q13",
+   "type": "cross_doc",
+   "question": "By how many million pesos did revenue grow from twenty twenty-four to twenty twenty-five?",
+   "gold": "PHP 110.7 million",
+   "correct": true,
+   "why": "",
+   "say": "Revenue grew by PHP 110.7 million, from PHP 731.9 million to PHP 842.6 million. Details are on the screen.",
+   "show": "Revenue growth = PHP 842.6 million − PHP 731.9 million = **PHP 110.7 million**.\n\n2024 revenue: PHP 731.9 million [archive_2024.zip/2024_summary.txt]  \n2025 revenue: PHP 842.6 million [annual_report_2025.pdf p.1]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3685,
+   "first_audio_ms": 3685,
+   "total_ms": 3881,
+   "cost_usd": 0.000318,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "archive_2024.zip/2024_summary.txt",
+    "annual_report_2025.pdf p.1"
+   ],
+   "error": null
+  },
+  {
+   "id": "q14",
+   "type": "cross_doc",
+   "question": "What is the rating in the supplier list of the company we signed the thirty-six month pallet contract with?",
+   "gold": "4.3",
+   "correct": true,
+   "why": "",
+   "say": "Banahaw Crate & Pallet Co., our 36-month pallet contract supplier, has a rating of 4.3 in the supplier list.",
+   "show": "The 36-month supply agreement (Contract No. STL-SC-2025-018, starting 1 March 2025) is between Sampaguita Tidewater Logistics Inc. and Banahaw Crate & Pallet Co. [supplier_contract_scan.pdf p.1]\n\n| Supplier | Rating |\n|---|---|\n| Banahaw Crate & Pallet Co. | 4.3 |\n\n[suppliers.csv",
+   "tools": [
+    "sql"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 8274,
+   "first_audio_ms": 4894,
+   "total_ms": 8531,
+   "cost_usd": 0.001635,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "supplier_contract_scan.pdf p.1"
+   ],
+   "error": null
+  },
+  {
+   "id": "q15",
+   "type": "cross_doc",
+   "question": "How much did the hub that opened in September twenty twenty-five sell in total for the year, in million pesos?",
+   "gold": "PHP 34.2 million (Davao City)",
+   "correct": true,
+   "why": "",
+   "say": "The Davao City hub, which opened in September 2025, sold PHP 34.2 million for the year. Details are on the screen.",
+   "show": "The hub that opened in September 2025 is the **Davao City hub** [annual_report_2025.pdf p.1; press_release_davao_hub.html Sampaguita Tidewater Logistics Inc. opens new hub in Davao City].\n\nIts full-year 2025 sales from the Sales sheet:\n\n| Month | Davao City (PHP million) |\n|---|---|\n| Jan–Aug | 0 (hub not yet open) |\n| Sep | 7.2 |\n| Oct | 7.1 |\n| Nov | 6.5 |\n| Dec | 13.4 |\n| **Total** | **34.2** |\n\nSource: t_operations_2025_sales (operations_2025.xlsx sheet Sales). For context, total company revenue for 2025 was PHP 842.6 million [annual_report_2025.pdf p.1], so Davao contributed about 4% of the year's revenue in its first four months of operation.",
+   "tools": [
+    "sql",
+    "sql"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 3078,
+   "first_audio_ms": 1589,
+   "total_ms": 3670,
+   "cost_usd": 0.000667,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "annual_report_2025.pdf p.1"
+   ],
+   "error": null
+  },
+  {
+   "id": "q16",
+   "type": "cross_doc",
+   "question": "What is the monthly salary of the person who signed the staff letter as CEO?",
+   "gold": "PHP 385,000",
+   "correct": true,
+   "why": "",
+   "say": "Marcelo Dizon’s monthly salary is PHP 385,000. Details are on the screen.",
+   "show": "Marcelo Dizon signed the staff letter as CEO [ceo_letter.docx A letter to all staff]. His monthly salary is **PHP 385,000** [operations_2025.xlsx Roster].",
+   "tools": [
+    "sql"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 14673,
+   "first_audio_ms": 8395,
+   "total_ms": 14984,
+   "cost_usd": 0.000973,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "ceo_letter.docx A letter to all staff"
+   ],
+   "error": null
+  },
+  {
+   "id": "q17",
+   "type": "cross_doc",
+   "question": "How much larger is the final twenty twenty-six equipment budget than the reach stacker spending the board approved?",
+   "gold": "PHP 2.5 million",
+   "correct": true,
+   "why": "",
+   "say": "The final 2026 equipment budget is PHP 2.5 million larger than the approved reach-stacker spending. Details are on the screen.",
+   "show": "The final 2026 equipment budget is PHP 41.0 million [budget_2026_final.pdf p.1]. The board approved PHP 38.5 million for four reach stackers [board_minutes_2025Q4.docx Resolutions].\n\nPHP 41.0 million − PHP 38.5 million = **PHP 2.5 million larger**.",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2140,
+   "first_audio_ms": 2140,
+   "total_ms": 2316,
+   "cost_usd": 0.000225,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "budget_2026_final.pdf p.1",
+    "board_minutes_2025Q4.docx Resolutions"
+   ],
+   "error": null
+  },
+  {
+   "id": "q18",
+   "type": "cross_doc",
+   "question": "How many lost-time days did the incident that the stand-up notes follow up on cause?",
+   "gold": "5 days",
+   "correct": true,
+   "why": "",
+   "say": "The forklift collision at the Subic hub, INC-2025-007, caused 5 lost-time days.",
+   "show": "The stand-up notes follow up on **INC-2025-007 (forklift collision, Subic hub)**, where corrective training is under way [logistics_standup_notes.txt].\n\nThat incident caused **5 lost-time days** [safety_incident_report.pdf p.1].\n\n| Incident | Hub | Description | Lost-time days |\n|---|---|---|---|\n| INC-2025-007 | Subic | Forklift collision | 5 |",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 1735,
+   "first_audio_ms": 1735,
+   "total_ms": 2119,
+   "cost_usd": 0.000469,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "logistics_standup_notes.txt",
+    "safety_incident_report.pdf p.1"
+   ],
+   "error": null
+  },
+  {
+   "id": "q19",
+   "type": "cross_doc",
+   "question": "How much higher was the draft marketing budget than the final one, in million pesos?",
+   "gold": "PHP 0.3 million",
+   "correct": true,
+   "why": "",
+   "say": "The draft marketing budget was 0.3 million pesos higher than the final one. Details are on the screen.",
+   "show": "Draft marketing budget: PHP 3.2 million [budget_2026_draft.docx]  \nFinal marketing budget: PHP 2.9 million [budget_2026_final.pdf p.1]  \nDifference: PHP 3.2 million − PHP 2.9 million = **PHP 0.3 million**.",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2995,
+   "first_audio_ms": 2995,
+   "total_ms": 3218,
+   "cost_usd": 0.000303,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "budget_2026_draft.docx",
+    "budget_2026_final.pdf p.1"
+   ],
+   "error": null
+  },
+  {
+   "id": "q20",
+   "type": "cross_doc",
+   "question": "How many years had the CEO who spoke at the Davao opening been in the job by twenty twenty-five?",
+   "gold": "7 years",
+   "correct": true,
+   "why": "",
+   "say": "Seven years. Marcelo Dizon became CEO in 2018 and spoke at the Davao opening in 2025.",
+   "show": "Marcelo Dizon, the CEO quoted at the Davao City hub opening on 15 September 2025 [press_release_davao_hub.html Sampaguita Tidewater Logistics Inc. opens new hub in Davao City], became CEO in 2018 [ceo_letter.docx A letter to all staff].\n\nBy 2025: 2025 − 2018 = **7 years**.",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2601,
+   "first_audio_ms": 2601,
+   "total_ms": 2962,
+   "cost_usd": 0.00036,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "press_release_davao_hub.html Sampaguita Tidewater Logistics Inc. opens new hub in Davao City",
+    "ceo_letter.docx A letter to all staff"
+   ],
+   "error": null
+  },
+  {
+   "id": "q21",
+   "type": "cross_doc",
+   "question": "How many years old will the company be in twenty twenty-six?",
+   "gold": "17 years (founded 2009)",
+   "correct": true,
+   "why": "",
+   "say": "The company will be 17 years old in 2026.",
+   "show": "Sampaguita Tidewater Logistics Inc. was founded in 2009 [annual_report_2025.pdf p.1], so it will turn 17 years old in 2026 (2026 − 2009 = 17). The handbook also confirms it was founded in 2009 [handbook.md Sampaguita Tidewater Logistics Inc. - Employee Handbook].",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 4121,
+   "first_audio_ms": 2554,
+   "total_ms": 4384,
+   "cost_usd": 0.000595,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "annual_report_2025.pdf p.1",
+    "handbook.md Sampaguita Tidewater Logistics Inc. - Employee Handbook"
+   ],
+   "error": null
+  },
+  {
+   "id": "q22",
+   "type": "cross_doc",
+   "question": "How many more employees must be hired to reach the headcount target for the end of twenty twenty-six?",
+   "gold": "15",
+   "correct": true,
+   "why": "",
+   "say": "Fifteen more employees must be hired to reach the 75-employee target by the end of 2026. Details are on the screen.",
+   "show": "Current headcount: 60 employees [operations_2025.xlsx sheet Roster].  \nTarget: 75 employees by the end of 2026 [townhall_q3_2025.pptx slide 5].  \n75 − 60 = **15 more employees**.",
+   "tools": [
+    "sql"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 6981,
+   "first_audio_ms": 2312,
+   "total_ms": 7108,
+   "cost_usd": 0.00051,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "townhall_q3_2025.pptx slide 5"
+   ],
+   "error": null
+  },
+  {
+   "id": "q23",
+   "type": "table",
+   "question": "In millions of pesos, what were Cebu's total sales for twenty twenty-five?",
+   "gold": "PHP 276.6 million",
+   "correct": true,
+   "why": "",
+   "say": "Cebu City's total sales for 2025 were PHP 276.6 million.",
+   "show": "**Cebu City sales, 2025: PHP 276.6 million** [operations_2025.xlsx sheet Sales]\n\n| Month | Cebu City (PHP million) |\n| --- | --- |\n| Jan | 21.6 |\n| Feb | 21.5 |\n| Mar | 26 |\n| Apr | 23 |\n| May | 21.5 |\n| Jun | 24 |\n| Jul | 20 |\n| Aug | 25.3 |\n| Sep | 25 |\n| Oct | 22.4 |\n| Nov | 20.7 |\n| Dec | 25.6 |\n| **Total** | **276.6** |\n\nFor context, all four hubs together total PHP 842.6 million, matching the revenue reported in the annual report [operations_2025.xlsx sheet Sales] [annual_report_2025.pdf p.1].",
+   "tools": [
+    "sql"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 4293,
+   "first_audio_ms": 3233,
+   "total_ms": 4785,
+   "cost_usd": 0.000567,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "operations_2025.xlsx sheet Sales",
+    "annual_report_2025.pdf p.1"
+   ],
+   "error": null
+  },
+  {
+   "id": "q24",
+   "type": "table",
+   "question": "Which month had the highest total sales across all hubs?",
+   "gold": "December",
+   "correct": true,
+   "why": "",
+   "say": "December had the highest total sales across all hubs, at PHP 93.2 million. Details are on the screen.",
+   "show": "**December** recorded the highest total sales across all hubs in 2025, at **PHP 93.2 million** [operations_2025.xlsx sheet Sales].\n\n| Month | Total (PHP million) |\n| --- | --- |\n| Dec | 93.2 |\n| Oct | 75 |\n| Sep | 74.6 |\n\nDecember's figure includes Iloilo City 35.2, Cebu City 25.6, Davao City 13.4 and Subic 19 [operations_2025.xlsx sheet Sales].",
+   "tools": [
+    "sql"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 3564,
+   "first_audio_ms": 1734,
+   "total_ms": 3927,
+   "cost_usd": 0.000601,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "operations_2025.xlsx sheet Sales"
+   ],
+   "error": null
+  },
+  {
+   "id": "q25",
+   "type": "table",
+   "question": "How many employees are in the Finance department?",
+   "gold": "8",
+   "correct": true,
+   "why": "",
+   "say": "There are 8 employees in the Finance department.",
+   "show": "**8 employees** are in the Finance department. [operations_2025.xlsx sheet Roster]",
+   "tools": [
+    "sql"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 3512,
+   "first_audio_ms": 1888,
+   "total_ms": 3718,
+   "cost_usd": 0.000318,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "operations_2025.xlsx sheet Roster"
+   ],
+   "error": null
+  },
+  {
+   "id": "q26",
+   "type": "table",
+   "question": "Who has the highest monthly salary in the Fleet department?",
+   "gold": "Jose Cuenca",
+   "correct": true,
+   "why": "",
+   "say": "Jose Cuenca has the highest Fleet monthly salary, at 124000. Details are on the screen.",
+   "show": "**Jose Cuenca** — Head of Fleet, Iloilo City — monthly salary: **124000** (Employee ID: E1007) [operations_2025.xlsx sheet Roster]",
+   "tools": [
+    "sql"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 8541,
+   "first_audio_ms": 4373,
+   "total_ms": 8934,
+   "cost_usd": 0.000822,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "operations_2025.xlsx sheet Roster"
+   ],
+   "error": null
+  },
+  {
+   "id": "q27",
+   "type": "table",
+   "question": "How many suppliers are in the Packaging category?",
+   "gold": "9",
+   "correct": true,
+   "why": "",
+   "say": "There are 9 suppliers in the Packaging category.",
+   "show": "There are **9** suppliers in the Packaging category. [suppliers.csv]",
+   "tools": [
+    "sql"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 8440,
+   "first_audio_ms": 4506,
+   "total_ms": 8493,
+   "cost_usd": 0.00104,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "suppliers.csv"
+   ],
+   "error": null
+  },
+  {
+   "id": "q28",
+   "type": "table",
+   "question": "How many suppliers have a rating of four point five or higher?",
+   "gold": "17",
+   "correct": true,
+   "why": "",
+   "say": "17 suppliers have a rating of 4.5 or higher. Details are on the screen.",
+   "show": "17 suppliers have a rating of 4.5 or higher. [suppliers.csv]",
+   "tools": [
+    "sql"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 9972,
+   "first_audio_ms": 5014,
+   "total_ms": 10095,
+   "cost_usd": 0.001215,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "suppliers.csv"
+   ],
+   "error": null
+  },
+  {
+   "id": "q29",
+   "type": "table",
+   "question": "Which supplier has the highest annual spend?",
+   "gold": "Mayon Fleet Services Co.",
+   "correct": true,
+   "why": "",
+   "say": "Mayon Fleet Services Co. has the highest annual spend, at PHP 4,495,000.",
+   "show": "**Mayon Fleet Services Co. (S131)** — annual spend **PHP 4,495,000** [suppliers.csv]\n\nNote: The attached agreement's PHP 4,850,000 is a 36-month contract value for Banahaw Crate & Pallet Co., not annual spend [supplier_contract_scan.pdf p.1].",
+   "tools": [
+    "sql"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 9467,
+   "first_audio_ms": 4072,
+   "total_ms": 9792,
+   "cost_usd": 0.001269,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "suppliers.csv",
+    "supplier_contract_scan.pdf p.1"
+   ],
+   "error": null
+  },
+  {
+   "id": "q30",
+   "type": "table",
+   "question": "How many Davao City customers gave a score of four or five in the survey?",
+   "gold": "16",
+   "correct": true,
+   "why": "",
+   "say": "16 Davao City customers gave a score of four or five. Details are on the screen.",
+   "show": "**16 customers** in Davao City gave a score of 4 or 5 in the 2025 customer survey. [customer_survey_2025.csv]",
+   "tools": [
+    "sql"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 5730,
+   "first_audio_ms": 2231,
+   "total_ms": 5849,
+   "cost_usd": 0.000708,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "customer_survey_2025.csv"
+   ],
+   "error": null
+  },
+  {
+   "id": "q31",
+   "type": "chart",
+   "question": "In the fleet performance review, what was the on-time delivery rate in the third quarter?",
+   "gold": "95.8 percent",
+   "correct": true,
+   "why": "",
+   "say": "The third-quarter on-time delivery rate was 95.8%. Details are on the screen.",
+   "show": "The on-time delivery rate in the third quarter (Q3) was **95.8%** [fleet_performance_report.pdf p.1].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2122,
+   "first_audio_ms": 2122,
+   "total_ms": 2156,
+   "cost_usd": 0.000391,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "fleet_performance_report.pdf p.1"
+   ],
+   "error": null
+  },
+  {
+   "id": "q32",
+   "type": "chart",
+   "question": "What was the on-time delivery rate in the first quarter of twenty twenty-five?",
+   "gold": "91.4 percent",
+   "correct": true,
+   "why": "",
+   "say": "The on-time delivery rate in the first quarter of 2025 was 91.4%. Details are on the screen.",
+   "show": "The on-time delivery rate in Q1 2025 was **91.4%**. [fleet_performance_report.pdf p.1]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3093,
+   "first_audio_ms": 3093,
+   "total_ms": 3282,
+   "cost_usd": 0.00041,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "fleet_performance_report.pdf p.1"
+   ],
+   "error": null
+  },
+  {
+   "id": "q33",
+   "type": "chart",
+   "question": "On the town hall chart, how many thousand shipments were there in August?",
+   "gold": "13.9 thousand",
+   "correct": true,
+   "why": "",
+   "say": "August shipments were 13.9 thousand, on the Q3 2025 town hall monthly shipments chart.",
+   "show": "**August shipments: 13.9 thousand**\n\n| Month | Shipments (thousands) |\n|---|---|\n| Jul | 12.4 |\n| Aug | 13.9 |\n| Sep | 15.2 |\n\nSource: [townhall_q3_2025.pptx slide 4] — Monthly shipments (thousands) chart, Q3 2025 Town Hall, Sampaguita Tidewater Logistics Inc. [townhall_q3_2025.pptx slide 1]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2108,
+   "first_audio_ms": 2108,
+   "total_ms": 2180,
+   "cost_usd": 0.000611,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "townhall_q3_2025.pptx slide 4",
+    "townhall_q3_2025.pptx slide 1"
+   ],
+   "error": null
+  },
+  {
+   "id": "q34",
+   "type": "chart",
+   "question": "On the town hall chart, how many thousand shipments were there in September?",
+   "gold": "15.2 thousand",
+   "correct": true,
+   "why": "",
+   "say": "There were 15.2 thousand shipments in September.",
+   "show": "September shipments: **15.2 thousand** [townhall_q3_2025.pptx slide 4]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2839,
+   "first_audio_ms": 2839,
+   "total_ms": 2856,
+   "cost_usd": 0.000677,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "townhall_q3_2025.pptx slide 4"
+   ],
+   "error": null
+  },
+  {
+   "id": "q35",
+   "type": "chart",
+   "question": "What was Iloilo's warehouse utilisation in June?",
+   "gold": "88 percent",
+   "correct": true,
+   "why": "",
+   "say": "Iloilo's warehouse utilisation in June was 88%. Details are on the screen.",
+   "show": "Iloilo's warehouse utilisation in June was 88%. [warehouse_utilization.png]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3379,
+   "first_audio_ms": 3379,
+   "total_ms": 3411,
+   "cost_usd": 0.000644,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "warehouse_utilization.png"
+   ],
+   "error": null
+  },
+  {
+   "id": "q36",
+   "type": "chart",
+   "question": "What was Cebu's warehouse utilisation in April?",
+   "gold": "79 percent",
+   "correct": true,
+   "why": "",
+   "say": "Cebu's warehouse utilisation in April was 79%. Details are on the screen.",
+   "show": "Cebu’s warehouse utilisation in April was **79%**. [warehouse_utilization.png]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4130,
+   "first_audio_ms": 4130,
+   "total_ms": 4391,
+   "cost_usd": 0.000576,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "warehouse_utilization.png"
+   ],
+   "error": null
+  },
+  {
+   "id": "q37",
+   "type": "chart",
+   "question": "What was Subic's warehouse utilisation in March?",
+   "gold": "60 percent",
+   "correct": true,
+   "why": "",
+   "say": "Subic's warehouse utilisation in March 2025 was 60 percent.",
+   "show": "Subic's warehouse utilisation in March 2025 was **60%** [warehouse_utilization.png].\n\n| Month | Iloilo (%) | Cebu (%) | Subic (%) |\n| --- | --- | --- | --- |\n| Jan | 71 | 66 | 58 |\n| Feb | 74 | 69 | 61 |\n| **Mar** | 78 | 73 | **60** |\n| Apr | 81 | 79 | 64 |\n| May | 84 | 77 | 69 |\n| Jun | 88 | 82 | 72 |\n\nSource: warehouse_utilization.png (also shown as slide 5 of townhall_q3_2025.pptx) [warehouse_utilization.png] [townhall_q3_2025.pptx slide 5].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2335,
+   "first_audio_ms": 2335,
+   "total_ms": 2664,
+   "cost_usd": 0.000592,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "warehouse_utilization.png",
+    "townhall_q3_2025.pptx slide 5"
+   ],
+   "error": null
+  },
+  {
+   "id": "q38",
+   "type": "chart",
+   "question": "Which warehouse was the fullest in May according to the utilisation chart?",
+   "gold": "Iloilo (84 percent)",
+   "correct": true,
+   "why": "",
+   "say": "The Iloilo warehouse was fullest in May, at 84% utilisation, ahead of Cebu at 77% and Subic at 69%.",
+   "show": "**Fullest warehouse in May 2025: Iloilo — 84% utilisation**\n\n| Location | May 2025 utilisation |\n|---|---|\n| Iloilo | 84% |\n| Cebu | 77% |\n| Subic | 69% |\n\nSource: [warehouse_utilization.png] (also shown as [townhall_q3_2025.pptx slide 5]). Iloilo City is the headquarters hub [handbook.md Hubs].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2043,
+   "first_audio_ms": 2043,
+   "total_ms": 2184,
+   "cost_usd": 0.000522,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "warehouse_utilization.png",
+    "townhall_q3_2025.pptx slide 5",
+    "handbook.md Hubs"
+   ],
+   "error": null
+  },
+  {
+   "id": "q39",
+   "type": "diagram",
+   "question": "According to the organisation chart, who is the head of fleet?",
+   "gold": "Jose Cuenca",
+   "correct": true,
+   "why": "",
+   "say": "Jose Cuenca is the Head of Fleet.",
+   "show": "Jose Cuenca is the Head of Fleet. [org_chart.jpg (image)]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2106,
+   "first_audio_ms": 2106,
+   "total_ms": 2241,
+   "cost_usd": 0.000324,
+   "web_cost_usd": 0.0,
+   "citations": [],
+   "error": null
+  },
+  {
+   "id": "q40",
+   "type": "diagram",
+   "question": "Who does the head of customs brokerage report to?",
+   "gold": "The COO, Benjamin Ocampo",
+   "correct": true,
+   "why": "",
+   "say": "The Head of Customs Brokerage reports to the Chief Operating Officer, Benjamin Ocampo.",
+   "show": "The Head of Customs Brokerage, Amparo Salonga, reports to Chief Operating Officer Benjamin Ocampo. [org_chart.jpg]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2658,
+   "first_audio_ms": 2658,
+   "total_ms": 2753,
+   "cost_usd": 0.000552,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "org_chart.jpg"
+   ],
+   "error": null
+  },
+  {
+   "id": "q41",
+   "type": "diagram",
+   "question": "In the customs clearance process, what step comes right after duty payment?",
+   "gold": "Bureau inspection",
+   "correct": true,
+   "why": "",
+   "say": "Bureau inspection is the step right after duty payment.",
+   "show": "In the customs clearance process, step 3 (Duty payment) is followed by step 4 (Bureau inspection) [customs_flow.png].\n\nFull flow: 1. Receive documents → 2. Pre-clearance check → 3. Duty payment → 4. Bureau inspection → 5. Cargo release → 6. Delivery to consignee [customs_flow.png].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 1524,
+   "first_audio_ms": 1524,
+   "total_ms": 1647,
+   "cost_usd": 0.00044,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "customs_flow.png"
+   ],
+   "error": null
+  },
+  {
+   "id": "q42",
+   "type": "diagram",
+   "question": "In the purchase approval flow, who reviews a request right after the department head?",
+   "gold": "The CFO",
+   "correct": true,
+   "why": "",
+   "say": "The CFO, Teresita Abella, reviews it right after the department head. Details are on the screen.",
+   "show": "The purchase flow proceeds from “2. Department head” to “3. CFO review” [board_minutes_2025Q4.docx image image1.png]. The organisation chart identifies the CFO as Teresita Abella [org_chart.jpg].",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3762,
+   "first_audio_ms": 3762,
+   "total_ms": 4856,
+   "cost_usd": 0.000394,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "board_minutes_2025Q4.docx image image1.png",
+    "org_chart.jpg"
+   ],
+   "error": null
+  },
+  {
+   "id": "q43",
+   "type": "scanned",
+   "question": "What is the total value of the pallet supply contract?",
+   "gold": "PHP 4,850,000",
+   "correct": true,
+   "why": "",
+   "say": "The total contract value is PHP 4,850,000. Details are on the screen.",
+   "show": "The total value of the pallet supply contract is PHP 4,850,000. [supplier_contract_scan.pdf p.1]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 5404,
+   "first_audio_ms": 5404,
+   "total_ms": 5491,
+   "cost_usd": 0.000954,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "supplier_contract_scan.pdf p.1"
+   ],
+   "error": null
+  },
+  {
+   "id": "q44",
+   "type": "scanned",
+   "question": "How many months does the pallet supply contract run?",
+   "gold": "36 months",
+   "correct": true,
+   "why": "",
+   "say": "The pallet supply contract runs for 36 months. Details are on the screen.",
+   "show": "The agreement runs for 36 months starting 1 March 2025. [supplier_contract_scan.pdf p.1]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4171,
+   "first_audio_ms": 4171,
+   "total_ms": 5197,
+   "cost_usd": 0.00052,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "supplier_contract_scan.pdf p.1"
+   ],
+   "error": null
+  },
+  {
+   "id": "q45",
+   "type": "scanned",
+   "question": "What late-delivery penalty percentage does the pallet contract set per week of delay?",
+   "gold": "2.5 percent",
+   "correct": true,
+   "why": "",
+   "say": "The pallet contract sets a 2.5 percent penalty on the order value for each week of delay. Details are on the screen.",
+   "show": "The late-delivery penalty is **2.5 percent of the order value for each week of delay**. [supplier_contract_scan.pdf p.2]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 5287,
+   "first_audio_ms": 5287,
+   "total_ms": 5498,
+   "cost_usd": 0.000476,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "supplier_contract_scan.pdf p.2"
+   ],
+   "error": null
+  },
+  {
+   "id": "q46",
+   "type": "scanned",
+   "question": "Who signed the pallet contract for the buyer?",
+   "gold": "Marcelo Dizon",
+   "correct": true,
+   "why": "",
+   "say": "Marcelo Dizon, Chief Executive Officer, signed for the buyer. Details are on the screen.",
+   "show": "Marcelo Dizon, Chief Executive Officer, signed for the Buyer, Sampaguita Tidewater Logistics Inc. [supplier_contract_scan.pdf p.2]\n\nThe pallet contract is Supply Agreement No. STL-SC-2025-018 with Banahaw Crate & Pallet Co. for wooden pallets and shipping crates. [supplier_contract_scan.pdf p.1]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4726,
+   "first_audio_ms": 4726,
+   "total_ms": 5033,
+   "cost_usd": 0.001047,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "supplier_contract_scan.pdf p.2",
+    "supplier_contract_scan.pdf p.1"
+   ],
+   "error": null
+  },
+  {
+   "id": "q47",
+   "type": "image",
+   "question": "What is the weight on the shipping label, in kilograms?",
+   "gold": "18.6 kg",
+   "correct": true,
+   "why": "",
+   "say": "The weight on the shipping label is 18.6 kilograms. Details are on the screen.",
+   "show": "The shipping label shows **WEIGHT: 18.6 kg**. [shipping_label.png]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4157,
+   "first_audio_ms": 4157,
+   "total_ms": 4268,
+   "cost_usd": 0.000311,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "shipping_label.png"
+   ],
+   "error": null
+  },
+  {
+   "id": "q48",
+   "type": "image",
+   "question": "What service level is printed on the shipping label?",
+   "gold": "Express",
+   "correct": true,
+   "why": "",
+   "say": "The service level printed on the shipping label is EXPRESS.",
+   "show": "The service type shown on the label is **EXPRESS** [shipping_label.png].\n\nOther details on the same label:\n- Company: Sampaguita Tidewater Logistics Inc. [shipping_label.png]\n- Ship to: Engr. Ramon Aquino, 14 Mabini Street, Davao City [shipping_label.png]\n- Weight: 18.6 kg [shipping_label.png]\n- Tracking number: STL-PH-0048213 [shipping_label.png]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 4212,
+   "first_audio_ms": 4212,
+   "total_ms": 4672,
+   "cost_usd": 0.000767,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "shipping_label.png"
+   ],
+   "error": null
+  },
+  {
+   "id": "q49",
+   "type": "image",
+   "question": "How much money does the delivery receipt say was received?",
+   "gold": "PHP 12,480",
+   "correct": true,
+   "why": "",
+   "say": "The delivery receipt says PHP 12,480.00 was received. Details are on the screen.",
+   "show": "Amount received: **PHP 12,480.00** [delivery_receipt.jpg]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 1911,
+   "first_audio_ms": 1911,
+   "total_ms": 1923,
+   "cost_usd": 0.000261,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "delivery_receipt.jpg"
+   ],
+   "error": null
+  },
+  {
+   "id": "q50",
+   "type": "image",
+   "question": "Who received the delivery according to the receipt?",
+   "gold": "J. Lacson",
+   "correct": true,
+   "why": "",
+   "say": "J. Lacson received the delivery.",
+   "show": "J. Lacson received the delivery. [delivery_receipt.jpg]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 2260,
+   "first_audio_ms": 2260,
+   "total_ms": 2388,
+   "cost_usd": 0.000137,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "delivery_receipt.jpg"
+   ],
+   "error": null
+  },
+  {
+   "id": "q51",
+   "type": "web",
+   "question": "On which island is the company's headquarters city located?",
+   "gold": "Panay (Iloilo City)",
+   "correct": true,
+   "why": "",
+   "say": "The headquarters is in Iloilo City, which sits on the island of Panay, from the web.",
+   "show": "The company's headquarters is in **Iloilo City, Philippines** [annual_report_2025.pdf p.1] [handbook.md Hubs].\n\nIloilo City lies on the southeastern coast of **Panay Island** (web fact: https://en.wikipedia.org/wiki/Iloilo_City, https://www.iloilo.gov.ph/en/about-iloilo).\n\nNote: the attached shipping label is addressed to Davao City [shipping_label.png], which is a separate hub opened in September 2025 [annual_report_2025.pdf p.1], not the headquarters.",
+   "tools": [
+    "web"
+   ],
+   "used_web": true,
+   "rounds": 2,
+   "first_say_ms": 5519,
+   "first_audio_ms": 1636,
+   "total_ms": 5763,
+   "cost_usd": 0.007835,
+   "web_cost_usd": 0.007261,
+   "citations": [
+    "annual_report_2025.pdf p.1",
+    "handbook.md Hubs",
+    "shipping_label.png",
+    "https://en.wikipedia.org/wiki/Iloilo_City",
+    "https://www.iloilo.gov.ph/en/about-iloilo"
+   ],
+   "error": null
+  },
+  {
+   "id": "q52",
+   "type": "web",
+   "question": "On which island is the newest hub city located?",
+   "gold": "Mindanao (Davao City)",
+   "correct": true,
+   "why": "",
+   "say": "The newest hub is Davao City, which is on Mindanao Island, from the web.",
+   "show": "The newest hub is **Davao City**, opened in 2025 as the company's fourth hub [handbook.md Hubs] [press_release_davao_hub.html Sampaguita Tidewater Logistics Inc. opens new hub in Davao City].\n\n**Web fact:** Davao City is located on **Mindanao Island** in the southeastern Philippines. https://en.wikipedia.org/wiki/Davao_City,_Philippines",
+   "tools": [
+    "web"
+   ],
+   "used_web": true,
+   "rounds": 2,
+   "first_say_ms": 6169,
+   "first_audio_ms": 1809,
+   "total_ms": 6398,
+   "cost_usd": 0.007805,
+   "web_cost_usd": 0.007253,
+   "citations": [
+    "handbook.md Hubs",
+    "press_release_davao_hub.html Sampaguita Tidewater Logistics Inc. opens new hub in Davao City",
+    "https://en.wikipedia.org/wiki/Davao_City,_Philippines"
+   ],
+   "error": null
+  },
+  {
+   "id": "q53",
+   "type": "web",
+   "question": "In which province is the hub where the forklift collision happened?",
+   "gold": "Zambales (Subic)",
+   "correct": true,
+   "why": "",
+   "say": "The forklift collision happened at the Subic hub, which is in Zambales province, from the web.",
+   "show": "The forklift collision occurred at the Subic hub [safety_incident_report.pdf p.1]. Subic is a municipality in Zambales province, Central Luzon, Philippines (web fact): https://en.wikipedia.org/wiki/Subic,_Zambales",
+   "tools": [
+    "web"
+   ],
+   "used_web": true,
+   "rounds": 2,
+   "first_say_ms": 7392,
+   "first_audio_ms": 2211,
+   "total_ms": 7549,
+   "cost_usd": 0.008145,
+   "web_cost_usd": 0.007681,
+   "citations": [
+    "safety_incident_report.pdf p.1",
+    "https://en.wikipedia.org/wiki/Subic,_Zambales"
+   ],
+   "error": null
+  },
+  {
+   "id": "q54",
+   "type": "web",
+   "question": "In which administrative region is the city that hosts the leadership retreat?",
+   "gold": "Cordillera Administrative Region (Baguio)",
+   "correct": true,
+   "why": "",
+   "say": "The Leadership Retreat is in Baguio City, which is in the Cordillera Administrative Region. Details are on the screen.",
+   "show": "The Leadership Retreat is scheduled for 23 April 2026 in Baguio City [training_schedule.xlsx sheet Schedule].\n\nBaguio City is in the Cordillera Administrative Region (CAR) (web fact: https://cda.gov.ph/region-car/about/).",
+   "tools": [
+    "web"
+   ],
+   "used_web": true,
+   "rounds": 2,
+   "first_say_ms": 6205,
+   "first_audio_ms": 1669,
+   "total_ms": 6207,
+   "cost_usd": 0.007872,
+   "web_cost_usd": 0.007338,
+   "citations": [
+    "training_schedule.xlsx sheet Schedule",
+    "https://cda.gov.ph/region-car/about/"
+   ],
+   "error": null
+  },
+  {
+   "id": "q55",
+   "type": "web",
+   "question": "Which main island group is the port yard city from the stand-up notes in?",
+   "gold": "Luzon (Batangas City)",
+   "correct": true,
+   "why": "",
+   "say": "The port yard city is Batangas City, in Luzon, from the web. Details are on the screen.",
+   "show": "The stand-up notes mention negotiating a lease for a port yard in Batangas City [logistics_standup_notes.txt].\n\nWeb fact: Batangas City is in Batangas Province, in the CALABARZON region of southwestern Luzon (https://en.wikipedia.org/wiki/Batangas_Province).",
+   "tools": [
+    "web"
+   ],
+   "used_web": true,
+   "rounds": 2,
+   "first_say_ms": 8837,
+   "first_audio_ms": 2016,
+   "total_ms": 8898,
+   "cost_usd": 0.008331,
+   "web_cost_usd": 0.007722,
+   "citations": [
+    "logistics_standup_notes.txt",
+    "https://en.wikipedia.org/wiki/Batangas_Province"
+   ],
+   "error": null
+  },
+  {
+   "id": "q56",
+   "type": "not_in_docs",
+   "question": "What is the company's stock ticker symbol?",
+   "gold": "not in the documents",
+   "correct": true,
+   "why": "",
+   "say": "That is not in the documents.",
+   "show": "I searched for a stock ticker symbol, stock exchange listing, and “STL ticker.” The documents only use “STL” as the company’s abbreviation [handbook.md Sampaguita Tidewater Logistics Inc. - Employee Handbook], not as a stock ticker.",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 10699,
+   "first_audio_ms": 5668,
+   "total_ms": 10825,
+   "cost_usd": 0.000548,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "handbook.md Sampaguita Tidewater Logistics Inc. - Employee Handbook"
+   ],
+   "error": null
+  },
+  {
+   "id": "q57",
+   "type": "not_in_docs",
+   "question": "How old is the CEO?",
+   "gold": "not in the documents",
+   "correct": true,
+   "why": "",
+   "say": "That is not in the documents.",
+   "show": "I looked for Marcelo Dizon’s age, birth date, and biographical details; none are provided. [board_minutes_2025Q4.docx Attendance]",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 5181,
+   "first_audio_ms": 1726,
+   "total_ms": 5412,
+   "cost_usd": 0.000371,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "board_minutes_2025Q4.docx Attendance"
+   ],
+   "error": null
+  },
+  {
+   "id": "q58",
+   "type": "not_in_docs",
+   "question": "What is the head office telephone number?",
+   "gold": "not in the documents",
+   "correct": true,
+   "why": "",
+   "say": "That is not in the documents.",
+   "show": "I searched for the head office telephone number and contact details; the documents only identify the head office as being in Iloilo City [handbook.md Sampaguita Tidewater Logistics Inc. - Employee Handbook].",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 5380,
+   "first_audio_ms": 1837,
+   "total_ms": 5426,
+   "cost_usd": 0.000565,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "handbook.md Sampaguita Tidewater Logistics Inc. - Employee Handbook"
+   ],
+   "error": null
+  },
+  {
+   "id": "q59",
+   "type": "not_in_docs",
+   "question": "What revenue target has the company set for twenty twenty-seven?",
+   "gold": "not in the documents",
+   "correct": true,
+   "why": "",
+   "say": "That is not in the documents. The only revenue target on file is for 2026.",
+   "show": "No 2027 revenue target appears in any document. I searched for \"2027\", \"2027 revenue target\", \"2027 forecast/outlook\", \"2027 budget\", \"three-year plan projection\", and \"revenue growth target\".\n\nThe closest documented target is for 2026: \"For 2026 our target is 12 percent revenue growth.\" [ceo_letter.docx A letter to all staff] — against 2025 revenue of PHP 842.6 million [annual_report_2025.pdf p.1]. The annual report outlook mentions only continued growth in warehousing and customs brokerage and 2026 equipment investment [annual_report_2025.pdf p.1]. The attached shipping label [shipping_label.png] contains no financial targets.",
+   "tools": [
+    "search_docs",
+    "sql",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 9056,
+   "first_audio_ms": 2017,
+   "total_ms": 9384,
+   "cost_usd": 0.002743,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "ceo_letter.docx A letter to all staff",
+    "annual_report_2025.pdf p.1",
+    "shipping_label.png"
+   ],
+   "error": null
+  },
+  {
+   "id": "q60",
+   "type": "not_in_docs",
+   "question": "How many customers does the company have in Vietnam?",
+   "gold": "not in the documents",
+   "correct": true,
+   "why": "",
+   "say": "That is not in the documents.",
+   "show": "I searched the customer records and other documents for Vietnam; the customer survey covers only Bacolod, Cebu City, Davao City, Iloilo City, and Subic. [customer_survey_2025.csv]",
+   "tools": [
+    "sql",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 8954,
+   "first_audio_ms": 3078,
+   "total_ms": 8986,
+   "cost_usd": 0.000794,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "customer_survey_2025.csv"
+   ],
+   "error": null
+  }
+ ]
+}
