@@ -1,0 +1,811 @@
+"""Turn a zip (or folder) of mixed documents into one SQLite file Watson can search.
+
+    python -m docqa.ingest corpus.zip --db data/docs.sqlite [--no-vision]
+
+Phase A parses every file and commits all text/table chunks, so questions already work.
+Phase B captions queued images with a cloud model and adds a caption chunk as each finishes.
+One JSON progress line per event goes to stdout and into the db's `progress` table.
+"""
+import argparse
+import asyncio
+import csv
+import datetime
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+
+from docqa import store
+
+TARGET = 1600            # characters per chunk (about 400 tokens)
+MIN_IMAGE_SIDE = 120     # skip images smaller than this on either side
+MAX_IMAGE_SIDE = 2048    # larger images are shrunk before captioning
+PDF_DPI = 110
+MAX_TABLE_ROWS = 200_000   # rows loaded into a real SQL table per sheet
+MAX_TEXT_ROWS = 1000       # rows of a table that are also written out as searchable text
+MAX_ZIP_DEPTH = 5
+
+IMAGE_EXT = {"png", "jpg", "jpeg", "gif", "bmp", "tif", "tiff", "webp"}
+OLD_OFFICE = {"doc": "docx", "ppt": "pptx", "xls": "xlsx"}
+MARKITDOWN_EXT = {"docx", "pptx", "html", "htm"}
+PLAIN_EXT = {"md", "markdown", "txt"}
+
+SQL_WORDS = set(
+    "select from where group order by index table key limit values default check primary references "
+    "transaction to in is as and or not null like join on union all case when then else end desc asc "
+    "having into set update delete insert create drop alter add column distinct exists between cross "
+    "natural left right inner outer using offset pragma view trigger rank rowid".split()
+)
+
+
+# ---------------------------------------------------------------- chunking
+
+HEADING = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
+SLIDE = re.compile(r"^<!--\s*Slide number:\s*(\d+)\s*-->")
+
+
+def split_sections(text, first_loc=""):
+    """Split markdown into sections at headings (and pptx slide markers).
+
+    Returns a list of (loc, heading_path_list, body).  loc is the slide, else the deepest
+    heading, else first_loc.
+    """
+    out, stack, cur = [], [], []
+    slide = ""
+
+    def flush():
+        body = "\n".join(cur).strip()
+        cur.clear()
+        if body:
+            loc = slide or (stack[-1][1] if stack else first_loc)
+            out.append((loc, [t for _, t in stack], body))
+
+    for line in text.splitlines():
+        m = SLIDE.match(line)
+        if m:
+            flush()
+            slide = "slide " + m.group(1)
+            stack.clear()
+            continue
+        h = HEADING.match(line)
+        if h:
+            flush()
+            level = len(h.group(1))
+            while stack and stack[-1][0] >= level:
+                stack.pop()
+            stack.append((level, h.group(2).strip()))
+            continue
+        cur.append(line)
+    flush()
+    return out
+
+
+def blocks_of(body):
+    """Break a section body into blocks: (is_table, text).  Paragraphs split on blank lines."""
+    out, cur, cur_table = [], [], False
+
+    def flush():
+        if cur:
+            out.append((cur_table, "\n".join(cur)))
+            cur.clear()
+
+    for line in body.splitlines():
+        if not line.strip():
+            flush()
+            continue
+        is_table = line.lstrip().startswith("|")
+        if cur and is_table != cur_table:
+            flush()
+        cur_table = is_table
+        cur.append(line)
+    flush()
+    return out
+
+
+def hard_split(text, target):
+    """Split a long paragraph or line at sentence ends, then at the target length."""
+    pieces = []
+    for sent in re.split(r"(?<=[.!?])\s+", text):
+        while len(sent) > target:
+            cut = sent.rfind(" ", 0, target)
+            cut = cut if cut > target // 2 else target
+            pieces.append(sent[:cut])
+            sent = sent[cut:].lstrip()
+        if sent:
+            pieces.append(sent)
+    return pieces
+
+
+def split_text(text, target):
+    """Pack the lines (or sentences, for very long lines) of an oversized paragraph."""
+    pieces = []
+    for line in text.split("\n"):
+        pieces.extend([line] if len(line) <= target else hard_split(line, target))
+    out, cur, n = [], [], 0
+    for p in pieces:
+        if cur and n + len(p) + 1 > target:
+            out.append("\n".join(cur))
+            cur, n = [], 0
+        cur.append(p)
+        n += len(p) + 1
+    if cur:
+        out.append("\n".join(cur))
+    return out
+
+
+def split_table(text, target):
+    """Split a markdown table by rows, repeating the header (first two lines) on each part."""
+    lines = text.split("\n")
+    has_header = len(lines) > 2 and re.match(r"^\s*\|[\s:|-]+\|\s*$", lines[1])
+    header = lines[:2] if has_header else []
+    rows = lines[2:] if has_header else lines
+    out, cur = [], []
+    size = sum(len(h) + 1 for h in header)
+    for row in rows:
+        if cur and size + len(row) + 1 > target:
+            out.append("\n".join(header + cur))
+            cur, size = [], sum(len(h) + 1 for h in header)
+        cur.append(row)
+        size += len(row) + 1
+    if cur:
+        out.append("\n".join(header + cur))
+    return out
+
+
+def pack(blocks, target=TARGET):
+    """Group blocks into chunks of about `target` characters.
+
+    A table is never cut if it fits in 2x target (it then gets a chunk of its own when it is
+    longer than the room left); longer tables are split by rows.
+    """
+    chunks, cur, n = [], [], 0
+
+    def flush():
+        nonlocal n
+        if cur:
+            chunks.append("\n\n".join(cur))
+            cur.clear()
+            n = 0
+
+    for is_table, text in blocks:
+        if is_table and len(text) > 2 * target:
+            flush()
+            chunks.extend(split_table(text, target))
+        elif not is_table and len(text) > target:
+            flush()
+            chunks.extend(split_text(text, target))
+        else:
+            if cur and n + len(text) > target:
+                flush()
+            cur.append(text)
+            n += len(text) + 2
+    flush()
+    return chunks
+
+
+def chunk_markdown(text, target=TARGET, loc=""):
+    """Markdown -> list of (loc, heading_path_list, kind, body)."""
+    out = []
+    for sec_loc, path, body in split_sections(text, loc):
+        for piece in pack(blocks_of(body), target):
+            lines = [ln for ln in piece.split("\n") if ln.strip()]
+            kind = "table" if lines and all(ln.lstrip().startswith("|") for ln in lines) else "text"
+            out.append((sec_loc, path, kind, piece))
+    return out
+
+
+# ---------------------------------------------------------------- context and progress
+
+class Ctx:
+    """Everything one ingest run shares."""
+
+    def __init__(self, conn, db_path, work, max_images):
+        self.conn = conn
+        self.media = os.path.join(os.path.dirname(os.path.abspath(db_path)), "media")
+        self.work = work
+        self.max_images = max_images
+        self.seen_sha = {}   # sha1 -> id of the images row that first held it (None if that was skipped)
+        self.queued = 0
+        self.p = dict(files_done=0, files_total=0, chunks=0, images_pending=0, images_done=0,
+                      images_skipped=0, images_failed=0, cost_usd=0.0)
+        self.t0 = time.time()
+        self.last_emit = 0.0
+        self.table_names = set()
+
+    def emit(self, phase, out=None, force=True, **extra):
+        now = time.time()
+        if not force and now - self.last_emit < 1.0:
+            return
+        self.last_emit = now
+        event = dict(phase=phase, **self.p, **extra)
+        event["cost_usd"] = round(event["cost_usd"], 6)
+        event["elapsed_s"] = round(now - self.t0, 1)
+        store.set_progress(self.conn, event)
+        print(json.dumps(event), file=out or sys.stdout, flush=True)
+
+
+def add_text(ctx, file_id, name, md, loc=""):
+    """Chunk markdown and store the pieces, each prefixed with '<file> > <heading path>'."""
+    n = 0
+    for sec_loc, path, kind, body in chunk_markdown(md, TARGET, loc):
+        parts = ([sec_loc] if sec_loc and sec_loc not in path else []) + path
+        label = " › ".join(parts)
+        heading = " › ".join(path) or sec_loc
+        text = "%s › %s\n%s" % (name, label, body) if label else "%s\n%s" % (name, body)
+        store.add_chunk(ctx.conn, file_id, sec_loc, heading, kind, text)
+        n += 1
+    ctx.p["chunks"] += n
+    return n
+
+
+# ---------------------------------------------------------------- images
+
+def queue_image(ctx, file_id, loc, data):
+    """Check an image and, if it is worth captioning, save it under media/ and queue it.
+
+    Returns "pending" or "skipped".
+    """
+    from PIL import Image
+
+    sha = hashlib.sha1(data).hexdigest()
+    status, reason, rel, dup_of = "skipped", None, None, None
+    if sha in ctx.seen_sha:
+        reason, dup_of = "duplicate image", ctx.seen_sha[sha]
+    else:
+        ctx.seen_sha[sha] = None
+        try:
+            im = Image.open(io.BytesIO(data))
+            w, h = im.size
+            fmt = im.format
+        except Exception:
+            reason = "unreadable or unsupported image format"
+        else:
+            if min(w, h) < MIN_IMAGE_SIDE:
+                reason = "smaller than %d px" % MIN_IMAGE_SIDE
+            elif ctx.queued >= ctx.max_images:
+                reason = "over the --max-images limit"
+            else:
+                data, ext = prepare_image(im, data, fmt)
+                os.makedirs(ctx.media, exist_ok=True)
+                rel = "media/%s.%s" % (sha[:16], ext)
+                with open(os.path.join(ctx.media, "%s.%s" % (sha[:16], ext)), "wb") as f:
+                    f.write(data)
+                status = "pending"
+                ctx.queued += 1
+    cur = ctx.conn.execute(
+        "INSERT INTO images(file_id, loc, path, sha1, status, reason, dup_of) VALUES (?,?,?,?,?,?,?)",
+        (file_id, loc, rel, sha, status, reason, dup_of),
+    )
+    if status == "pending":
+        ctx.seen_sha[sha] = cur.lastrowid
+    ctx.conn.execute("UPDATE files SET n_images = n_images + 1 WHERE id=?", (file_id,))
+    ctx.p["images_pending" if status == "pending" else "images_skipped"] += 1
+    return status
+
+
+def prepare_image(im, data, fmt):
+    """Return (bytes, extension) in a format the model accepts, shrinking huge images."""
+    ext = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp", "GIF": "gif"}.get(fmt)
+    big = max(im.size) > MAX_IMAGE_SIDE
+    if ext and not big:
+        return data, ext
+    if big:
+        im = im.copy()
+        im.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE))
+    has_alpha = im.mode in ("RGBA", "LA", "P")
+    buf = io.BytesIO()
+    if big and not has_alpha:
+        im.convert("RGB").save(buf, "JPEG", quality=85)
+        return buf.getvalue(), "jpg"
+    im.convert("RGBA" if has_alpha else "RGB").save(buf, "PNG")
+    return buf.getvalue(), "png"
+
+
+def embedded_images(path, ext):
+    """Yield (loc, bytes) for pictures inside a docx/pptx/xlsx container."""
+    prefix = {"docx": "word/media/", "pptx": "ppt/media/", "xlsx": "xl/media/"}[ext]
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        slide_of = {}
+        if ext == "pptx":  # which slide uses which picture, from the slide relationship files
+            for n in names:
+                m = re.match(r"ppt/slides/_rels/slide(\d+)\.xml\.rels$", n)
+                if m:
+                    rels = z.read(n).decode("utf-8", "replace")
+                    for target in re.findall(r'Target="\.\./media/([^"]+)"', rels):
+                        slide_of.setdefault(target, int(m.group(1)))
+        for n in names:
+            if not n.startswith(prefix) or n.endswith("/"):
+                continue
+            base = n[len(prefix):]
+            if ext == "pptx":
+                if base not in slide_of:  # layout/master pictures (logos etc.), not slide content
+                    continue
+                loc = "slide %d" % slide_of[base]
+            else:
+                loc = "image " + base
+            yield loc, z.read(n)
+
+
+# ---------------------------------------------------------------- real tables from csv / xlsx
+
+def sanitize(name, fallback):
+    s = re.sub(r"[^a-z0-9]+", "_", str(name or "").lower()).strip("_")
+    if not s:
+        return fallback
+    if s[0].isdigit():
+        s = "c_" + s
+    return s + "_" if s in SQL_WORDS else s
+
+
+def cell_kind(v):
+    if isinstance(v, bool):
+        return "TEXT"
+    if isinstance(v, int):
+        return "INTEGER"
+    if isinstance(v, float):
+        return "REAL"
+    if isinstance(v, str):
+        if re.fullmatch(r"-?(0|[1-9]\d*)", v):
+            return "INTEGER"
+        if re.fullmatch(r"-?\d*\.\d+", v):
+            return "REAL"
+    return "TEXT"
+
+
+def column_type(values):
+    kind = "INTEGER"
+    for v in values:
+        if v is None:
+            continue
+        k = cell_kind(v)
+        if k == "TEXT":
+            return "TEXT"
+        if k == "REAL":
+            kind = "REAL"
+    return kind
+
+
+def convert(v, typ):
+    if v is None:
+        return None
+    if typ == "INTEGER":
+        return int(v)
+    if typ == "REAL":
+        return float(v)
+    if isinstance(v, (datetime.datetime, datetime.date, datetime.time)):
+        return v.isoformat()
+    return str(v)
+
+
+def md_cell(v):
+    return "" if v is None else str(v).replace("|", "\\|").replace("\n", " ")
+
+
+def md_table(header, rows):
+    lines = ["| " + " | ".join(md_cell(h) for h in header) + " |",
+             "| " + " | ".join("---" for _ in header) + " |"]
+    lines += ["| " + " | ".join(md_cell(v) for v in r) + " |" for r in rows]
+    return "\n".join(lines)
+
+
+def load_table(ctx, file_id, name, stem, sheet, header, rows):
+    """Create a real SQL table from header + rows and register it.  Returns number of chunks."""
+    width = len(header)
+    while width and header[width - 1] is None:  # trailing blank header cells
+        width -= 1
+    if not width or not rows:
+        return 0
+    header = header[:width]
+    rows = [(list(r) + [None] * width)[:width] for r in rows]
+    for r in rows:
+        for i, v in enumerate(r):
+            if isinstance(v, str):
+                v = v.strip()
+            r[i] = None if v == "" else v
+
+    base = "t_" + sanitize(stem, "file") + ("_" + sanitize(sheet, "sheet") if sheet else "")
+    table, i = base, 2
+    while table in ctx.table_names:
+        table, i = "%s_%d" % (base, i), i + 1
+    ctx.table_names.add(table)
+
+    cols, used = [], set()
+    for j, h in enumerate(header):
+        c = sanitize(h, "col%d" % (j + 1))
+        while c in used:
+            c += "_2"
+        used.add(c)
+        cols.append(c)
+    types = [column_type(r[j] for r in rows) for j in range(width)]
+    ctx.conn.execute('CREATE TABLE "%s" (%s)' % (
+        table, ", ".join('"%s" %s' % (c, t) for c, t in zip(cols, types))))
+    ctx.conn.executemany(
+        'INSERT INTO "%s" VALUES (%s)' % (table, ",".join("?" * width)),
+        ([convert(v, t) for v, t in zip(r, types)] for r in rows),
+    )
+    columns = [{"name": c, "type": t, "header": None if h is None else str(h)}
+               for c, t, h in zip(cols, types, header)]
+    ctx.conn.execute(
+        "INSERT INTO tables(name, file, sheet, columns_json, n_rows) VALUES (?,?,?,?,?)",
+        (table, name, sheet or "", json.dumps(columns), len(rows)),
+    )
+
+    loc = "sheet " + sheet if sheet else ""
+    card = "Table %s (from %s%s) has %d rows. Columns: %s.\nSample rows:\n%s" % (
+        table, name, ", sheet " + sheet if sheet else "", len(rows),
+        ", ".join("%s %s" % (c, t) for c, t in zip(cols, types)),
+        md_table(cols, rows[:3]))
+    store.add_chunk(ctx.conn, file_id, loc, table, "schema", "%s › %s\n%s" % (name, loc or "table", card))
+    ctx.p["chunks"] += 1
+    n = 1 + add_text(ctx, file_id, name, md_table(header, rows[:MAX_TEXT_ROWS]), loc)
+    return n
+
+
+def read_csv_rows(path):
+    for enc in ("utf-8-sig", "latin-1"):
+        try:
+            with open(path, newline="", encoding=enc) as f:
+                sample = f.read(4096)
+                f.seek(0)
+                try:
+                    dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
+                except csv.Error:
+                    dialect = csv.excel
+                rows = []
+                for r in csv.reader(f, dialect):
+                    if any(c.strip() for c in r):
+                        rows.append(r)
+                    if len(rows) > MAX_TABLE_ROWS:
+                        break
+                return rows
+        except UnicodeDecodeError:
+            continue
+    return []
+
+
+def ingest_csv(ctx, file_id, name, path):
+    csv.field_size_limit(10_000_000)
+    rows = read_csv_rows(path)
+    if not rows:
+        return 0
+    header = [c.strip() or None for c in rows[0]]
+    return load_table(ctx, file_id, name, os.path.splitext(os.path.basename(path))[0], "", header, rows[1:])
+
+
+def ingest_xlsx(ctx, file_id, name, path):
+    import openpyxl
+
+    n = 0
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    try:
+        stem = os.path.splitext(os.path.basename(path))[0]
+        for ws in wb.worksheets:
+            rows = []
+            for r in ws.iter_rows(values_only=True):
+                if any(v is not None and str(v).strip() != "" for v in r):
+                    rows.append(list(r))
+                if len(rows) > MAX_TABLE_ROWS:
+                    break
+            if rows:
+                header = [None if v is None else str(v).strip() or None for v in rows[0]]
+                n += load_table(ctx, file_id, name, stem, ws.title, header, rows[1:])
+    finally:
+        wb.close()
+    return n
+
+
+# ---------------------------------------------------------------- documents
+
+_markitdown = None
+
+
+def to_markdown(path):
+    global _markitdown
+    if _markitdown is None:
+        from markitdown import MarkItDown
+        _markitdown = MarkItDown()
+    text = _markitdown.convert(path).text_content
+    return re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)  # picture links: the pictures are handled separately
+
+
+def read_text(path):
+    raw = open(path, "rb").read()
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("latin-1")
+
+
+def json_to_text(raw):
+    """Readable text for a json file: one line per list item, so chunks cut at item boundaries."""
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return raw
+    dump = lambda v: json.dumps(v, ensure_ascii=False)
+    lines = []
+    if isinstance(data, dict):
+        for k, v in data.items():
+            if isinstance(v, list):
+                lines.append("%s (%d items):" % (k, len(v)))
+                lines.extend(dump(x) for x in v)
+            else:
+                lines.append("%s: %s" % (k, dump(v)))
+    elif isinstance(data, list):
+        lines.extend(dump(x) for x in data)
+    else:
+        lines.append(dump(data))
+    return "\n".join(lines)
+
+
+def ingest_pdf(ctx, file_id, name, path):
+    import pymupdf
+
+    n = 0
+    doc = pymupdf.open(path)
+    try:
+        if doc.needs_pass:
+            raise ValueError("PDF is password protected")
+        for page in doc:
+            loc = "p.%d" % (page.number + 1)
+            text = pdf_page_text(page)
+            n += add_text(ctx, file_id, name, text, loc)
+            plain = len(page.get_text().strip())
+            area = abs(page.rect.width * page.rect.height) or 1.0
+            covered = 0.0
+            for info in page.get_image_info():
+                covered += pymupdf.Rect(info["bbox"]).intersect(page.rect).get_area()
+            if plain < 50 or covered / area > 0.15:  # scanned page, or a page with figures
+                png = page.get_pixmap(dpi=PDF_DPI).tobytes("png")
+                queue_image(ctx, file_id, loc, png)
+    finally:
+        doc.close()
+    return n
+
+
+def pdf_page_text(page):
+    """Page text in reading order, with detected tables written as markdown tables."""
+    import pymupdf
+
+    try:
+        tables = page.find_tables().tables
+    except Exception:
+        tables = []
+    rects = [pymupdf.Rect(t.bbox) for t in tables]
+    items = []
+    for b in page.get_text("blocks"):
+        if b[6] != 0:  # picture block
+            continue
+        centre = pymupdf.Point((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+        if any(r.contains(centre) for r in rects):
+            continue  # this text is inside a table
+        words = " ".join(b[4].split())
+        if words:
+            items.append((b[1], words))
+    for t in tables:
+        items.append((t.bbox[1], t.to_markdown().strip()))
+    if tables:
+        items.sort(key=lambda it: it[0])
+    return "\n\n".join(text for _, text in items)
+
+
+def find_soffice():
+    for cand in (shutil.which("soffice"), shutil.which("libreoffice"),
+                 "/Applications/LibreOffice.app/Contents/MacOS/soffice"):
+        if cand and os.path.exists(cand):
+            return cand
+    return None
+
+
+def convert_old(ctx, path, ext):
+    """Convert .doc/.ppt/.xls to the modern format with LibreOffice.  Returns the new path or None."""
+    soffice = find_soffice()
+    if not soffice:
+        return None
+    outdir = tempfile.mkdtemp(dir=ctx.work)
+    try:
+        subprocess.run([soffice, "--headless", "--convert-to", OLD_OFFICE[ext], "--outdir", outdir, path],
+                       capture_output=True, timeout=180, check=True)
+    except (subprocess.SubprocessError, OSError):
+        return None
+    new = os.path.join(outdir, os.path.splitext(os.path.basename(path))[0] + "." + OLD_OFFICE[ext])
+    return new if os.path.exists(new) else None
+
+
+def parse_file(ctx, file_id, name, path):
+    """Parse one file.  Returns (status, reason)."""
+    ext = os.path.splitext(path)[1].lower().lstrip(".")
+    if ext in OLD_OFFICE:
+        new = convert_old(ctx, path, ext)
+        if not new:
+            return "skipped", "old .%s format and LibreOffice (soffice) is not available or failed" % ext
+        path, ext = new, OLD_OFFICE[ext]
+    if ext in IMAGE_EXT:
+        with open(path, "rb") as f:
+            queue_image(ctx, file_id, "", f.read())
+    elif ext == "pdf":
+        ingest_pdf(ctx, file_id, name, path)
+    elif ext == "csv":
+        ingest_csv(ctx, file_id, name, path)
+    elif ext == "xlsx":
+        ingest_xlsx(ctx, file_id, name, path)
+        for loc, data in embedded_images(path, ext):
+            queue_image(ctx, file_id, loc, data)
+    elif ext in MARKITDOWN_EXT:
+        add_text(ctx, file_id, name, to_markdown(path))
+        if ext in ("docx", "pptx"):
+            for loc, data in embedded_images(path, ext):
+                queue_image(ctx, file_id, loc, data)
+    elif ext in PLAIN_EXT:
+        add_text(ctx, file_id, name, read_text(path))
+    elif ext == "json":
+        add_text(ctx, file_id, name, json_to_text(read_text(path)))
+    else:
+        return "skipped", "unsupported file type .%s" % ext
+    return "ingested", None
+
+
+# ---------------------------------------------------------------- unpacking
+
+def is_noise(fn):
+    return fn.startswith(".") or fn.startswith("~$") or fn.lower() == "thumbs.db"
+
+
+def unpack(src, work):
+    """List every file as (path, name, status, reason).  Zips (also nested) are extracted into work."""
+    entries = []
+
+    def extract(zip_path, prefix, depth):
+        dest = tempfile.mkdtemp(dir=work)
+        with zipfile.ZipFile(zip_path) as z:
+            z.extractall(dest)  # writes to disk member by member; also refuses paths outside dest
+        walk(dest, prefix, depth)
+
+    def walk(root, prefix, depth):
+        for dirpath, dirs, files in os.walk(root):
+            dirs[:] = sorted(d for d in dirs if not is_noise(d) and d != "__MACOSX")
+            for fn in sorted(files):
+                if is_noise(fn):
+                    continue
+                path = os.path.join(dirpath, fn)
+                name = prefix + os.path.relpath(path, root).replace(os.sep, "/")
+                if fn.lower().endswith(".zip"):
+                    if depth >= MAX_ZIP_DEPTH:
+                        entries.append((path, name, "skipped", "zip nested deeper than %d levels" % MAX_ZIP_DEPTH))
+                        continue
+                    try:
+                        extract(path, name + "/", depth + 1)
+                        entries.append((path, name, "unpacked", "contents listed as %s/..." % name))
+                    except zipfile.BadZipFile:
+                        entries.append((path, name, "error", "corrupt zip"))
+                else:
+                    entries.append((path, name, None, None))
+
+    if os.path.isdir(src):
+        walk(src, "", 0)
+    else:
+        extract(src, "", 0)
+    return entries
+
+
+# ---------------------------------------------------------------- the two phases
+
+def phase_a(ctx, entries, out):
+    ctx.p["files_total"] = len(entries)
+    ctx.emit("A", out)
+    for path, name, status, reason in entries:
+        ext = os.path.splitext(name)[1].lower().lstrip(".")
+        size = os.path.getsize(path)
+        cur = ctx.conn.execute(
+            "INSERT INTO files(name, ext, bytes, status, reason) VALUES (?,?,?,?,?)",
+            (name, ext, size, status or "ingested", reason))
+        file_id = cur.lastrowid
+        if status is None:
+            ctx.conn.execute("SAVEPOINT f")
+            try:
+                status, reason = parse_file(ctx, file_id, name, path)
+            except Exception as e:  # one broken file must not stop the run
+                ctx.conn.execute("ROLLBACK TO f")
+                status, reason = "error", "%s: %s" % (type(e).__name__, str(e)[:200])
+            ctx.conn.execute("RELEASE f")
+            ctx.conn.execute("UPDATE files SET status=?, reason=? WHERE id=?", (status, reason, file_id))
+        ctx.conn.execute(
+            "UPDATE files SET n_chunks=(SELECT count(*) FROM chunks WHERE file_id=?) WHERE id=?",
+            (file_id, file_id))
+        ctx.conn.commit()
+        ctx.p["files_done"] += 1
+        ctx.emit("A", out, force=False, file=name)
+    ctx.emit("A", out, file=None)
+
+
+def copy_to_duplicates(ctx, image_id, file_id, text, rel):
+    """The same picture in another file gets the same caption (no second API call)."""
+    dups = ctx.conn.execute(
+        "SELECT i.id, i.file_id, i.loc, f.name FROM images i JOIN files f ON f.id=i.file_id "
+        "WHERE i.dup_of=? AND i.file_id != ?", (image_id, file_id)).fetchall()
+    for dup_id, dup_file, loc, name in dups:
+        body = "%s › %s (image)\n%s" % (name, loc, text) if loc else "%s (image)\n%s" % (name, text)
+        cid = store.add_chunk(ctx.conn, dup_file, loc, loc, "caption", body, rel)
+        ctx.conn.execute("UPDATE images SET chunk_id=?, reason='duplicate image, caption shared' WHERE id=?",
+                         (cid, dup_id))
+        ctx.conn.execute("UPDATE files SET n_chunks = n_chunks + 1 WHERE id=?", (dup_file,))
+        ctx.p["chunks"] += 1
+
+
+def phase_b(ctx, model, concurrency, out):
+    from docqa import vision
+
+    rows = ctx.conn.execute(
+        "SELECT i.id, i.file_id, i.loc, i.path, f.name FROM images i JOIN files f ON f.id=i.file_id "
+        "WHERE i.status='pending' ORDER BY i.id").fetchall()
+    info = {r[0]: r for r in rows}
+    base = os.path.dirname(ctx.media)
+    ctx.emit("B", out)
+
+    def on_done(image_id, text, cost, error):
+        _, file_id, loc, rel, name = info[image_id]
+        ctx.p["images_pending"] -= 1
+        ctx.p["cost_usd"] += cost
+        if error:
+            ctx.p["images_failed"] += 1
+            ctx.conn.execute("UPDATE images SET status='error', reason=? WHERE id=?", (error, image_id))
+        else:
+            ctx.p["images_done"] += 1
+            body = "%s › %s (image)\n%s" % (name, loc, text) if loc else "%s (image)\n%s" % (name, text)
+            cid = store.add_chunk(ctx.conn, file_id, loc, loc, "caption", body, rel)
+            ctx.p["chunks"] += 1
+            ctx.conn.execute("UPDATE images SET status='done', cost_usd=?, chunk_id=? WHERE id=?",
+                             (cost, cid, image_id))
+            ctx.conn.execute("UPDATE files SET n_chunks = n_chunks + 1 WHERE id=?", (file_id,))
+            copy_to_duplicates(ctx, image_id, file_id, text, rel)
+        ctx.conn.commit()
+        ctx.emit("B", out, force=False)
+
+    items = [(r[0], os.path.join(base, r[3])) for r in rows]
+    asyncio.run(vision.caption_many(items, on_done, model=model, concurrency=concurrency))
+
+
+def run(src, db_path, vision=True, model=None, concurrency=16, max_images=5000, out=None):
+    """Ingest src (zip or folder) into a fresh db at db_path.  Returns the final progress dict."""
+    for suffix in ("", "-wal", "-shm"):  # always start from an empty db
+        if os.path.exists(db_path + suffix):
+            os.remove(db_path + suffix)
+    conn = store.open_db(db_path)
+    work = tempfile.mkdtemp(dir=os.path.dirname(os.path.abspath(db_path)), prefix=".ingest_")
+    ctx = Ctx(conn, db_path, work, max_images)
+    try:
+        ctx.emit("unpack", out)
+        entries = unpack(src, work)
+        phase_a(ctx, entries, out)
+        if vision and ctx.p["images_pending"]:
+            phase_b(ctx, model, concurrency, out)
+        ctx.emit("done", out)
+        return dict(ctx.p, elapsed_s=round(time.time() - ctx.t0, 1))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+        conn.close()
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Ingest a zip or folder of documents into one SQLite file.")
+    ap.add_argument("source", help="zip file or folder")
+    ap.add_argument("--db", default="data/docs.sqlite")
+    ap.add_argument("--no-vision", action="store_true", help="skip phase B (image captions)")
+    ap.add_argument("--vision-model", default=None)
+    ap.add_argument("--concurrency", type=int, default=16)
+    ap.add_argument("--max-images", type=int, default=5000)
+    a = ap.parse_args(argv)
+    run(a.source, a.db, vision=not a.no_vision, model=a.vision_model,
+        concurrency=a.concurrency, max_images=a.max_images)
+
+
+if __name__ == "__main__":
+    main()
