@@ -14,7 +14,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient
 
-from docqa import harness, server, store
+from docqa import embed, harness, server, store
+
+embed.set_embedder(None)  # no model load in these tests
 from docqa.speak import Speaker
 
 

@@ -7,7 +7,9 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from docqa import store
+from docqa import embed, store
+
+embed.set_embedder(None)  # these tests are about BM25; test_docqa_vectors.py covers hybrid search
 
 
 def make_db(chunks):

@@ -14,7 +14,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import httpx
 
-from docqa import ingest, store, vision
+from docqa import embed, ingest, store, vision
+
+embed.set_embedder(None)  # keyword-only here; test_docqa_vectors.py covers embeddings
 
 DEMO = os.path.join(ROOT, "eval", "demo_fake.zip")
 

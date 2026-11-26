@@ -6,11 +6,19 @@ progress record a UI can poll.  Everything else (search, read-only SQL) is plain
 functions over a path, so any process can call them.
 """
 import json
+import logging
 import os
 import re
 import sqlite3
+import threading
 import time
 from urllib.parse import quote
+
+import numpy as np
+
+from docqa import embed
+
+log = logging.getLogger("docqa.store")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS files(
@@ -35,6 +43,14 @@ CREATE TABLE IF NOT EXISTS chunks(
 CREATE INDEX IF NOT EXISTS chunks_file ON chunks(file_id);
 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
     text, content='chunks', content_rowid='id', tokenize='porter unicode61'
+);
+CREATE TABLE IF NOT EXISTS vectors(
+    chunk_id INTEGER PRIMARY KEY,
+    v BLOB                     -- unit-length float16 embedding of the chunk text
+);
+CREATE TABLE IF NOT EXISTS meta(
+    key TEXT PRIMARY KEY,      -- embed_model, embed_dim
+    value TEXT
 );
 CREATE TABLE IF NOT EXISTS images(
     id INTEGER PRIMARY KEY,
@@ -95,6 +111,131 @@ def add_chunk(conn, file_id, loc, heading, kind, text, image_path=None):
     return cur.lastrowid
 
 
+# ---------------------------------------------------------------- vectors
+
+def _meta(conn, key):
+    try:
+        row = conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+    except sqlite3.Error:  # an old db without the table
+        return None
+    return row[0] if row else None
+
+
+def meta_mismatch(conn, embedder):
+    """None if the db's vectors were made by this embedder; else a short reason."""
+    name, dim = _meta(conn, "embed_model"), _meta(conn, "embed_dim")
+    if name is None:
+        return "no vectors recorded in this database"
+    if name != embedder.name or str(dim) != str(embedder.dim):
+        return "database vectors are from %s/%s, loaded model is %s/%s" % (
+            name, dim, embedder.name, embedder.dim)
+    return None
+
+
+def embed_pending(conn, batch=embed.BATCH):
+    """Embed every chunk that has no vector yet, `batch` texts at a time.  Caller commits.
+
+    Returns how many were embedded.  Does nothing (and logs once) when no embedder is
+    available, or when the db already holds vectors from a different model.
+    """
+    emb = embed.get()
+    if emb is None:
+        return 0
+    if _meta(conn, "embed_model") is None:
+        conn.execute("INSERT INTO meta(key, value) VALUES ('embed_model', ?), ('embed_dim', ?)",
+                     (emb.name, str(emb.dim)))
+    else:
+        bad = meta_mismatch(conn, emb)
+        if bad:
+            log.warning("not embedding new chunks: %s", bad)
+            return 0
+    rows = conn.execute(
+        "SELECT c.id, c.text FROM chunks c LEFT JOIN vectors v ON v.chunk_id = c.id "
+        "WHERE v.chunk_id IS NULL ORDER BY c.id").fetchall()
+    for i in range(0, len(rows), batch):
+        part = rows[i:i + batch]
+        vecs = emb.encode([r[1] for r in part]).astype(np.float16)
+        conn.executemany("INSERT OR REPLACE INTO vectors(chunk_id, v) VALUES (?,?)",
+                         [(r[0], vecs[j].tobytes()) for j, r in enumerate(part)])
+    return len(rows)
+
+
+_index_lock = threading.Lock()
+_index = {}          # db path -> {"ino", "dim", "max_id", "ids", "mat"}
+_warned = set()      # (path, reason) already logged
+
+
+def _warn_once(key, msg, *args):
+    if key not in _warned:
+        _warned.add(key)
+        log.warning(msg, *args)
+
+
+def vector_index(conn, dim):
+    """(chunk ids, float32 matrix) of every stored vector, cached per db file.
+
+    Loaded once, then only rows newer than the cached ones are read (phase B adds chunks
+    while searches run).  A rebuilt db file (new inode or fewer rows) is reloaded in full.
+    Returns None when the db holds no vectors.
+    """
+    path = db_path_of(conn)
+    try:
+        top = conn.execute("SELECT max(chunk_id) FROM vectors").fetchone()[0]
+    except sqlite3.Error:
+        return None
+    if top is None:
+        return None
+    ino = os.stat(path).st_ino if path and os.path.exists(path) else None
+    with _index_lock:
+        ix = _index.get(path)
+        if ix and (ix["ino"] != ino or ix["dim"] != dim or top < ix["max_id"]):
+            ix = None
+        if ix is None or top > ix["max_id"]:
+            after = ix["max_id"] if ix else -1
+            rows = conn.execute("SELECT chunk_id, v FROM vectors WHERE chunk_id > ? ORDER BY chunk_id",
+                                (after,)).fetchall()
+            ids = np.fromiter((r[0] for r in rows), dtype=np.int64, count=len(rows))
+            mat = np.frombuffer(b"".join(r[1] for r in rows), dtype=np.float16)
+            mat = mat.reshape(len(rows), dim).astype(np.float32)
+            if ix:
+                ids, mat = np.concatenate([ix["ids"], ids]), np.concatenate([ix["mat"], mat])
+            ix = {"ino": ino, "dim": dim, "max_id": top, "ids": ids, "mat": mat}
+            _index[path] = ix
+        return ix["ids"], ix["mat"]
+
+
+def vector_hits(conn, queries, pool=20):
+    """For each query (same order) the ids of its `pool` nearest chunks, best first.
+
+    Returns None when semantic search is unavailable (switched off, no embedder, no vectors
+    or vectors from another model) so the caller falls back to keyword search alone.
+    """
+    if os.environ.get("WATSON_SEARCH", "").lower() == "bm25":
+        return None
+    emb = embed.get()
+    if emb is None:
+        return None
+    bad = meta_mismatch(conn, emb)
+    if bad:
+        _warn_once((db_path_of(conn), bad), "semantic search off for this database: %s", bad)
+        return None
+    ix = vector_index(conn, emb.dim)
+    if ix is None:
+        return []
+    ids, mat = ix
+    out = []
+    for q in queries:
+        if not q.strip():
+            out.append([])
+            continue
+        s = mat @ emb.encode([q])[0]
+        n = min(pool, len(s))
+        top = np.argpartition(-s, n - 1)[:n] if n < len(s) else np.arange(len(s))
+        top = top[np.argsort(-s[top], kind="stable")]
+        out.append([int(ids[i]) for i in top])
+    return out
+
+
 # ---------------------------------------------------------------- progress
 
 def set_progress(conn, data):
@@ -143,8 +284,12 @@ def fts_query(text, max_terms=40):
     return " OR ".join(out[:max_terms])
 
 
-def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60):
-    """BM25 search with one or several query phrasings fused by reciprocal rank fusion.
+def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=20, vec_weight=1.0):
+    """Hybrid search: BM25 plus (when available) embedding similarity, fused by RRF.
+
+    Every query phrasing contributes up to two ranked lists, the BM25 top `pool` and the
+    vector top `vec_pool`; all lists are fused by reciprocal rank fusion.  Without an
+    embedder or vectors this is BM25 alone (env WATSON_SEARCH=bm25 forces that).
 
     db: path or an open sqlite3 connection.  Returns a list of dicts
     {chunk_id, file, loc, kind, text, score, image_path}, best first, with at most
@@ -156,17 +301,23 @@ def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60):
     conn = connect_ro(db) if own else db
     try:
         scores = {}
-        for q in queries:
+        try:
+            vec = vector_hits(conn, queries, vec_pool)
+        except Exception as e:  # never let semantic search break keyword search
+            _warn_once(("vec", type(e).__name__), "semantic search failed (%s: %s), keyword only",
+                       type(e).__name__, str(e)[:200])
+            vec = None
+        for qi, q in enumerate(queries):
             match = fts_query(q)
-            if not match:
-                continue
             rows = conn.execute(
                 "SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ? "
                 "ORDER BY bm25(chunks_fts) LIMIT ?",
                 (match, pool),
-            ).fetchall()
+            ).fetchall() if match else []
             for rank, row in enumerate(rows):
                 scores[row[0]] = scores.get(row[0], 0.0) + 1.0 / (rrf_k + rank + 1)
+            for rank, cid in enumerate(vec[qi] if vec else ()):
+                scores[cid] = scores.get(cid, 0.0) + vec_weight / (rrf_k + rank + 1)
         if not scores:
             return []
         ids = sorted(scores, key=lambda i: -scores[i])  # stable: ties keep first-seen order

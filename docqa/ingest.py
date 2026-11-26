@@ -23,7 +23,7 @@ import tempfile
 import time
 import zipfile
 
-from docqa import store
+from docqa import embed, store
 
 TARGET = 1600            # characters per chunk (about 400 tokens)
 MIN_IMAGE_SIDE = 120     # skip images smaller than this on either side
@@ -220,6 +220,18 @@ class Ctx:
         self.last_emit = 0.0
         self.table_names = set()
         self.titles = {}  # file_id -> document title, added to every chunk prefix
+        self.embedded = 0  # value of p["chunks"] when vectors were last brought up to date
+        self.embed_s = 0.0  # wall time spent embedding (includes the vector inserts)
+
+    def embed(self, at_least=embed.BATCH):
+        """Give every chunk added so far a vector, once `at_least` new ones are waiting."""
+        if self.p["chunks"] - self.embedded < at_least:
+            return
+        t = time.perf_counter()
+        store.embed_pending(self.conn)
+        self.conn.commit()
+        self.embed_s += time.perf_counter() - t
+        self.embedded = self.p["chunks"]
 
     def emit(self, phase, out=None, force=True, **extra):
         now = time.time()
@@ -781,7 +793,9 @@ def phase_a(ctx, entries, out):
             (file_id, file_id))
         ctx.conn.commit()
         ctx.p["files_done"] += 1
+        ctx.embed()
         ctx.emit("A", out, force=False, file=name)
+    ctx.embed(1)
     ctx.emit("A", out, file=None)
 
 
@@ -826,6 +840,7 @@ def phase_b(ctx, model, concurrency, out):
             ctx.conn.execute("UPDATE files SET n_chunks = n_chunks + 1 WHERE id=?", (file_id,))
             copy_to_duplicates(ctx, image_id, file_id, text, rel)
         ctx.conn.commit()
+        ctx.embed(1)  # captions are few and searchable as soon as they land
         ctx.emit("B", out, force=False)
 
     items = [(r[0], os.path.join(base, r[3])) for r in rows]
@@ -847,7 +862,7 @@ def run(src, db_path, vision=True, model=None, concurrency=16, max_images=5000, 
         if vision and ctx.p["images_pending"]:
             phase_b(ctx, model, concurrency, out)
         ctx.emit("done", out)
-        return dict(ctx.p, elapsed_s=round(time.time() - ctx.t0, 1))
+        return dict(ctx.p, elapsed_s=round(time.time() - ctx.t0, 1), embed_s=round(ctx.embed_s, 1))
     finally:
         shutil.rmtree(work, ignore_errors=True)
         conn.close()

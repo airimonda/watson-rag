@@ -14,7 +14,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import httpx
 
-from docqa import harness, llm, run_eval, store
+from docqa import embed, harness, llm, run_eval, store
+
+embed.set_embedder(None)  # no model load in these tests
 from docqa.harness import ReplyParser, show_is_long
 
 
