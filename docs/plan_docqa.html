@@ -146,11 +146,34 @@ li+li{margin-top:4px}
   <p>Small 25-file demo set on the Mac: 60/60 correct, first spoken sentence 3.5 s median. On the Pi pilot: retrieval 12 ms, first SAY 2.6 s, first audio 4.9 s (Piper cold start). OpenRouter first byte varied from 0.85 s to 9.3 s on trivial calls.</p>
 </section>
 
+<section id="report3">
+  <span class="eyebrow">Report 3 · paraphrase test on the Pi (60 questions, 5 per type)</span>
+  <h2>Search finds the file but not the answer chunk for docx and tables</h2>
+  <p>Each question was rewritten with different words (no “budget”, “staff”, “capacity”, etc.), keeping the place name. Right <em>file</em> in the top 8: 100% for both wordings, because the place names are unique. The stricter check below asks whether the <em>chunk that holds the answer</em> is in the top 8.</p>
+  <div class="scroll"><table>
+    <tr><th>Type</th><th>Original wording</th><th>Paraphrased</th></tr>
+    <tr><td><strong>docx</strong></td><td class="num"><span class="pill bad">0/5</span></td><td class="num"><span class="pill bad">0/5</span></td></tr>
+    <tr><td><strong>xlsx</strong></td><td class="num"><span class="pill bad">0/5</span></td><td class="num"><span class="pill bad">0/5</span></td></tr>
+    <tr><td><strong>csv</strong></td><td class="num"><span class="pill bad">0/5</span></td><td class="num"><span class="pill bad">0/5</span></td></tr>
+    <tr><td>md</td><td class="num">4/5</td><td class="num"><span class="pill bad">1/5</span></td></tr>
+    <tr><td>html</td><td class="num">5/5</td><td class="num"><span class="pill warn">3/5</span></td></tr>
+    <tr><td>txt</td><td class="num">4/5</td><td class="num">3/5</td></tr>
+    <tr><td>pdf</td><td class="num">4/5</td><td class="num">4/5</td></tr>
+    <tr><td>pdf_scanned, pptx, json, png, jpg</td><td class="num">5/5</td><td class="num">5/5</td></tr>
+    <tr><td><strong>all</strong></td><td class="num"><strong>42/60</strong></td><td class="num"><strong>36/60</strong></td></tr>
+  </table></div>
+  <ul>
+    <li>docx, xlsx and csv miss the answer chunk even with the original words. This is the cause of the weak docx and csv answers, and embeddings would not fix it. The fix is chunk context: the document’s subject (title or entity) in every chunk, and the key column with every table row.</li>
+    <li>Paraphrasing costs about 10 points, all in prose (md, html, txt). That is the gap embeddings would close: Model2Vec + sqlite-vec in the same SQLite file, only if it remains after the chunk fix.</li>
+  </ul>
+</section>
+
 <section id="next">
   <span class="eyebrow">Plan from here</span>
   <h2>Fix what measured weak, in this order</h2>
   <ol class="steps">
-    <li><div><strong>docx and csv answers</strong><span class="d">Search finds the file (100% / 98%), but the model says “not in the documents”. Likely the chunk holding the fact (a table) lacks the entity name. Check the chunks, then fix chunking generally (title in every chunk prefix), not per question</span></div><span class="t">half a day</span></li>
+    <li><div><strong>docx and table answers: chunk context</strong><span class="d">Confirmed by Report 3: the answer chunk is missing from the top 8 for docx, xlsx and csv. Add the document’s subject to every chunk prefix and the key column to every table row; rerun Reports 2 and 3</span></div><span class="t">half a day</span></li>
+    <li><div><strong>Embeddings, only if still needed</strong><span class="d">If prose paraphrase recall stays low after the chunk fix: Model2Vec potion-base-8M + sqlite-vec, fused with BM25 by the existing RRF</span></div><span class="t">half a day</span></li>
     <li><div><strong>Answer latency</strong><span class="d">Too many search rounds. Better first retrieval, at most 2 rounds for spoken questions, and pin the fastest OpenRouter provider or switch model (LLM probe from the Pi)</span></div><span class="t">1 day</span></li>
     <li><div><strong>Ingest speed</strong><span class="d">Re-measure after the xlsx fix; if still over 5 min, parse files on all 4 cores</span></div><span class="t">half a day</span></li>
     <li><div><strong>Pilot stage B: spoken questions</strong><span class="d">Pi mic, VAD, whisper tiny.en, barge-in stops Piper. On hold until you say go</span></div><span class="t">1 day</span></li>
