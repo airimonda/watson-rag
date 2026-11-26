@@ -134,6 +134,57 @@ def test_hybrid_fusion_order():
     print("ok hybrid fusion")
 
 
+def test_fusion_modes():
+    """quota: keyword keeps its top k-q, vector-only hits fill the last q (q=3 for k=8)."""
+    chunks = [("kw%02d.txt" % i, "parked lot %d" % i, "text") for i in range(10)]
+    chunks += [("vec%d.txt" % i, "vehicle car " + "car " * i, "text") for i in range(4)]
+    path = build(chunks)
+    q = "parked automobile truck"
+
+    def run(mode, **kw):
+        os.environ["WATSON_FUSION"] = mode
+        try:
+            return [h["file"] for h in store.search(path, [q], **kw)]
+        finally:
+            del os.environ["WATSON_FUSION"]
+
+    kw_rank = run("bm25")
+    assert len(kw_rank) == 8 and all(f.startswith("kw") for f in kw_rank), kw_rank
+    got = run("quota")
+    assert got[:5] == kw_rank[:5], got                      # keyword top k-q untouched, in order
+    assert len(got[5:]) == 3 and all(f.startswith("vec") for f in got[5:]), got  # then q vector-only hits
+    assert len(set(got)) == 8
+    assert sum(f.startswith("vec") for f in run("quota", k=4)) == 1   # q = 1 for k = 4
+    # per-file cap holds for the quota fill too
+    path = build([("a.txt", "vehicle car", "text"), ("a.txt", "vehicle car car", "text"),
+                  ("a.txt", "vehicle car car car", "text"), ("kw.txt", "parked", "text")])
+    os.environ["WATSON_FUSION"] = "quota"
+    try:
+        r = store.search(path, [q], k=8, per_file=2)
+    finally:
+        del os.environ["WATSON_FUSION"]
+    assert [h["file"] for h in r].count("a.txt") == 2 and r[0]["file"] == "kw.txt", r
+    # fewer vector hits than q: filled by further keyword results
+    path = build(chunks[:10])
+    got = run("quota")
+    assert len(got) == 8 and len(set(got)) == 8, got
+    # shortfall of keyword hits: vector hits take the free slots
+    path = build(chunks[:2] + chunks[10:])
+    got = run("quota")
+    assert got[:2] == ["kw00.txt", "kw01.txt"] and len(got) == 6 and set(got[2:]) == {"vec0.txt", "vec1.txt", "vec2.txt", "vec3.txt"}, got
+    # gated: vector hits only from files BM25 also found
+    path = build(chunks)
+    got = run("gated")
+    assert all(f.startswith("kw") for f in got), got
+    # unknown mode falls back to the default instead of failing
+    os.environ["WATSON_FUSION"] = "nonsense"
+    try:
+        assert store.fusion_mode() == store.DEFAULT_FUSION
+    finally:
+        del os.environ["WATSON_FUSION"]
+    print("ok fusion modes (bm25, quota, gated)")
+
+
 def test_index_refresh_on_growth():
     path = build([("a.txt", "vehicle", "text")])
     assert [h["file"] for h in store.search(path, ["automobile"])] == ["a.txt"]
@@ -284,6 +335,7 @@ def test_search_speed_12k():
 if __name__ == "__main__":
     test_vectors_for_every_chunk()
     test_hybrid_fusion_order()
+    test_fusion_modes()
     test_index_refresh_on_growth()
     test_fallback_without_embedder()
     test_meta_mismatch()
