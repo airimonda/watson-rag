@@ -7,6 +7,7 @@ Phase B captions queued images with a cloud model and adds a caption chunk as ea
 One JSON progress line per event goes to stdout and into the db's `progress` table.
 """
 import argparse
+import collections
 import asyncio
 import csv
 import datetime
@@ -218,6 +219,7 @@ class Ctx:
         self.t0 = time.time()
         self.last_emit = 0.0
         self.table_names = set()
+        self.titles = {}  # file_id -> document title, added to every chunk prefix
 
     def emit(self, phase, out=None, force=True, **extra):
         now = time.time()
@@ -231,11 +233,33 @@ class Ctx:
         print(json.dumps(event), file=out or sys.stdout, flush=True)
 
 
+def guess_title(md):
+    """The document's subject: its first heading, else its first short plain line.
+
+    Every chunk of the file carries it, so a chunk deep inside a document (a table
+    under "2. Operating summary") still names what the document is about. Measured
+    on the Pi scale set: without it, 0/5 docx answer chunks were found by search.
+    """
+    lines = [l.strip() for l in md[:4000].splitlines() if l.strip()]
+    for l in lines:
+        if l.startswith("#"):
+            return l.lstrip("#").strip()[:120]
+    for l in lines:
+        if not l.startswith(("|", "-", "*", "!", "<")) and 3 <= len(l) <= 120:
+            return l
+    return ""
+
+
 def add_text(ctx, file_id, name, md, loc=""):
-    """Chunk markdown and store the pieces, each prefixed with '<file> > <heading path>'."""
+    """Chunk markdown and store the pieces, each prefixed with '<file> > <title> > <heading path>'."""
+    if file_id not in ctx.titles:
+        ctx.titles[file_id] = guess_title(md)
+    title = ctx.titles[file_id]
     n = 0
     for sec_loc, path, kind, body in chunk_markdown(md, TARGET, loc):
         parts = ([sec_loc] if sec_loc and sec_loc not in path else []) + path
+        if title and not (path and path[0] == title):
+            parts = [title] + parts
         label = " › ".join(parts)
         heading = " › ".join(path) or sec_loc
         text = "%s › %s\n%s" % (name, label, body) if label else "%s\n%s" % (name, body)
@@ -396,6 +420,30 @@ def md_table(header, rows):
     return "\n".join(lines)
 
 
+def column_values(cols, types, rows, max_list=40, top=12):
+    """One line per text column listing its values (all if few, else the commonest).
+
+    Big tables (tens of thousands of rows) are only partly written out as text, so
+    the fact row is reached through SQL. Listing the values lets search find the table
+    by an entity name and lets the model write WHERE site = '...' AND metric = '...'
+    with the real spellings instead of guessing them.
+    """
+    lines = []
+    for j, (c, t) in enumerate(zip(cols, types)):
+        if t != "TEXT":
+            continue
+        counts = collections.Counter(str(r[j]).strip()[:60] for r in rows if r[j] is not None and str(r[j]).strip())
+        if not counts or len(counts) > 50_000:
+            continue
+        if len(counts) <= max_list:
+            vals = sorted(counts)
+            lines.append("Column %s values (%d): %s" % (c, len(counts), "; ".join(vals)))
+        else:
+            vals = [v for v, _ in counts.most_common(top)]
+            lines.append("Column %s has %d distinct values; most common: %s" % (c, len(counts), "; ".join(vals)))
+    return "\n".join(lines)
+
+
 def load_table(ctx, file_id, name, stem, sheet, header, rows):
     """Create a real SQL table from header + rows and register it.  Returns number of chunks."""
     width = len(header)
@@ -439,9 +487,10 @@ def load_table(ctx, file_id, name, stem, sheet, header, rows):
     )
 
     loc = "sheet " + sheet if sheet else ""
-    card = "Table %s (from %s%s) has %d rows. Columns: %s.\nSample rows:\n%s" % (
+    card = "Table %s (from %s%s) has %d rows. Columns: %s.\n%s\nSample rows:\n%s" % (
         table, name, ", sheet " + sheet if sheet else "", len(rows),
         ", ".join("%s %s" % (c, t) for c, t in zip(cols, types)),
+        column_values(cols, types, rows),
         md_table(cols, rows[:3]))
     store.add_chunk(ctx.conn, file_id, loc, table, "schema", "%s › %s\n%s" % (name, loc or "table", card))
     ctx.p["chunks"] += 1
