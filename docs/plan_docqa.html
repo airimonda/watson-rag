@@ -1,0 +1,362 @@
+<title>Watson Document QA Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: single reading column (~72ch); tables and the diagram scroll inside their own boxes */
+:root{
+  --bg:#f6f7f9; --surface:#ffffff; --fg:#16191f; --muted:#5b6472; --line:#dde1e7;
+  --accent:#2f5bd3; --accent-soft:#e7edfb;
+  --ok:#1d7a4a; --ok-soft:#e3f3ea; --warn:#a35a00; --warn-soft:#fbefdc; --bad:#b3261e; --bad-soft:#fbe5e3;
+  --font-display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --font-body:"Inter",ui-sans-serif,system-ui,-apple-system,sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1217; --surface:#171b22; --fg:#e7eaf0; --muted:#9aa3b2; --line:#2a303a;
+  --accent:#86a6ff; --accent-soft:#1d2740;
+  --ok:#5fd08f; --ok-soft:#14291e; --warn:#f2b45a; --warn-soft:#2e2210; --bad:#ff8a80; --bad-soft:#331816;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1217; --surface:#171b22; --fg:#e7eaf0; --muted:#9aa3b2; --line:#2a303a;
+  --accent:#86a6ff; --accent-soft:#1d2740;
+  --ok:#5fd08f; --ok-soft:#14291e; --warn:#f2b45a; --warn-soft:#2e2210; --bad:#ff8a80; --bad-soft:#331816;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--font-body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:40px 80px}
+.wrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:44px}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0;line-height:1.2}
+h1{font-size:2.1rem;font-weight:700;letter-spacing:-.01em}
+h2{font-size:1.35rem;font-weight:600}
+h3{font-size:1.02rem;font-weight:600}
+p{margin:0;max-width:72ch}
+section{display:flex;flex-direction:column;gap:14px;min-width:0}
+.eyebrow{font:500 .72rem/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+header{display:flex;flex-direction:column;gap:12px}
+.meta{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;font:500 .75rem/1 var(--font-mono);padding:6px 9px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);white-space:nowrap}
+.pill.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.pill.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.pill.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+blockquote{margin:0;padding:12px 16px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0;max-width:72ch}
+code,.mono{font-family:var(--font-mono);font-size:.86em}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font:600 .74rem/1.3 var(--font-mono);letter-spacing:.04em;text-transform:uppercase;color:var(--muted);background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td.num{font-variant-numeric:tabular-nums;font-family:var(--font-mono);white-space:nowrap}
+td.gone{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--bad)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.box ul{margin:0;padding-left:18px}
+ul,ol{margin:0;padding-left:20px;max-width:72ch}
+li+li{margin-top:4px}
+.diagram{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto}
+.diagram svg{display:block;min-width:640px;width:100%;height:auto}
+.say{font-family:var(--font-mono);font-size:.85rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:pre-wrap;overflow-x:auto}
+.big{display:flex;flex-wrap:wrap;gap:12px}
+.big .box{flex:1 1 150px;align-items:flex-start}
+.big .n{font:700 2rem/1 var(--font-display);font-variant-numeric:tabular-nums}
+.big .l{font-size:.82rem;color:var(--muted)}
+.steps{counter-reset:s;list-style:none;padding:0;display:flex;flex-direction:column;gap:10px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:2.2rem 1fr auto;gap:10px;align-items:baseline;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0}
+.steps li::before{content:counter(s);font:600 .95rem var(--font-display);color:var(--accent)}
+.steps .t{font:500 .78rem var(--font-mono);color:var(--muted);white-space:nowrap}
+.steps .d{display:block;color:var(--muted);font-size:.86rem;margin-top:2px}
+.gate{color:var(--warn);font-weight:600}
+.rule{border:1px solid var(--accent);background:var(--accent-soft);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.8rem;color:var(--muted)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+@media (max-width:560px){h1{font-size:1.65rem}.steps li{grid-template-columns:1.8rem 1fr}.steps .t{grid-column:2}}
+</style>
+
+<div class="wrap">
+
+<header>
+  <span class="eyebrow">AI 231 · next ME · builds on ME3 “Watson”</span>
+  <h1>Watson Document QA Plan</h1>
+  <p>A voice assistant on a Raspberry Pi 4B (4 GB). It answers questions from an unseen zip of documents and adds web sources when the documents are not enough. The display shows the full answer; Watson speaks only the short part.</p>
+  <div class="meta">
+    <span class="pill ok">v3 · approved 2026-11-25</span>
+    <span class="pill">2026-11-25</span>
+    <span class="pill">v3: realtime ingest, display on Mac, cost cap</span>
+  </div>
+</header>
+
+<section>
+  <span class="eyebrow">The brief</span>
+  <blockquote>Basically the same as ME3. The only difference is it is going to base its answers on facts that can only be found in reference data or files. On the day of checking, you will be given a zip folder with documents of various forms (office, md, pdf, csv, etc). Your agent must be able to answer the query based on the facts stored in the documents. The answer may come from one or more documents plus other external sources such as the web.</blockquote>
+</section>
+
+<section>
+  <span class="eyebrow">Step 1 gate · measured on the Pi 2026-11-26</span>
+  <h2>Kokoro fails the gate; Whisper passes only with a smaller window</h2>
+  <p><span class="pill ok">Decided: Piper lessac-medium + whisper tiny.en q5_1</span></p>
+  <p>Pi 4B, 4 threads, ME3 services stopped, 1.5 GHz with no throttling, 56–72 °C. Whisper was tested on 8 spoken questions (macOS voices, ~3 s each), scoring word error rate (WER). TTS was tested on 3 reply lengths. Raw data: <code>results/pi_speech_gate/</code>.</p>
+  <div class="scroll"><table>
+    <tr><th>Speech in</th><th>Latency, median</th><th>WER</th><th>Verdict</th></tr>
+    <tr><td>whisper tiny.en q5_1, default 30 s window</td><td class="num">3.70 s</td><td class="num">11.8 %</td><td><span class="pill bad">too slow</span></td></tr>
+    <tr><td>whisper base.en q5_1, default 30 s window</td><td class="num">8.73 s</td><td class="num">7.9 %</td><td><span class="pill bad">too slow</span></td></tr>
+    <tr><td>whisper small.en q5_1, default 30 s window</td><td class="num">31.5 s</td><td class="num">5.3 %</td><td><span class="pill bad">too slow</span></td></tr>
+    <tr><td><strong>whisper tiny.en q5_1, audio_ctx 384</strong> (window 7.7 s)</td><td class="num">0.85 s</td><td class="num">13.2 %</td><td><span class="pill ok">meets 1.0 s</span></td></tr>
+    <tr><td>whisper base.en q5_1, audio_ctx 384</td><td class="num">1.86 s</td><td class="num">9.2 %</td><td><span class="pill warn">more accurate, slower</span></td></tr>
+    <tr><td>whisper tiny.en q5_1, audio_ctx 256</td><td class="num">0.60 s</td><td class="num">30.3 %</td><td><span class="pill bad">repeats itself</span></td></tr>
+  </table></div>
+  <div class="scroll"><table>
+    <tr><th>Speech out</th><th>5 words</th><th>12 words</th><th>Speed vs real time</th><th>RAM</th><th>Verdict</th></tr>
+    <tr><td>Kokoro int8</td><td class="num">4.55 s</td><td class="num">10.9 s</td><td class="num">2.6–3.5× slower</td><td class="num">569 MB</td><td><span class="pill bad">fails</span></td></tr>
+    <tr><td>Kokoro fp32</td><td class="num">5.52 s</td><td class="num">13.0 s</td><td class="num">3.2–4.3× slower</td><td class="num">857 MB</td><td><span class="pill bad">fails</span></td></tr>
+    <tr><td><strong>Piper lessac-medium</strong></td><td class="num">0.40 s</td><td class="num">1.12 s</td><td class="num">3× faster</td><td class="num">260 MB</td><td><span class="pill ok">passes</span></td></tr>
+    <tr><td>Piper lessac-low</td><td class="num">0.32 s</td><td class="num">0.89 s</td><td class="num">4× faster</td><td class="num">251 MB</td><td><span class="pill ok">passes, lower quality</span></td></tr>
+    <tr><td>Piper amy-medium</td><td class="num">0.64 s</td><td class="num">1.41 s</td><td class="num">3× faster</td><td class="num">253 MB</td><td><span class="pill ok">passes</span></td></tr>
+  </table></div>
+  <p>Notes: <code>audio_ctx</code> caps how much audio Whisper can hear (384 = 7.7 s), so the harness sets it per question from the clip length. Both Whisper sizes misheard local names (“Visayas” became “Visas”). The listed fix is a Whisper prompt built from names found in the documents at ingest. Earlier 83 °C throttling did not come back after the reboot.</p>
+</section>
+
+<section>
+  <span class="eyebrow">Design rule</span>
+  <div class="rule">
+    <h2>Few moving parts. Optimize only what measures slow.</h2>
+    <p>Build the simplest version first. Time each stage on the Pi. Then optimize only a stage that misses its target, using the options listed for that stage below. No optimization goes in before a measurement asks for it.</p>
+  </div>
+  <div class="big">
+    <div class="box"><span class="n">1</span><span class="l">process on the Pi (voice, harness, display server)</span></div>
+    <div class="box"><span class="n">1</span><span class="l">file holds all document knowledge (SQLite)</span></div>
+    <div class="box"><span class="n">1</span><span class="l">cloud model for answers, images and web</span></div>
+    <div class="box"><span class="n">1</span><span class="l">agent loop, no separate “deep” mode</span></div>
+  </div>
+</section>
+
+<section>
+  <span class="eyebrow">What v2 removed</span>
+  <h2>Moving parts, v1 to v2</h2>
+  <div class="scroll"><table>
+    <tr><th>Job</th><th>v1 plan</th><th>v2 plan</th><th>Why</th></tr>
+    <tr><td>Document store</td><td class="gone">FTS5 + usearch + DuckDB</td><td>One SQLite file: FTS5 for text, plain tables for csv/xlsx</td><td>One file to build, copy and inspect</td></tr>
+    <tr><td>Semantic search</td><td class="gone">Model2Vec embeddings</td><td>BM25 only. The LLM writes 2–3 keyword queries per question</td><td>Add vectors (sqlite-vec, same file) only if the eval shows misses</td></tr>
+    <tr><td>Parsers</td><td class="gone">6 libraries + LibreOffice</td><td>MarkItDown for office, text and data files. PyMuPDF for PDFs and images</td><td>Two libraries cover every format</td></tr>
+    <tr><td>Vision</td><td class="gone">separate vision model</td><td>The same multimodal model as the talker</td><td>One model, one key, one probe</td></tr>
+    <tr><td>Web</td><td class="gone">Brave/Tavily API + page fetcher</td><td>OpenRouter web plugin on the same API call</td><td>No second service. Verify cost and speed in the probe</td></tr>
+    <tr><td>Agent</td><td class="gone">fast path + deep path</td><td>One loop with a round cap and a time cap</td><td>Deep research is the same loop running longer</td></tr>
+    <tr><td>Speech</td><td class="gone">Kokoro + Piper fallback</td><td>Kokoro only</td><td>Fallback only if the day-1 gate fails</td></tr>
+    <tr><td>Display</td><td class="gone">separate UI service</td><td>aiohttp route inside the main process</td><td>One process to start and restart</td></tr>
+    <tr><td>Speed tricks</td><td class="gone">web prefetch, incremental ASR, pre-rendered prompts</td><td>Kept on a list, applied only when measured slow</td><td>Measure first</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <span class="eyebrow">Architecture</span>
+  <h2>One question, end to end</h2>
+  <div class="diagram">
+    <svg viewBox="0 0 860 330" role="img" aria-label="Pipeline: microphone, VAD, Whisper, harness with SQLite and one cloud model, then display and Kokoro speech">
+      <style>
+        .n{fill:var(--surface);stroke:var(--line);stroke-width:1.2}
+        .np{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.2}
+        .nc{fill:var(--warn-soft);stroke:var(--warn);stroke-width:1.2}
+        .tl{fill:var(--fg);font:600 13px var(--font-body)}
+        .ts{fill:var(--muted);font:11px var(--font-mono)}
+        .ar{stroke:var(--muted);stroke-width:1.4;fill:none}
+        .ah{fill:var(--muted)}
+        .zone{fill:none;stroke:var(--line);stroke-dasharray:4 4}
+        .zl{fill:var(--muted);font:600 11px var(--font-mono);letter-spacing:.06em}
+      </style>
+      <rect class="zone" x="8" y="8" width="636" height="314" rx="12"/>
+      <text class="zl" x="22" y="28">RASPBERRY PI 4B · ONE PROCESS</text>
+      <rect class="zone" x="660" y="8" width="192" height="314" rx="12"/>
+      <text class="zl" x="674" y="28">CLOUD · ONE API</text>
+
+      <rect class="n" x="24" y="46" width="130" height="54" rx="8"/><text class="tl" x="36" y="68">Mic + AEC</text><text class="ts" x="36" y="86">PipeWire</text>
+      <rect class="n" x="180" y="46" width="130" height="54" rx="8"/><text class="tl" x="192" y="68">Silero VAD</text><text class="ts" x="192" y="86">barge-in, gate</text>
+      <rect class="n" x="336" y="46" width="140" height="54" rx="8"/><text class="tl" x="348" y="68">Whisper</text><text class="ts" x="348" y="86">whisper.cpp</text>
+      <path class="ar" d="M154 73h22"/><path class="ah" d="M176 69l6 4-6 4z"/>
+      <path class="ar" d="M310 73h22"/><path class="ah" d="M332 69l6 4-6 4z"/>
+
+      <rect class="np" x="24" y="132" width="452" height="96" rx="10"/>
+      <text class="tl" x="40" y="156">Harness loop (own code)</text>
+      <text class="ts" x="40" y="178">search docs → LLM → tools? → repeat (cap 4 rounds, 30 s)</text>
+      <text class="ts" x="40" y="196">output: SAY (spoken) + SHOW (display)</text>
+      <text class="ts" x="40" y="214">barge-in cancels the loop</text>
+      <path class="ar" d="M406 100v28"/><path class="ah" d="M402 128l4 6 4-6z"/>
+
+      <rect class="n" x="500" y="132" width="130" height="96" rx="8"/><text class="tl" x="512" y="156">docs.sqlite</text><text class="ts" x="512" y="176">FTS5 chunks</text><text class="ts" x="512" y="192">csv/xlsx tables</text><text class="ts" x="512" y="208">image crops</text>
+      <path class="ar" d="M476 180h20"/><path class="ah" d="M496 176l6 4-6 4z"/>
+
+      <rect class="nc" x="676" y="132" width="160" height="96" rx="8"/><text class="tl" x="688" y="156">One LLM</text><text class="ts" x="688" y="176">OpenRouter</text><text class="ts" x="688" y="192">text + images</text><text class="ts" x="688" y="208">+ web plugin</text>
+      <path class="ar" d="M476 150 C560 110 610 110 672 150"/><path class="ah" d="M670 145l7 6-9 2z"/>
+
+      <rect class="n" x="24" y="256" width="200" height="54" rx="8"/><text class="tl" x="36" y="278">Display (SHOW)</text><text class="ts" x="36" y="296">served to Mac browser</text>
+      <rect class="n" x="250" y="256" width="200" height="54" rx="8"/><text class="tl" x="262" y="278">Kokoro (SAY)</text><text class="ts" x="262" y="296">one short sentence</text>
+      <path class="ar" d="M124 228v24"/><path class="ah" d="M120 252l4 6 4-6z"/>
+      <path class="ar" d="M350 228v24"/><path class="ah" d="M346 252l4 6 4-6z"/>
+    </svg>
+  </div>
+  <div class="legend"><span><i class="sw" style="background:var(--accent-soft);border:1px solid var(--accent)"></i>new code</span><span><i class="sw" style="background:var(--warn-soft);border:1px solid var(--warn)"></i>the only cloud call</span><span><i class="sw" style="background:var(--surface);border:1px solid var(--line)"></i>kept from ME3 or on-device library</span></div>
+</section>
+
+<section>
+  <span class="eyebrow">Decisions you made</span>
+  <div class="scroll"><table>
+    <tr><th>Topic</th><th>Decision</th></tr>
+    <tr><td>Scope</td><td>Information retrieval only. All smart-home features are removed</td></tr>
+    <tr><td>Speech in</td><td>On-device Whisper <code>tiny.en</code> q5_1 (whisper.cpp), <code>audio_ctx</code> sized per question, plus a document-names prompt. Move to <code>base.en</code> only if the eval shows misheard questions (approved 2026-11-26)</td></tr>
+    <tr><td>Speech out</td><td>On-device Piper <code>en_US-lessac-medium</code>. Kokoro failed the gate (approved 2026-11-26)</td></tr>
+    <tr><td>Answer delivery</td><td>Display first. Watson speaks only what is needed</td></tr>
+    <tr><td>Agent</td><td>Pipecat for audio only; our own harness for agent logic</td></tr>
+    <tr><td>LLM</td><td>Cloud via OpenRouter, picked by a probe</td></tr>
+    <tr><td>Hardware</td><td>Raspberry Pi 4 Model B, 4 GB RAM</td></tr>
+    <tr><td>Demo day</td><td>Everything happens live: the zip arrives, ingestion runs, questions follow</td></tr>
+    <tr><td>Display</td><td>The Pi serves the page; the Mac shows it in a browser over Tailscale. No browser runs on the Pi</td></tr>
+    <tr><td>Web</td><td>OpenRouter web plugin is the only web source</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <span class="eyebrow">Ingestion · demo day</span>
+  <h2><code>watson ingest demo.zip</code> builds one SQLite file</h2>
+  <div class="scroll"><table>
+    <tr><th>Input</th><th>Handled by</th><th>Stored as</th></tr>
+    <tr><td>docx, pptx, xlsx, csv, html, md, txt, json</td><td>MarkItDown (converts to markdown, keeps tables)</td><td>Text chunks; csv/xlsx also become real SQLite tables</td></tr>
+    <tr><td>pdf</td><td>PyMuPDF: text per page, page images</td><td>Text chunks; pages with figures or little text go to the vision queue</td></tr>
+    <tr><td>Images, plus figures inside documents</td><td>Vision queue → the same LLM</td><td>A caption chunk (description, chart data as a table, diagram links) and the crop</td></tr>
+    <tr><td>Old doc/ppt/xls, nested zip</td><td>LibreOffice convert / recursive unzip, only if present</td><td>As above</td></tr>
+  </table></div>
+  <ul>
+    <li>Chunks are about 400 tokens and start with <code>file › heading</code>, so every answer can be cited.</li>
+    <li>The vision queue skips small and repeated images (logos, icons), which keeps cost and time down.</li>
+  </ul>
+  <h3>Live on demo day: answer while ingesting</h3>
+  <div class="scroll"><table>
+    <tr><th>Time after the zip arrives</th><th>What works</th></tr>
+    <tr><td class="num">0–1 min</td><td>Unzip and file inventory. The display shows file counts by type</td></tr>
+    <tr><td class="num">≤5 min (target)</td><td>All text and tables searchable. Watson can answer most questions from here</td></tr>
+    <tr><td class="num">≤15 min (target)</td><td>All figure captions in. Charts, diagrams and scans are searchable</td></tr>
+  </table></div>
+  <p>Gap cover, using no extra part: until a page has its caption, a search hit on that page sends the page image itself to the model along with the question. The same model reads the chart at question time. Questions asked in the first minutes cost a bit more, but they still get answered.</p>
+  <p>The display shows a live ingestion bar (files, pages, captions), so the checker sees progress.</p>
+</section>
+
+<section>
+  <span class="eyebrow">Harness</span>
+  <h2>One loop, three tools</h2>
+  <div class="scroll"><table>
+    <tr><th>Tool</th><th>Does</th></tr>
+    <tr><td><code>search_docs(queries[])</code></td><td>BM25 over all chunks with 2–3 queries at once. Returns the top chunks with their citations</td></tr>
+    <tr><td><code>sql(query)</code></td><td>Read-only SQL over the csv/xlsx tables, for number questions</td></tr>
+    <tr><td><code>web(query)</code></td><td>Calls the same model with the OpenRouter web plugin. Returns a sourced summary</td></tr>
+  </table></div>
+  <ol>
+    <li>Before the first LLM call, search with the question itself and put the top 8 chunks (plus 1–2 relevant image crops) in the prompt.</li>
+    <li>The LLM answers, or calls tools. Several tool calls run in parallel.</li>
+    <li>Repeat until it answers. Caps: 4 rounds and 30 s, then it answers with what it has.</li>
+    <li>If the loop goes past round 1, Watson says “Let me check.” and the display shows each step.</li>
+  </ol>
+  <p>Grounding rules in the prompt: documents first, and every fact carries a citation. Web facts are labelled “from the web”. If nothing is found, Watson says so and does not guess.</p>
+</section>
+
+<section>
+  <span class="eyebrow">Speak vs show</span>
+  <div class="say">SAY: The board approved 52 million pesos for the Davao warehouse. Details are on the screen.
+SHOW:
+**PHP 52 million**, approved for the Davao warehouse expansion; construction starts Q3 2025. [board_minutes_march.docx p.2]</div>
+  <p><code>SAY</code> is at most about 20 words: the answer itself, never a table or list read aloud. <code>SHOW</code> is markdown for the display and streams in while Watson speaks.</p>
+</section>
+
+<section>
+  <span class="eyebrow">Measure, then optimize</span>
+  <h2>Targets, and what to do only if a stage misses</h2>
+  <div class="scroll"><table>
+    <tr><th>Stage</th><th>Target</th><th>Status</th><th>Optimization, only if it misses</th></tr>
+    <tr><td>Endpoint (VAD)</td><td class="num">0.6 s</td><td><span class="pill ok">ME3 measured</span></td><td>Tune the silence length (sweep script exists)</td></tr>
+    <tr><td>Whisper</td><td class="num">≤1.0 s</td><td><span class="pill warn">gate, day 1</span></td><td>tiny.en; q5 quantization; transcribe while the user talks</td></tr>
+    <tr><td>Doc search</td><td class="num">≤0.1 s</td><td><span class="pill warn">expected</span></td><td>Unlikely to be needed</td></tr>
+    <tr><td>LLM first token</td><td class="num">≤0.9 s</td><td><span class="pill ok">probe: 0.59 s best</span></td><td>Pick a faster model; shorter prompt; pin the fastest provider</td></tr>
+    <tr><td>Answer on display</td><td class="num">≤2.5 s</td><td><span class="pill warn">sum</span></td><td>Follows from the stages above</td></tr>
+    <tr><td>Kokoro first audio</td><td class="num">≤1.0 s</td><td><span class="pill bad">gate, day 1 · biggest risk</span></td><td>Shorter SAY; synthesize the first clause alone; pre-render fixed phrases; Piper</td></tr>
+    <tr><td>Ingest 1 GB</td><td class="num">≤20 min</td><td><span class="pill warn">rehearsal</span></td><td>More parallel vision calls; stricter image skip rules</td></tr>
+    <tr><td>Answer accuracy</td><td class="num">≥85 %</td><td><span class="pill warn">eval set</span></td><td>Add vectors (sqlite-vec); larger chunks; stronger model for multi-round turns</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <span class="eyebrow">LLM probe · round 1 (partial)</span>
+  <p>RAG-shaped prompt, 3 cases (answer in docs; needs 2 excerpts plus arithmetic; not in docs, so it must call web). 2 runs each, called from the Mac. Script: <code>bench/llm_probe.py</code>.</p>
+  <div class="scroll"><table>
+    <tr><th>Model</th><th>Pass</th><th>First token, median</th><th>Images</th></tr>
+    <tr><td>minimax/minimax-m3.1-flash</td><td><span class="pill ok">6/6</span></td><td class="num">0.59 s</td><td>yes</td></tr>
+    <tr><td>google/gemini-3.5-flash-lite</td><td><span class="pill ok">6/6</span></td><td class="num">0.76 s</td><td>yes</td></tr>
+    <tr><td>qwen/qwen3-30b-a3b-instruct-2507</td><td><span class="pill ok">6/6</span></td><td class="num">0.86 s</td><td>no</td></tr>
+    <tr><td>meta-llama/llama-4-scout</td><td><span class="pill ok">6/6</span></td><td class="num">0.93 s</td><td>yes</td></tr>
+    <tr><td>google/gemini-2.5-flash-lite</td><td><span class="pill bad">2/6</span></td><td class="num">0.64 s</td><td>yes</td></tr>
+    <tr><td>9 others incl. glm-5.3-flash (ME3) and claude-haiku-5.5</td><td><span class="pill warn">not run</span></td><td colspan="2">intermittent OpenRouter <code>HTTP 400</code> relay error; rerun with retry</td></tr>
+  </table></div>
+  <p>One model must do text, images and the web plugin, so text-only models drop out. Round 2 runs from the Pi with 20 cases, a chart-reading test, SAY/SHOW format checks and the web plugin.</p>
+</section>
+
+<section>
+  <span class="eyebrow">Memory budget · 4 GB</span>
+  <div class="scroll"><table>
+    <tr><th>Part</th><th>RAM (estimate)</th></tr>
+    <tr><td>OS, PipeWire with echo cancel</td><td class="num">~500 MB</td></tr>
+    <tr><td>Watson process: Pipecat, Silero, resemblyzer, harness, SQLite</td><td class="num">~400 MB</td></tr>
+    <tr><td>whisper.cpp base.en</td><td class="num">~200 MB</td></tr>
+    <tr><td>Kokoro-82M ONNX</td><td class="num">~350 MB</td></tr>
+    <tr><td>Display browser</td><td class="num">0 MB (runs on the Mac)</td></tr>
+    <tr><td><strong>Total</strong></td><td class="num"><strong>~1.5 GB</strong> (about 2.5 GB headroom for ingestion)</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <span class="eyebrow">Removed from the ME3 repo</span>
+  <p><code>home.py</code>, Spotify scripts and units, <code>tasks.py</code>, <code>tasks_mcp.py</code>, <code>mcp_client.py</code>, the pi.dev sandbox, Deepgram paths, <code>server.py</code> (Mac fallback), <code>mac_show.py</code>, <code>legacy/</code>. ME3 keeps working as a git tag.</p>
+</section>
+
+<section>
+  <span class="eyebrow">Build order</span>
+  <h2>Steps, gate first</h2>
+  <ol class="steps">
+    <li><div><strong>Time Whisper and Kokoro on the Pi</strong><span class="d"><span class="gate">Gate:</span> picks the Whisper size and SAY length. If Kokoro misses badly, decide on Piper here</span></div><span class="t">half a day</span></li>
+    <li><div><strong>Strip ME3 down</strong><span class="d">Delete the parts listed above; barge-in and gate tests still pass</span></div><span class="t">2 h</span></li>
+    <li><div><strong>Fake demo zip + 60-question eval set</strong><span class="d">Every format, a scanned PDF, charts, xlsx; single-doc, cross-doc, table, chart, web and not-in-docs questions</span></div><span class="t">1 day</span></li>
+    <li><div><strong><code>watson ingest</code></strong><span class="d">MarkItDown + PyMuPDF + vision queue into docs.sqlite</span></div><span class="t">1.5 days</span></li>
+    <li><div><strong>Harness loop + 3 tools, text CLI</strong><span class="d">Scored on the eval set</span></div><span class="t">1 day</span></li>
+    <li><div><strong>Probe round 2, pick the one model</strong><span class="d">From the Pi: speed, accuracy, images, web plugin</span></div><span class="t">half a day</span></li>
+    <li><div><strong>Wire into Pipecat + display route</strong><span class="d">Whisper in, Kokoro out, barge-in cancels the loop</span></div><span class="t">1 day</span></li>
+    <li><div><strong>Rehearsal, then optimize the misses</strong><span class="d">Unseen zip, 20 spoken questions; apply only the optimizations the table above calls for</span></div><span class="t">1 day</span></li>
+  </ol>
+  <p class="mono" style="color:var(--muted)">Total ≈ 7 working days.</p>
+</section>
+
+<section>
+  <span class="eyebrow">Display on the Mac</span>
+  <h2>Pi hosts, Mac shows</h2>
+  <p>Yes, this works, and ME3 already did it with <code>ui_server.py</code> on port 8301. The Watson process serves the display page and pushes updates over a WebSocket. The Mac only runs a browser. Audio stays on the Pi’s mic and speaker.</p>
+  <div class="scroll"><table>
+    <tr><th>Option</th><th>Mac command or URL</th><th>Use when</th></tr>
+    <tr><td>Tailscale (default)</td><td><code>http://100.75.251.43:8301</code></td><td>Always works, even on networks that block device-to-device traffic</td></tr>
+    <tr><td>SSH tunnel</td><td><code>ssh -N -L 8301:localhost:8301 abnunez@100.75.251.43</code>, then <code>http://localhost:8301</code></td><td>The port stays closed to everyone else</td></tr>
+    <tr><td>Same Wi-Fi or phone hotspot</td><td><code>http://watsonpi.local:8301</code></td><td>Backup if Tailscale is down; your home router blocks this</td></tr>
+  </table></div>
+  <p>Demo-day check: join both devices to your phone hotspot, open the URL, and press Cmd+Ctrl+F for full screen.</p>
+</section>
+
+<section>
+  <span class="eyebrow">Cost</span>
+  <h2>A few cents per question; captions cost the most</h2>
+  <div class="scroll"><table>
+    <tr><th>Item</th><th>minimax-m3.1-flash</th><th>gemini-3.5-flash-lite</th></tr>
+    <tr><td>One image caption (~1.5k tokens in, ~250 out)</td><td class="num">~$0.0002</td><td class="num">~$0.001</td></tr>
+    <tr><td>One 1 GB zip, 2,000–5,000 figures</td><td class="num">~$0.40–1.00</td><td class="num">~$2–5</td></tr>
+    <tr><td>One question (~5k token prompt)</td><td class="num">&lt;$0.001</td><td class="num">~$0.002</td></tr>
+    <tr><td>One web plugin search (to verify in probe)</td><td class="num" colspan="2">~$0.02</td></tr>
+    <tr><td>Whole project: ~10 rehearsals + eval runs + demo</td><td class="num">~$5–10</td><td class="num">~$20–50</td></tr>
+  </table></div>
+  <p>Prices are from OpenRouter’s model list today; figure counts are a guess until the fake zip is built. Recommendation: set a <strong>$25 credit limit</strong> on a separate OpenRouter key for this project, plus a hard cap of 5,000 captions per ingest. Then a runaway loop cannot cost more than that.</p>
+</section>
+
+<section>
+  <span class="eyebrow">Budget</span>
+  <p>Approved: a separate OpenRouter key with a <strong>$25 credit limit</strong>, and at most 5,000 captions per ingest.</p>
+</section>
+
+</div>

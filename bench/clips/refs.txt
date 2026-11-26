@@ -1,0 +1,8 @@
+c1.wav|How much did the board approve for the Davao warehouse expansion?
+c2.wav|What was the total revenue of Visayas and Mindanao in fiscal year twenty twenty five?
+c3.wav|Which supplier has the shortest lead time?
+c4.wav|Summarize the main findings of the annual report.
+c5.wav|What does the chart on slide seven show about headcount?
+c6.wav|Is remote work allowed, and how many days per week?
+c7.wav|Compare the Batangas plant with the Cebu office.
+c8.wav|What is the current population of Iceland?

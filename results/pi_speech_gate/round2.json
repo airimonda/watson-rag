@@ -1,0 +1,140 @@
+[
+  {
+    "kind": "whisper",
+    "model": "ggml-tiny.en-q5_1.bin",
+    "audio_ctx": 256,
+    "latency_median": 0.601,
+    "latency_max": 5.611,
+    "wer": 0.303,
+    "sample_hyp": "What was the total revenue of this Aisind Mandano in fiscal year 2025? What was the total revenue of this Aisind Mandano in fiscal year 2025?",
+    "temp": "temp=56.4'C"
+  },
+  {
+    "kind": "whisper",
+    "model": "ggml-tiny.en-q5_1.bin",
+    "audio_ctx": 384,
+    "latency_median": 0.852,
+    "latency_max": 0.899,
+    "wer": 0.132,
+    "sample_hyp": "What was the total revenue of this AS and Mandano in fiscal year 2025?",
+    "temp": "temp=58.4'C"
+  },
+  {
+    "kind": "whisper",
+    "model": "ggml-tiny.en-q5_1.bin",
+    "audio_ctx": 512,
+    "latency_median": 1.041,
+    "latency_max": 1.164,
+    "wer": 0.132,
+    "sample_hyp": "What was the total revenue of this Ais and Mindano in fiscal year 2025?",
+    "temp": "temp=59.9'C"
+  },
+  {
+    "kind": "whisper",
+    "model": "ggml-base.en-q5_1.bin",
+    "audio_ctx": 256,
+    "latency_median": 1.255,
+    "latency_max": 5.569,
+    "wer": 0.118,
+    "sample_hyp": "What was the total revenue of Visas and Mindano in fiscal year 2025?",
+    "temp": "temp=61.3'C"
+  },
+  {
+    "kind": "whisper",
+    "model": "ggml-base.en-q5_1.bin",
+    "audio_ctx": 384,
+    "latency_median": 1.863,
+    "latency_max": 1.953,
+    "wer": 0.092,
+    "sample_hyp": "What was the total revenue of Visas and Mindanao in fiscal year 2025?",
+    "temp": "temp=62.8'C"
+  },
+  {
+    "kind": "whisper",
+    "model": "ggml-base.en-q5_1.bin",
+    "audio_ctx": 512,
+    "latency_median": 2.463,
+    "latency_max": 2.612,
+    "wer": 0.105,
+    "sample_hyp": "What was the total revenue of Visas and Mindano in fiscal year 2025?",
+    "temp": "temp=64.2'C"
+  },
+  {
+    "kind": "piper",
+    "voice": "en_US-lessac-low",
+    "rss_mb": 251,
+    "texts": {
+      "clause_5w": {
+        "synth_s": 0.32,
+        "first_chunk_s": 0.32,
+        "audio_s": 1.3,
+        "rtf": 0.25
+      },
+      "say_12w": {
+        "synth_s": 0.89,
+        "first_chunk_s": 0.89,
+        "audio_s": 3.66,
+        "rtf": 0.24
+      },
+      "say_20w": {
+        "synth_s": 1.78,
+        "first_chunk_s": 0.89,
+        "audio_s": 7.36,
+        "rtf": 0.24
+      }
+    },
+    "temp": "temp=65.7'C"
+  },
+  {
+    "kind": "piper",
+    "voice": "en_US-lessac-medium",
+    "rss_mb": 260,
+    "texts": {
+      "clause_5w": {
+        "synth_s": 0.4,
+        "first_chunk_s": 0.4,
+        "audio_s": 1.22,
+        "rtf": 0.33
+      },
+      "say_12w": {
+        "synth_s": 1.12,
+        "first_chunk_s": 1.12,
+        "audio_s": 3.46,
+        "rtf": 0.32
+      },
+      "say_20w": {
+        "synth_s": 2.39,
+        "first_chunk_s": 1.26,
+        "audio_s": 6.99,
+        "rtf": 0.34
+      }
+    },
+    "temp": "temp=63.7'C"
+  },
+  {
+    "kind": "piper",
+    "voice": "en_US-amy-medium",
+    "rss_mb": 253,
+    "texts": {
+      "clause_5w": {
+        "synth_s": 0.64,
+        "first_chunk_s": 0.64,
+        "audio_s": 2.1,
+        "rtf": 0.3
+      },
+      "say_12w": {
+        "synth_s": 1.41,
+        "first_chunk_s": 1.41,
+        "audio_s": 4.59,
+        "rtf": 0.31
+      },
+      "say_20w": {
+        "synth_s": 2.89,
+        "first_chunk_s": 1.41,
+        "audio_s": 9.39,
+        "rtf": 0.31
+      }
+    },
+    "temp": "temp=65.7'C"
+  }
+]

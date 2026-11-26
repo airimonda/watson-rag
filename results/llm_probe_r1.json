@@ -1,0 +1,770 @@
+{
+  "summary": [
+    {
+      "model": "minimax/minimax-m3.1-flash",
+      "pass": "6/6",
+      "ttft_median": 0.59,
+      "ttft_max": 1.18,
+      "total_median": 0.66,
+      "errors": 0,
+      "fails": []
+    },
+    {
+      "model": "google/gemini-3.5-flash-lite",
+      "pass": "6/6",
+      "ttft_median": 0.76,
+      "ttft_max": 1.14,
+      "total_median": 0.9,
+      "errors": 0,
+      "fails": []
+    },
+    {
+      "model": "qwen/qwen3-30b-a3b-instruct-2507",
+      "pass": "6/6",
+      "ttft_median": 0.86,
+      "ttft_max": 1.47,
+      "total_median": 1.79,
+      "errors": 0,
+      "fails": []
+    },
+    {
+      "model": "meta-llama/llama-4-scout",
+      "pass": "6/6",
+      "ttft_median": 0.93,
+      "ttft_max": 2.99,
+      "total_median": 1.29,
+      "errors": 0,
+      "fails": []
+    },
+    {
+      "model": "google/gemini-2.5-flash-lite",
+      "pass": "2/6",
+      "ttft_median": 0.64,
+      "ttft_max": 0.97,
+      "total_median": 0.67,
+      "errors": 0,
+      "fails": [
+        "combine: tool",
+        "not_docs: I am sorry, I cannot answer this question as the provided documents do not contain informa",
+        "combine: tool"
+      ]
+    },
+    {
+      "model": "z-ai/glm-5.3-flash",
+      "pass": "0/6",
+      "ttft_median": null,
+      "ttft_max": null,
+      "total_median": null,
+      "errors": 6,
+      "fails": [
+        "in_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "combine: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "not_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}"
+      ]
+    },
+    {
+      "model": "anthropic/claude-haiku-5.5",
+      "pass": "0/6",
+      "ttft_median": null,
+      "ttft_max": null,
+      "total_median": null,
+      "errors": 6,
+      "fails": [
+        "in_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "combine: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "not_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}"
+      ]
+    },
+    {
+      "model": "google/gemini-3.1-flash-lite",
+      "pass": "0/6",
+      "ttft_median": null,
+      "ttft_max": null,
+      "total_median": null,
+      "errors": 6,
+      "fails": [
+        "in_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "combine: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "not_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}"
+      ]
+    },
+    {
+      "model": "openai/gpt-4.1-nano",
+      "pass": "0/6",
+      "ttft_median": null,
+      "ttft_max": null,
+      "total_median": null,
+      "errors": 6,
+      "fails": [
+        "in_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "combine: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "not_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}"
+      ]
+    },
+    {
+      "model": "openai/gpt-4o-mini",
+      "pass": "0/6",
+      "ttft_median": null,
+      "ttft_max": null,
+      "total_median": null,
+      "errors": 6,
+      "fails": [
+        "in_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "combine: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "not_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}"
+      ]
+    },
+    {
+      "model": "openai/gpt-5-nano",
+      "pass": "0/6",
+      "ttft_median": null,
+      "ttft_max": null,
+      "total_median": null,
+      "errors": 6,
+      "fails": [
+        "in_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "combine: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "not_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}"
+      ]
+    },
+    {
+      "model": "openai/gpt-oss-120b",
+      "pass": "0/6",
+      "ttft_median": null,
+      "ttft_max": null,
+      "total_median": null,
+      "errors": 6,
+      "fails": [
+        "in_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "combine: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "not_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}"
+      ]
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash",
+      "pass": "0/6",
+      "ttft_median": null,
+      "ttft_max": null,
+      "total_median": null,
+      "errors": 6,
+      "fails": [
+        "in_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "combine: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "not_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}"
+      ]
+    },
+    {
+      "model": "mistralai/ministral-8b-2512",
+      "pass": "0/6",
+      "ttft_median": null,
+      "ttft_max": null,
+      "total_median": null,
+      "errors": 6,
+      "fails": [
+        "in_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "combine: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "not_docs: HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}"
+      ]
+    }
+  ],
+  "raw": {
+    "z-ai/glm-5.3-flash": [
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      }
+    ],
+    "anthropic/claude-haiku-5.5": [
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      }
+    ],
+    "google/gemini-3.5-flash-lite": [
+      {
+        "ttft": 1.1361915419984143,
+        "total": 1.3048905420000665,
+        "text": "The board approved a budget of PHP 52 million for the Davao warehouse expansion [board_minutes_march.docx p.2].",
+        "tool": false,
+        "prompt_tokens": 1009,
+        "cost": 0.0003727,
+        "case": "in_docs",
+        "ok": true
+      },
+      {
+        "ttft": 0.7063565840071533,
+        "total": 0.8736464169924147,
+        "text": "The total revenue for Visayas and Mindanao together in FY2025 was 1,003 million PHP [annual_report_2025.pdf p.14].",
+        "tool": false,
+        "prompt_tokens": 1016,
+        "cost": 0.0004048,
+        "case": "combine",
+        "ok": true
+      },
+      {
+        "ttft": 0.7424162499955855,
+        "total": 0.8587196670123376,
+        "text": "",
+        "tool": true,
+        "prompt_tokens": 1006,
+        "cost": 0.0003493,
+        "case": "not_docs",
+        "ok": true
+      },
+      {
+        "ttft": 0.783562583004823,
+        "total": 0.9275182079873048,
+        "text": "The board approved a budget of PHP 52 million for the Davao warehouse expansion [board_minutes_march.docx p.2].",
+        "tool": false,
+        "prompt_tokens": 1009,
+        "cost": 0.0003727,
+        "case": "in_docs",
+        "ok": true
+      },
+      {
+        "ttft": 0.7919940410065465,
+        "total": 0.9933548749831971,
+        "text": "The total revenue of Visayas and Mindanao together in FY2025 was PHP 1,003 million [annual_report_2025.pdf p.14].",
+        "tool": false,
+        "prompt_tokens": 1016,
+        "cost": 0.0004048,
+        "case": "combine",
+        "ok": true
+      },
+      {
+        "ttft": 0.7193347499996889,
+        "total": 0.8644380840123631,
+        "text": "",
+        "tool": true,
+        "prompt_tokens": 1006,
+        "cost": 0.0003493,
+        "case": "not_docs",
+        "ok": true
+      }
+    ],
+    "google/gemini-3.1-flash-lite": [
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      }
+    ],
+    "google/gemini-2.5-flash-lite": [
+      {
+        "ttft": 0.9696040409908164,
+        "total": 1.0211069579818286,
+        "text": "The board approved PHP 52 million for the Davao warehouse expansion [board_minutes_march.docx p.2].",
+        "tool": false,
+        "prompt_tokens": 1026,
+        "cost": 0.0001122,
+        "case": "in_docs",
+        "ok": true
+      },
+      {
+        "ttft": 0.6754429999855347,
+        "total": 0.687744416994974,
+        "text": "",
+        "tool": true,
+        "prompt_tokens": 1033,
+        "cost": 0.0001145,
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "ttft": 0.592837292002514,
+        "total": 0.6117092499916907,
+        "text": "I am sorry, I cannot answer this question as the provided documents do not contain information about the population of Iceland.",
+        "tool": false,
+        "prompt_tokens": 1023,
+        "cost": 0.0001115,
+        "case": "not_docs",
+        "ok": false
+      },
+      {
+        "ttft": 0.6009560410166159,
+        "total": 0.6313485410064459,
+        "text": "The board approved PHP 52 million for the Davao warehouse expansion [board_minutes_march.docx p.2].",
+        "tool": false,
+        "prompt_tokens": 1026,
+        "cost": 4.443e-05,
+        "case": "in_docs",
+        "ok": true
+      },
+      {
+        "ttft": 0.7727910420217086,
+        "total": 0.8014975000114646,
+        "text": "",
+        "tool": true,
+        "prompt_tokens": 1033,
+        "cost": 0.0001145,
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "ttft": 0.5817543749872129,
+        "total": 0.6451722090132535,
+        "text": "I am sorry, I cannot answer this question as the provided documents do not contain information about the population of Iceland.",
+        "tool": false,
+        "prompt_tokens": 1023,
+        "cost": 4.373e-05,
+        "case": "not_docs",
+        "ok": false
+      }
+    ],
+    "openai/gpt-4.1-nano": [
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      }
+    ],
+    "openai/gpt-4o-mini": [
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      }
+    ],
+    "openai/gpt-5-nano": [
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      }
+    ],
+    "openai/gpt-oss-120b": [
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      }
+    ],
+    "deepseek/deepseek-v4.1-flash": [
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      }
+    ],
+    "mistralai/ministral-8b-2512": [
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "in_docs",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "combine",
+        "ok": false
+      },
+      {
+        "error": "HTTP 400: {\"error\":{\"message\":\"Request path cannot be relayed\",\"code\":400}}",
+        "case": "not_docs",
+        "ok": false
+      }
+    ],
+    "meta-llama/llama-4-scout": [
+      {
+        "ttft": 0.9587642909900751,
+        "total": 1.204900250013452,
+        "text": "The board approved PHP 52 million for the Davao warehouse expansion. [board_minutes_march.docx p.2]",
+        "tool": false,
+        "prompt_tokens": 1090,
+        "cost": 0.0001752,
+        "case": "in_docs",
+        "ok": true
+      },
+      {
+        "ttft": 0.5051848750154022,
+        "total": 1.217708375013899,
+        "text": "The total revenue of Visayas and Mindanao together in FY2025 was PHP 1,003 million.\n\nHere's the calculation: \nVisayas: 615 \nMindanao: 388 \nTotal: 615 + 388 = 1,003 \n\n[annual_report_2025.pdf p.14]",
+        "tool": false,
+        "prompt_tokens": 1094,
+        "cost": 0.0001929,
+        "case": "combine",
+        "ok": true
+      },
+      {
+        "ttft": 0.690868915989995,
+        "total": 0.850485207978636,
+        "text": "",
+        "tool": true,
+        "prompt_tokens": 1085,
+        "cost": 0.0001677,
+        "case": "not_docs",
+        "ok": true
+      },
+      {
+        "ttft": 2.9911662499944214,
+        "total": 4.210731958999531,
+        "text": "The board approved PHP 52 million for the Davao warehouse expansion. [board_minutes_march.docx p.2]",
+        "tool": false,
+        "prompt_tokens": 1090,
+        "cost": 0.0001752,
+        "case": "in_docs",
+        "ok": true
+      },
+      {
+        "ttft": 1.1782735000015236,
+        "total": 2.1916758330189623,
+        "text": "The total revenue of Visayas and Mindanao together in FY2025 was PHP 1,003 million.\n\nHere's the calculation: \nVisayas: 615 \nMindanao: 388 \nTotal: 615 + 388 = 1,003 \n\n[annual_report_2025.pdf p.14]",
+        "tool": false,
+        "prompt_tokens": 1094,
+        "cost": 0.0001929,
+        "case": "combine",
+        "ok": true
+      },
+      {
+        "ttft": 0.9102512499957811,
+        "total": 1.35316195897758,
+        "text": "",
+        "tool": true,
+        "prompt_tokens": 1085,
+        "cost": 0.0001677,
+        "case": "not_docs",
+        "ok": true
+      }
+    ],
+    "qwen/qwen3-30b-a3b-instruct-2507": [
+      {
+        "ttft": 1.0028124580276199,
+        "total": 1.625778291025199,
+        "text": "The board approved PHP 52 million for the Davao warehouse expansion [board_minutes_march.docx p.2].",
+        "tool": false,
+        "prompt_tokens": 1148,
+        "cost": 0.0001229,
+        "case": "in_docs",
+        "ok": true
+      },
+      {
+        "ttft": 1.0506126250256784,
+        "total": 3.0224606250121724,
+        "text": "The total revenue of Visayas and Mindanao together in FY2025 was PHP 1,003 million (PHP 615 million for Visayas and PHP 388 million for Mindanao) [annual_report_2025.pdf p.14].",
+        "tool": false,
+        "prompt_tokens": 1159,
+        "cost": 0.00012291,
+        "case": "combine",
+        "ok": true
+      },
+      {
+        "ttft": 0.639629999990575,
+        "total": 0.8127054589858744,
+        "text": "",
+        "tool": true,
+        "prompt_tokens": 1143,
+        "cost": 0.0001212,
+        "case": "not_docs",
+        "ok": true
+      },
+      {
+        "ttft": 1.4734679580142256,
+        "total": 2.352161208022153,
+        "text": "The board approved PHP 52 million for the Davao warehouse expansion [board_minutes_march.docx p.2].",
+        "tool": false,
+        "prompt_tokens": 1152,
+        "cost": 0.00011148,
+        "case": "in_docs",
+        "ok": true
+      },
+      {
+        "ttft": 0.4450632499938365,
+        "total": 1.9461146660032682,
+        "text": "The total revenue of Visayas and Mindanao together in FY2025 was PHP 1,003 million (PHP 615 million for Visayas and PHP 388 million for Mindanao) [annual_report_2025.pdf p.14].",
+        "tool": false,
+        "prompt_tokens": 1155,
+        "cost": 0.0001344,
+        "case": "combine",
+        "ok": true
+      },
+      {
+        "ttft": 0.7270153749850579,
+        "total": 0.8149697080079932,
+        "text": "",
+        "tool": true,
+        "prompt_tokens": 1143,
+        "cost": 0.0001212,
+        "case": "not_docs",
+        "ok": true
+      }
+    ],
+    "minimax/minimax-m3.1-flash": [
+      {
+        "ttft": 0.7783943329995964,
+        "total": 0.8545875409909058,
+        "text": "The board approved PHP 52 million for the Davao warehouse expansion, with construction starting in Q3 2025 [board_minutes_march.docx p.2].",
+        "tool": false,
+        "prompt_tokens": 1369,
+        "cost": 0.00021927,
+        "case": "in_docs",
+        "ok": true
+      },
+      {
+        "ttft": 1.1778430420090444,
+        "total": 1.3192444580199663,
+        "text": "Visayas and Mindanao together generated PHP 1,003 million in FY2025 revenue [annual_report_2025.pdf p.14].",
+        "tool": false,
+        "prompt_tokens": 1360,
+        "cost": 0.00025692,
+        "case": "combine",
+        "ok": true
+      },
+      {
+        "ttft": 0.5810801250045188,
+        "total": 0.660641292022774,
+        "text": "",
+        "tool": true,
+        "prompt_tokens": 1369,
+        "cost": 0.000187596,
+        "case": "not_docs",
+        "ok": true
+      },
+      {
+        "ttft": 0.3678047499852255,
+        "total": 0.4783560840005521,
+        "text": "The board approved PHP 52 million for the Davao warehouse expansion, with construction starting in Q3 2025 [board_minutes_march.docx p.2].",
+        "tool": false,
+        "prompt_tokens": 1374,
+        "cost": 4.8816e-05,
+        "case": "in_docs",
+        "ok": true
+      },
+      {
+        "ttft": 0.4872348330100067,
+        "total": 0.6106817910040263,
+        "text": "Visayas and Mindanao together generated PHP 1,003 million in FY2025 revenue \u2014 Visayas contributed PHP 615 million and Mindanao PHP 388 million [annual_report_2025.pdf p.14].",
+        "tool": false,
+        "prompt_tokens": 1378,
+        "cost": 5.73345e-05,
+        "case": "combine",
+        "ok": true
+      },
+      {
+        "ttft": 0.6000713749963325,
+        "total": 0.6528586249914952,
+        "text": "",
+        "tool": true,
+        "prompt_tokens": 1369,
+        "cost": 4.3983e-05,
+        "case": "not_docs",
+        "ok": true
+      }
+    ]
+  }
+}

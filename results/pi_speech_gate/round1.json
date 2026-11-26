@@ -1,0 +1,392 @@
+{
+  "results": [
+    {
+      "kind": "whisper",
+      "model": "ggml-tiny.en.bin",
+      "threads": 4,
+      "load_s": 2.18,
+      "latency_median": 5.096,
+      "latency_max": 6.599,
+      "rtf_median": 1.794,
+      "wer": 0.118,
+      "rss_mb": 205,
+      "rows": [
+        {
+          "clip": "c1.wav",
+          "dur": 3.54,
+          "latency": 6.599,
+          "hyp": "How much did the board approve for the Dauval Warehouse expansion?"
+        },
+        {
+          "clip": "c2.wav",
+          "dur": 4.95,
+          "latency": 5.112,
+          "hyp": "What was the total revenue of this AS and Mindano in fiscal year 2025?"
+        },
+        {
+          "clip": "c3.wav",
+          "dur": 2.47,
+          "latency": 4.935,
+          "hyp": "which supplier has the shortest lead time."
+        },
+        {
+          "clip": "c4.wav",
+          "dur": 3.18,
+          "latency": 5.015,
+          "hyp": "Summarize the main findings of the annual report."
+        },
+        {
+          "clip": "c5.wav",
+          "dur": 3.17,
+          "latency": 5.112,
+          "hyp": "What does the chart on Slide 7 show about headcount?"
+        },
+        {
+          "clip": "c6.wav",
+          "dur": 3.16,
+          "latency": 5.032,
+          "hyp": "is remote work allowed, and how many days per week?"
+        },
+        {
+          "clip": "c7.wav",
+          "dur": 2.84,
+          "latency": 5.096,
+          "hyp": "Compare the Batangas plant with the seabew office."
+        },
+        {
+          "clip": "c8.wav",
+          "dur": 2.58,
+          "latency": 4.909,
+          "hyp": "What is the current population of Iceland?"
+        }
+      ],
+      "after": {
+        "temp": "temp=71.1'C",
+        "arm_hz": "frequency(48)=1500398464",
+        "throttled": "throttled=0x0"
+      }
+    },
+    {
+      "kind": "whisper",
+      "model": "ggml-tiny.en-q5_1.bin",
+      "threads": 4,
+      "load_s": 0.86,
+      "latency_median": 3.702,
+      "latency_max": 3.759,
+      "rtf_median": 1.172,
+      "wer": 0.118,
+      "rss_mb": 157,
+      "rows": [
+        {
+          "clip": "c1.wav",
+          "dur": 3.54,
+          "latency": 3.718,
+          "hyp": "How much did the board approve for the Dauval Warehouse expansion?"
+        },
+        {
+          "clip": "c2.wav",
+          "dur": 4.95,
+          "latency": 3.759,
+          "hyp": "What was the total revenue of Visayas and Mindano in fiscal year 2025?"
+        },
+        {
+          "clip": "c3.wav",
+          "dur": 2.47,
+          "latency": 3.64,
+          "hyp": "which supply has the shortest lead time."
+        },
+        {
+          "clip": "c4.wav",
+          "dur": 3.18,
+          "latency": 3.667,
+          "hyp": "Summarize the main findings of the annual report."
+        },
+        {
+          "clip": "c5.wav",
+          "dur": 3.17,
+          "latency": 3.691,
+          "hyp": "What does the chart on Slide 7 show about headcount?"
+        },
+        {
+          "clip": "c6.wav",
+          "dur": 3.16,
+          "latency": 3.702,
+          "hyp": "is Remote Work Aloud, and how many days per week?"
+        },
+        {
+          "clip": "c7.wav",
+          "dur": 2.84,
+          "latency": 3.702,
+          "hyp": "Compare the Batangas plant with the seabew office."
+        },
+        {
+          "clip": "c8.wav",
+          "dur": 2.58,
+          "latency": 3.628,
+          "hyp": "What is the current population of Iceland?"
+        }
+      ],
+      "after": {
+        "temp": "temp=71.1'C",
+        "arm_hz": "frequency(48)=1500345728",
+        "throttled": "throttled=0x0"
+      }
+    },
+    {
+      "kind": "whisper",
+      "model": "ggml-base.en.bin",
+      "threads": 4,
+      "load_s": 3.44,
+      "latency_median": 11.887,
+      "latency_max": 12.108,
+      "rtf_median": 3.762,
+      "wer": 0.092,
+      "rss_mb": 299,
+      "rows": [
+        {
+          "clip": "c1.wav",
+          "dur": 3.54,
+          "latency": 11.933,
+          "hyp": "How much did the board approve for the Davao warehouse expansion?"
+        },
+        {
+          "clip": "c2.wav",
+          "dur": 4.95,
+          "latency": 12.108,
+          "hyp": "What was the total revenue of Visas and Mindano in fiscal year 2025?"
+        },
+        {
+          "clip": "c3.wav",
+          "dur": 2.47,
+          "latency": 11.716,
+          "hyp": "which supplier has the shortest lead time."
+        },
+        {
+          "clip": "c4.wav",
+          "dur": 3.18,
+          "latency": 11.927,
+          "hyp": "Summarize the main findings of the \"annual report.\""
+        },
+        {
+          "clip": "c5.wav",
+          "dur": 3.17,
+          "latency": 11.883,
+          "hyp": "What does the chart on Slide 7 show about headcount?"
+        },
+        {
+          "clip": "c6.wav",
+          "dur": 3.16,
+          "latency": 11.887,
+          "hyp": "is remote work allowed, and how many days per week?"
+        },
+        {
+          "clip": "c7.wav",
+          "dur": 2.84,
+          "latency": 11.883,
+          "hyp": "compare the Batangas plant with the SIBO office."
+        },
+        {
+          "clip": "c8.wav",
+          "dur": 2.58,
+          "latency": 11.716,
+          "hyp": "What is the current population of Iceland?"
+        }
+      ],
+      "after": {
+        "temp": "temp=71.1'C",
+        "arm_hz": "frequency(48)=1500398464",
+        "throttled": "throttled=0x0"
+      }
+    },
+    {
+      "kind": "whisper",
+      "model": "ggml-base.en-q5_1.bin",
+      "threads": 4,
+      "load_s": 1.48,
+      "latency_median": 8.73,
+      "latency_max": 8.847,
+      "rtf_median": 2.754,
+      "wer": 0.079,
+      "rss_mb": 208,
+      "rows": [
+        {
+          "clip": "c1.wav",
+          "dur": 3.54,
+          "latency": 8.743,
+          "hyp": "How much did the board approve for the Davao warehouse expansion?"
+        },
+        {
+          "clip": "c2.wav",
+          "dur": 4.95,
+          "latency": 8.847,
+          "hyp": "What was the total revenue of Visas and Mindanao in fiscal year 2025?"
+        },
+        {
+          "clip": "c3.wav",
+          "dur": 2.47,
+          "latency": 8.629,
+          "hyp": "which supplier has the shortest lead time."
+        },
+        {
+          "clip": "c4.wav",
+          "dur": 3.18,
+          "latency": 8.748,
+          "hyp": "Summarize the main findings of the \"annual report.\""
+        },
+        {
+          "clip": "c5.wav",
+          "dur": 3.17,
+          "latency": 8.73,
+          "hyp": "What does the chart on Slide 7 show about headcount?"
+        },
+        {
+          "clip": "c6.wav",
+          "dur": 3.16,
+          "latency": 8.701,
+          "hyp": "is remote work allowed and how many days per week."
+        },
+        {
+          "clip": "c7.wav",
+          "dur": 2.84,
+          "latency": 8.719,
+          "hyp": "compare the Batangas plant with the SIBO office."
+        },
+        {
+          "clip": "c8.wav",
+          "dur": 2.58,
+          "latency": 8.624,
+          "hyp": "What is the current population of Iceland?"
+        }
+      ],
+      "after": {
+        "temp": "temp=70.1'C",
+        "arm_hz": "frequency(48)=1500345728",
+        "throttled": "throttled=0x0"
+      }
+    },
+    {
+      "kind": "whisper",
+      "model": "ggml-small.en-q5_1.bin",
+      "threads": 4,
+      "load_s": 4.43,
+      "latency_median": 31.458,
+      "latency_max": 31.831,
+      "rtf_median": 9.943,
+      "wer": 0.053,
+      "rss_mb": 411,
+      "rows": [
+        {
+          "clip": "c1.wav",
+          "dur": 3.54,
+          "latency": 31.513,
+          "hyp": "How much did the board approve for the Davao Warehouse expansion?"
+        },
+        {
+          "clip": "c2.wav",
+          "dur": 4.95,
+          "latency": 31.831,
+          "hyp": "What was the total revenue of Visayas and Mindanao in fiscal year 2025?"
+        },
+        {
+          "clip": "c3.wav",
+          "dur": 2.47,
+          "latency": 31.199,
+          "hyp": "Which supplier has the shortest lead time?"
+        },
+        {
+          "clip": "c4.wav",
+          "dur": 3.18,
+          "latency": 31.387,
+          "hyp": "Summarize the main findings of the annual report."
+        },
+        {
+          "clip": "c5.wav",
+          "dur": 3.17,
+          "latency": 31.458,
+          "hyp": "What does the chart on slide 7 show about headcount?"
+        },
+        {
+          "clip": "c6.wav",
+          "dur": 3.16,
+          "latency": 31.419,
+          "hyp": "Is remote work allowed, and how many days per week?"
+        },
+        {
+          "clip": "c7.wav",
+          "dur": 2.84,
+          "latency": 31.471,
+          "hyp": "compare the Batangas plant with the Cebu office."
+        },
+        {
+          "clip": "c8.wav",
+          "dur": 2.58,
+          "latency": 31.147,
+          "hyp": "What is the current population of Iceland?"
+        }
+      ],
+      "after": {
+        "temp": "temp=72.0'C",
+        "arm_hz": "frequency(48)=1500345728",
+        "throttled": "throttled=0x0"
+      }
+    },
+    {
+      "kind": "kokoro",
+      "model": "kokoro-v1.0.int8.onnx",
+      "threads": 4,
+      "load_s": 4.27,
+      "rss_mb": 569,
+      "texts": {
+        "clause_5w": {
+          "synth_s": 4.55,
+          "audio_s": 1.3,
+          "rtf": 3.5
+        },
+        "say_12w": {
+          "synth_s": 10.92,
+          "audio_s": 3.8,
+          "rtf": 2.87
+        },
+        "say_20w": {
+          "synth_s": 21.24,
+          "audio_s": 8.09,
+          "rtf": 2.63
+        }
+      },
+      "after": {
+        "temp": "temp=71.5'C",
+        "arm_hz": "frequency(48)=1500345728",
+        "throttled": "throttled=0x0"
+      }
+    },
+    {
+      "kind": "kokoro",
+      "model": "kokoro-v1.0.onnx",
+      "threads": 4,
+      "load_s": 9.75,
+      "rss_mb": 857,
+      "texts": {
+        "clause_5w": {
+          "synth_s": 5.52,
+          "audio_s": 1.28,
+          "rtf": 4.31
+        },
+        "say_12w": {
+          "synth_s": 13.04,
+          "audio_s": 3.78,
+          "rtf": 3.45
+        },
+        "say_20w": {
+          "synth_s": 25.61,
+          "audio_s": 8.04,
+          "rtf": 3.18
+        }
+      },
+      "after": {
+        "temp": "temp=71.5'C",
+        "arm_hz": "frequency(48)=1500345728",
+        "throttled": "throttled=0x0"
+      }
+    }
+  ]
+}
