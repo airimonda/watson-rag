@@ -481,24 +481,25 @@ def ingest_csv(ctx, file_id, name, path):
 
 
 def ingest_xlsx(ctx, file_id, name, path):
-    import openpyxl
+    # python-calamine (Rust) instead of openpyxl: on the Pi 4 it read a 19,050-row
+    # workbook in 0.5 s versus 10.4 s, and xlsx was 55% of all ingest time.
+    from python_calamine import CalamineWorkbook
 
     n = 0
-    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
-    try:
-        stem = os.path.splitext(os.path.basename(path))[0]
-        for ws in wb.worksheets:
-            rows = []
-            for r in ws.iter_rows(values_only=True):
-                if any(v is not None and str(v).strip() != "" for v in r):
-                    rows.append(list(r))
-                if len(rows) > MAX_TABLE_ROWS:
-                    break
-            if rows:
-                header = [None if v is None else str(v).strip() or None for v in rows[0]]
-                n += load_table(ctx, file_id, name, stem, ws.title, header, rows[1:])
-    finally:
-        wb.close()
+    wb = CalamineWorkbook.from_path(path)
+    stem = os.path.splitext(os.path.basename(path))[0]
+    for sheet in wb.sheet_names:
+        rows = []
+        for r in wb.get_sheet_by_name(sheet).to_python(skip_empty_area=False):
+            # calamine returns "" for empty cells and floats for whole numbers
+            r = [None if v == "" else (int(v) if isinstance(v, float) and v.is_integer() else v) for v in r]
+            if any(v is not None and str(v).strip() != "" for v in r):
+                rows.append(r)
+            if len(rows) > MAX_TABLE_ROWS:
+                break
+        if rows:
+            header = [None if v is None else str(v).strip() or None for v in rows[0]]
+            n += load_table(ctx, file_id, name, stem, sheet, header, rows[1:])
     return n
 
 
