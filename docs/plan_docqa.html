@@ -168,6 +168,36 @@ li+li{margin-top:4px}
   </ul>
 </section>
 
+<section id="report4">
+  <span class="eyebrow">Report 4 · chunk-context fix, measured on the Pi (2026-11-26)</span>
+  <h2>Answers 81% → 93%; docx 1/10 → 10/10</h2>
+  <div class="scroll"><table>
+    <tr><th>Measure</th><th>Before</th><th>Round 1: table value cards</th><th>Round 2: + document title in every chunk</th></tr>
+    <tr><td>Answers correct (120)</td><td class="num">97 (81%)</td><td class="num">101 (84%)</td><td class="num"><strong>112 (93%)</strong></td></tr>
+    <tr><td>docx</td><td class="num">1/10</td><td class="num">0/10</td><td class="num"><strong>10/10</strong></td></tr>
+    <tr><td>csv</td><td class="num">3/10</td><td class="num">8/10</td><td class="num">7/10</td></tr>
+    <tr><td>xlsx</td><td class="num">8/10</td><td class="num">7/10</td><td class="num">9/10</td></tr>
+    <tr><td>md / txt</td><td class="num">8 / 8</td><td class="num">8 / 8</td><td class="num">8 / 8</td></tr>
+    <tr><td>First spoken sentence, median</td><td class="num">7.6 s</td><td class="num">4.6 s</td><td class="num"><strong>3.4 s</strong></td></tr>
+    <tr><td>First spoken sentence, p95</td><td class="num">32.6 s</td><td class="num">25.9 s</td><td class="num">28.5 s</td></tr>
+    <tr><td>Answer chunk in top 8, original / reworded (60)</td><td class="num">42 / 36</td><td class="num">44 / 34</td><td class="num">49 / 38</td></tr>
+    <tr><td>Text ingest, 480 files</td><td class="num">812 s</td><td class="num">442 s</td><td class="num">428 s</td></tr>
+    <tr><td>Full ingest with 463 captions</td><td class="num">15.3 min</td><td class="num">10.1 min</td><td class="num">10.0 min</td></tr>
+  </table></div>
+  <p>Remaining misses: 3 csv, 1 xlsx (fact rows reached only through SQL, 3–4 rounds), and 4 md/txt site-manager questions. Slow answers (p95 28 s) come from 4-round searches.</p>
+</section>
+
+<section id="report5">
+  <span class="eyebrow">Report 5 · embeddings (Model2Vec potion-base-8M, hybrid with BM25)</span>
+  <h2>Helps on natural prose, hurts slightly on our template corpus</h2>
+  <div class="scroll"><table>
+    <tr><th>Test</th><th>Keyword only</th><th>Hybrid</th></tr>
+    <tr><td>480-file template set, answer chunk in top 8 (original / reworded)</td><td class="num">31 / 21</td><td class="num">27 / 19</td></tr>
+    <tr><td>18 natural questions on ordinary prose, right file in top 3</td><td class="num">8/18</td><td class="num"><strong>18/18</strong></td></tr>
+  </table></div>
+  <p>Costs almost nothing: 1.5 s extra ingest for 12,244 chunks, about 2 ms per search, +7 MB on disk. Our 480-file set is hundreds of near-identical files that differ only by place name, which meaning-based search cannot separate, so it is a poor stand-in for real documents. Next: a held-out set of 60 natural questions over 20 real arXiv papers (never used for tuning) decides the fusion: keyword only, equal RRF, or “quota” (keep the keyword top 5, add 3 meaning hits).</p>
+</section>
+
 <section id="next">
   <span class="eyebrow">Plan from here</span>
   <h2>Fix what measured weak, in this order</h2>
