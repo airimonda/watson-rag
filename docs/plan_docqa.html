@@ -95,7 +95,8 @@ li+li{margin-top:4px}
     <tr><td>3 Eval set</td><td><span class="pill ok">done</span></td><td>25-file demo corpus, 60 questions; plus a 480-file per-type scale corpus</td></tr>
     <tr><td>4 Ingest + index</td><td><span class="pill ok">done</span></td><td>One SQLite file; 2 speed fixes found on the Pi (PDF tables, xlsx)</td></tr>
     <tr><td>5 Agent harness</td><td><span class="pill ok">done</span></td><td>3 tools, SAY/SHOW; short answers now spoken in full</td></tr>
-    <tr><td>Pilot UI, stage A (typed questions)</td><td><span class="pill ok">live</span></td><td><code>http://localhost:8301</code> through the SSH tunnel; Piper speaks on the Pi</td></tr>
+    <tr><td>Pilot UI, stage A (typed questions)</td><td><span class="pill ok">live</span></td><td><code>http://localhost:8301</code> through the SSH tunnel; Piper speaks on the Pi. Deployed 2026-11-26 evening: hybrid search, reasoning effort medium, haiku fallback. Collections: demo (25 files) and scale (480 files). Pi check: 3 reworded questions all right, first SAY 1.9–3.5 s</td></tr>
+    <tr><td>Latency fix + hybrid search + haiku fallback</td><td><span class="pill ok">done</span></td><td>Reports 5–7; 12,707 chunks embedded on the Pi in 26 s</td></tr>
     <tr><td>Fix docx/csv answers + latency</td><td><span class="pill warn">next</span></td><td>See the answer report below</td></tr>
     <tr><td>6 LLM probe from the Pi</td><td><span class="pill warn">next</span></td><td>First-token time swings 0.85–9.3 s</td></tr>
     <tr><td>Pilot stage B: spoken questions (Pi mic, Whisper, barge-in)</td><td><span class="pill">on hold</span></td><td>Paused by you</td></tr>
