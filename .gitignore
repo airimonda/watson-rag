@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+# collections built by ingest (each holds docs.sqlite + media/)
+data/
+# downloaded embedding model (python -m docqa.fetch_models)
+models/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.DS_Store
