@@ -84,7 +84,7 @@ details.archive h3{color:var(--muted)}
     <span class="pill ok">Pilot live · typed questions</span>
     <span class="pill warn">Spoken questions · not built yet</span>
     <span class="pill">Updated 2026-11-26 evening</span>
-    <span class="pill">branch worktree-docqa · local commits</span>
+    <span class="pill ok">repo airimonda/watson-docqa (private)</span>
   </div>
   <nav class="toc" aria-label="Sections">
     <a href="#glance">At a glance</a><a href="#how">How it works</a><a href="#ingest">Ingest</a><a href="#search">Search</a><a href="#answer">Answer</a><a href="#speak">Speak vs show</a><a href="#life">One question, ms by ms</a><a href="#inside">Inside the harness</a><a href="#parts">Every moving part</a><a href="#checks">Health checks</a><a href="#issues">Known issues</a><a href="#pilot">Use the pilot</a><a href="#settings">Settings</a><a href="#code">Code map</a><a href="#results">Results</a><a href="#next">Next</a><a href="#decisions">Decisions</a><a href="#archive">Archive</a>
@@ -431,7 +431,6 @@ systemctl --user disable --now watson-pilot   # turn autostart off</pre>
   <h2>In order</h2>
   <div class="scroll"><table>
     <tr><th>Step</th><th>Why</th><th>Time</th></tr>
-    <tr><td><strong>Back up the branch</strong> to GitHub as a draft PR</td><td>All work is local commits in a worktree</td><td class="num">10 min</td></tr>
     <tr><td><strong>Spoken questions</strong>: Pi mic, voice detection, Whisper tiny.en (0.85 s measured), barge-in stops Piper</td><td>Last missing demo piece; on hold until you say go</td><td class="num">1 day</td></tr>
     <tr><td><strong>Ingest on 4 cores</strong></td><td>10 min vs the 5 min target</td><td class="num">half a day</td></tr>
     <tr><td><strong>Fewer rounds</strong> on hard questions (prompt and tool design)</td><td>30% take ~11 s</td><td class="num">half a day</td></tr>
