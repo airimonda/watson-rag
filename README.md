@@ -154,3 +154,33 @@ for t in store vectors ingest harness server voice spoken; do python tests/test_
 Current results (Nov 2026): 50/60 correct on the held-out papers (judged by meaning), first
 spoken sentence after 3.8 s median, ~1 GB / 480 files ingested on the Pi in 10 minutes for
 $0.37 of captions.
+
+## Class RAG benchmark (crb)
+
+`bench/crb_adapter.py` runs Watson as a system under test for the class benchmark
+([airimonda/me4-rag-bench](https://github.com/airimonda/me4-rag-bench), contract in its
+`docs/ADAPTER.md`). It uses Watson's own ingest, hybrid search and agent loop:
+
+| crb call | What Watson does |
+|---|---|
+| `/ingest` | `docqa.ingest.run` over the pack's `<page_id>.md` files, no vision, into `data/crb/<collection>/docs.sqlite` |
+| `/retrieve` | `docqa.store.search`, one chunk per page, returns page ids |
+| `/answer` e2e | `harness.answer` on the collection (tools `search_docs`, `sql`) |
+| `/answer` gold | `harness.answer` with the given pages as the excerpts, no tools, one model call |
+| `/answer` web | the 5 HTML pages go into a throwaway db, then as e2e |
+
+Benchmark-only choices: the `web` tool is off (crb forbids the internet), the answer sent is
+the SHOW text without `[file p.N]` brackets (page ids go in `cited`), and "That is not in the
+documents." is sent as "I don't know." (CRAG scores that as missing, not wrong).
+
+On the Pi, in tmux:
+
+```bash
+cd ~/watson-rag && .venv/bin/python bench/crb_adapter.py --port 8000
+# then, on the Pi:  crb check      from the laptop:  crb remote <user>@<pi> --smoke --student <id>
+```
+
+Model calls go through crb's token proxy (`CRB_LLM_BASE`, default `http://127.0.0.1:8790/v1`)
+so cost is measured. `CRB_PAGE_IMAGES=1` also attaches the top 2 page images (needs a
+vision-capable model). Model and reasoning effort follow `WATSON_LLM_MODEL` and
+`WATSON_REASONING_EFFORT` as usual.
