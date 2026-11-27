@@ -246,27 +246,23 @@ Long:   SAY: Iloilo City had the highest 2025 sales at PHP 354.7 million, follow
 
 <section id="settings">
   <span class="eyebrow">Settings</span>
-  <h2>Environment variables (defaults are the chosen ones)</h2>
+  <h2>Environment variables (trimmed 2026-11-27: only real choices remain)</h2>
+  <p>Fixed in code, no longer settings: 4 model calls per answer, 8 chunks in the first prompt, equal-weight RRF fusion, no PDF table detection.</p>
   <div class="scroll"><table>
     <tr><th>Variable</th><th>Default</th><th>What it does</th></tr>
     <tr><td><code>WATSON_LLM_MODEL</code></td><td><code>minimax/minimax-m3.1-flash</code></td><td>Answer model</td></tr>
     <tr><td><code>WATSON_LLM_FALLBACK</code></td><td><code>anthropic/claude-haiku-5.5</code></td><td>Used after 3 failures of the main model</td></tr>
     <tr><td><code>WATSON_REASONING_EFFORT</code></td><td><code>medium</code></td><td>Model thinking budget; <code>off</code> restores the old request</td></tr>
-    <tr><td><code>WATSON_MAX_ROUNDS</code></td><td><code>4</code></td><td>Model calls per answer; the last one has no tools</td></tr>
-    <tr><td><code>WATSON_PREFETCH_K</code></td><td><code>8</code></td><td>Chunks in the first prompt</td></tr>
-    <tr><td><code>WATSON_FUSION</code></td><td><code>rrf</code></td><td><code>bm25</code>, <code>rrf</code>, <code>quota</code> or <code>gated</code></td></tr>
-    <tr><td><code>WATSON_SEARCH</code></td><td>(hybrid)</td><td><code>bm25</code> forces keyword-only search</td></tr>
+    <tr><td><code>WATSON_SEARCH</code></td><td>(hybrid)</td><td><code>bm25</code> forces keyword-only search, for comparisons</td></tr>
     <tr><td><code>WATSON_EMBED_MODEL</code></td><td><code>models/potion-base-8M</code> if present</td><td>Embedding model folder or name</td></tr>
     <tr><td><code>WATSON_VISION_MODEL</code></td><td><code>google/gemini-3.5-flash-lite</code></td><td>Caption model</td></tr>
-    <tr><td><code>WATSON_PDF_TABLES</code></td><td>off</td><td><code>1</code> turns PDF table detection back on (slow)</td></tr>
-    <tr><td><code>WATSON_PROVIDER_SORT</code></td><td>unset</td><td>OpenRouter provider sort, e.g. <code>latency</code></td></tr>
     <tr><td><code>WATSON_PIPER_VOICE</code></td><td><code>~/docqa-bench/voices/en_US-lessac-medium.onnx</code></td><td>Piper voice file</td></tr>
     <tr><td><code>OPENROUTER_API_KEY</code></td><td>from <code>~/me3/.env</code> or <code>~/.hermes/.env</code></td><td>API key; never printed</td></tr>
   </table></div>
 </section>
 
 <section id="code">
-  <span class="eyebrow">Code map · docqa/ (3,700 lines)</span>
+  <span class="eyebrow">Code map · docqa/ (about 3,400 lines after the trim)</span>
   <div class="scroll"><table>
     <tr><th>File</th><th>Job</th></tr>
     <tr><td><code>ingest.py</code></td><td>Zip → parse → chunk → tables → FTS5 + vectors; phase B captions; CLI</td></tr>
@@ -277,8 +273,8 @@ Long:   SAY: Iloilo City had the highest 2025 sales at PHP 354.7 million, follow
     <tr><td><code>llm.py</code>, <code>openrouter.py</code></td><td>Streaming model client, retries, fallback, reasoning effort, key loading</td></tr>
     <tr><td><code>server.py</code>, <code>ui/pilot.html</code></td><td>Pilot web app: ask (SSE), stop, upload and ingest, ratings, media</td></tr>
     <tr><td><code>speak.py</code></td><td>Piper speech on the Pi speaker, sentence queue, stop</td></tr>
-    <tr><td><code>ask.py</code>, <code>run_eval.py</code>, <code>type_report.py</code>, <code>retrieval_check.py</code></td><td>Command-line question, evaluation scorer, per-type report, search recall</td></tr>
-    <tr><td><code>bench/</code>, <code>eval/</code></td><td>Benchmarks (judge, paraphrase, chunk recall, latency) and test sets (demo 60, scale 480, held-out 60)</td></tr>
+    <tr><td><code>ask.py</code>, <code>run_eval.py</code>, <code>type_report.py</code></td><td>Command-line question, evaluation scorer, per-type report</td></tr>
+    <tr><td><code>bench/</code>, <code>eval/</code></td><td>Benchmarks (judge, paraphrase, chunk recall, latency breakdown) and test sets (demo 60, scale 480, held-out 60)</td></tr>
   </table></div>
 </section>
 
@@ -350,6 +346,7 @@ Long:   SAY: Iloilo City had the highest 2025 sales at PHP 354.7 million, follow
           <tr><td>“Reasoning off” request</td><td>Reasoning effort medium</td><td>minimax rejects “off”; unlimited thinking gave empty replies</td></tr>
           <tr><td>Fast path + deep path (plan v1)</td><td>One loop with caps</td><td>Fewer moving parts</td></tr>
           <tr><td>“Details are on the screen” always</td><td>Only for long answers</td><td>Your rule</td></tr>
+          <tr><td>Fusion variants <code>quota</code>, <code>gated</code>; settings for rounds, prefetch, provider sort, PDF tables; <code>retrieval_check.py</code>, <code>fusion_compare.py</code></td><td>Removed (316 lines)</td><td>Experiments finished; the chosen values are fixed in code</td></tr>
           <tr><td>Display browser on the Pi; direct LAN URL</td><td>Mac browser through an SSH tunnel</td><td>Saves ~600 MB on the Pi; macOS blocks LAN without permission</td></tr>
         </table></div>
       </div>
