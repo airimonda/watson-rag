@@ -381,6 +381,25 @@ wrap up: fallback sentences if nothing was said, citations, done event</pre>
   </ul>
 </section>
 
+<section id="display">
+  <span class="eyebrow">Demo screen and equations · added 2026-11-27</span>
+  <h2>The screen people see: <code>/display</code></h2>
+  <p>Designed on a canvas (<a href="https://claude.ai/artifact/Y9gYASHv1D8qvCB2Z9Tffp">Watson Demo Screen</a>) and built as a live page served by the Pi. Open <code>http://localhost:8301/display</code> through the tunnel and go full screen (Cmd+Ctrl+F). The pilot page (<code>/</code>) stays as the operator console.</p>
+  <ul>
+    <li><strong>Listening</strong> when idle (voice state, example questions built from the collection’s document titles, collection stats); <strong>Thinking</strong> from the question until the first spoken sentence (“Let me check.” and live tool steps); <strong>Answer</strong> (big spoken line, full answer with typeset math, numbered sources with snippets, pictures and SQL, steps, timings); <strong>Reading documents</strong> while a zip is ingesting.</li>
+    <li>Driven by one event stream (<code>/api/events</code>) that now carries every turn, typed or spoken; a reloaded screen catches up on the running answer; it reconnects by itself after a restart.</li>
+    <li>Works offline: Inter, JetBrains Mono and KaTeX are bundled. No buttons or inputs for the audience.</li>
+  </ul>
+  <h3>Equations</h3>
+  <ul>
+    <li><strong>Spoken</strong>: formulas are said in words (“a over b”, “x squared plus y squared equals r squared”); dates, times, decimals and “Q3” are left alone.</li>
+    <li><strong>Shown</strong>: LaTeX in answers is typeset with KaTeX on both pages.</li>
+    <li><strong>Word files</strong>: MarkItDown silently dropped every equation in a docx when one lacked Word’s property tags; our own converter now turns Word and HTML math into LaTeX.</li>
+    <li><strong>Math-page captions</strong>: built, but no measured gain on 15 equation questions from real papers (text only 15/15, with captions 13/15, single runs) while doubling text-reading time; recommended off by default (your call).</li>
+  </ul>
+  <p><span class="pill bad">blocked</span> The OpenRouter account is out of credit ($0.06 left of $30), so Watson cannot answer until it is topped up.</p>
+</section>
+
 <section id="pilot">
   <span class="eyebrow">Use the pilot</span>
   <h2>Open it from the Mac</h2>
