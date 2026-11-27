@@ -378,11 +378,16 @@ async def _emit(on_event, event):
         await r
 
 
-async def answer(db, question, history=None, on_event=None, llm=None):
+async def answer(db, question, history=None, on_event=None, llm=None, hits=None, images=None, tools=None):
     """Answer one question.  Returns the "done" event dict (it is also sent to on_event).
 
     history: earlier turns as [{"question": str, "say": str}], newest last.
+    hits:    excerpts to use instead of the pre-search (same dicts as store.search returns);
+             the benchmark adapter uses it to hand over fixed pages.
+    images:  [(label, path)] pictures to attach instead of the ones pick_images would choose.
+    tools:   the tool list to offer (default TOOLS); [] means no tools, one model call.
     """
+    tools = TOOLS if tools is None else list(tools)
     llm = llm or llm_mod.default_llm()
     t0 = time.monotonic()
 
@@ -404,8 +409,10 @@ async def answer(db, question, history=None, on_event=None, llm=None):
                 await _emit(on_event, {"type": "show", "delta": value})
 
     # 1. pre-retrieve (a few ms of SQLite, off the event loop)
-    hits = await asyncio.to_thread(store.search, db, [question], PREFETCH_K)
-    images = await asyncio.to_thread(pick_images, db, hits)
+    if hits is None:
+        hits = await asyncio.to_thread(store.search, db, [question], PREFETCH_K)
+    if images is None:
+        images = await asyncio.to_thread(pick_images, db, hits)
     state["labels"].update(label_of(h) for h in hits)
     timings["retrieve_ms"] = ms()
     messages = await asyncio.to_thread(build_messages, db, question, history, hits, images)
@@ -449,7 +456,7 @@ async def answer(db, question, history=None, on_event=None, llm=None):
 
     # 2-3. model rounds
     rounds = 0
-    round_limit = MAX_ROUNDS
+    round_limit = MAX_ROUNDS if tools else 1
     timings["max_rounds"], timings["prefetch_k"] = round_limit, PREFETCH_K
     timings["first_token_rounds_ms"], timings["models"] = [], []
     try:
@@ -460,7 +467,8 @@ async def answer(db, question, history=None, on_event=None, llm=None):
                 messages.append({"role": "system", "content": "Answer now with what you have, in the SAY / SHOW format. Do not call tools."})
             t_round = time.monotonic()
             done = None
-            async with llm_mod.aclosing(llm.stream(messages, tools=TOOLS, tool_choice="none" if final else "auto")) as gen:
+            async with llm_mod.aclosing(llm.stream(messages, tools=tools or None,
+                                                tool_choice=None if not tools else ("none" if final else "auto"))) as gen:
                 async for item in gen:
                     if item["type"] == "text":
                         if "first_token_ms" not in timings:
