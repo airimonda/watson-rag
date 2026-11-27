@@ -356,6 +356,31 @@ wrap up: fallback sentences if nothing was said, citations, done event</pre>
   </table></div>
 </section>
 
+<section id="voice">
+  <span class="eyebrow">Spoken questions · added 2026-11-27</span>
+  <h2>Microphone → voice detection → Whisper → the same answer path</h2>
+  <ol>
+    <li><strong>Capture</strong> (<code>docqa/voice.py</code>, a thread in the server): the USB mic at 16 kHz in 32 ms blocks.</li>
+    <li><strong>Voice detection</strong>: Silero VAD (ONNX, 1 thread, no busy-waiting). Speech starts after ~0.25 s, keeps 0.3 s before it, ends after 0.6 s of silence, at most 15 s.</li>
+    <li><strong>Whisper</strong> tiny.en q5_1, 4 threads, window sized to the clip, plus a 200-character prompt built from the selected collection (document titles, then frequent capitalised terms), so names in the documents are heard right. Each prompt character costs ~1.3 ms, which is why it is capped.</li>
+    <li><strong>Wake word</strong>: the text must start with “Watson” (also accepts Whisper’s usual mishearings: “What’sen,”, “What’s on,”). Within 8 s after Watson stops talking, a follow-up needs no wake word. Anything else is shown as “ignored”.</li>
+    <li><strong>Barge-in</strong>: while Watson answers or speaks, “Watson, …”, “stop”, “wait”, “cancel”, “never mind” or “that’s enough” stops it; a “Watson, &lt;question&gt;” then asks the new question.</li>
+    <li><strong>Page</strong>: a Listening switch, the live state (listening / hearing / transcribing / ignored) and the heard text; a spoken question appears as a normal turn.</li>
+  </ol>
+  <div class="scroll"><table>
+    <tr><th>Pi test (WAV through the mic path, demo collection)</th><th>End of speech → text</th><th>Whisper</th><th>→ first SAY</th><th>→ first audio</th></tr>
+    <tr><td>“Watson, how heavy is the parcel on the shipping label?”</td><td class="num">1.6 s</td><td class="num">~1.0 s</td><td class="num">6.7 s</td><td class="num">7.7 s</td></tr>
+    <tr><td>Follow-up without the wake word</td><td class="num">1.3–1.4 s</td><td class="num">~0.75 s</td><td class="num">5.8–6.3 s</td><td class="num">4.3 s (“Let me check.” first)</td></tr>
+    <tr><td>“Watson, stop” during an answer</td><td colspan="4">stopped 1.2 s after the words ended</td></tr>
+  </table></div>
+  <ul>
+    <li>Both answers were right. About 5 s of the 6.7 s is the model answering (the same path as typed questions); the voice part is ~1.6 s.</li>
+    <li><strong>Echo cancellation was tried and not kept</strong>: with or without it, the mic picked up 0 speech frames while Piper played at full volume, it cost ~10% of a core and cut the mic level 10×. Barge-in is word-based; Watson’s own voice never starts with the wake word.</li>
+    <li>Cost of listening: the server now idles at ~10% of one core (was ~1%), ~300 MB RAM.</li>
+    <li>Not tested yet: a real person talking (accents, distance, background noise).</li>
+  </ul>
+</section>
+
 <section id="pilot">
   <span class="eyebrow">Use the pilot</span>
   <h2>Open it from the Mac</h2>
@@ -428,14 +453,20 @@ systemctl --user disable --now watson-pilot   # turn autostart off</pre>
 
 <section id="next">
   <span class="eyebrow">Next</span>
-  <h2>In order</h2>
+  <h2>Needed for the demo, in order</h2>
   <div class="scroll"><table>
     <tr><th>Step</th><th>Why</th><th>Time</th></tr>
-    <tr><td><strong>Spoken questions</strong>: Pi mic, voice detection, Whisper tiny.en (0.85 s measured), barge-in stops Piper</td><td>Last missing demo piece; on hold until you say go</td><td class="num">1 day</td></tr>
-    <tr><td><strong>Ingest on 4 cores</strong></td><td>10 min vs the 5 min target</td><td class="num">half a day</td></tr>
-    <tr><td><strong>Fewer rounds</strong> on hard questions (prompt and tool design)</td><td>30% take ~11 s</td><td class="num">half a day</td></tr>
+    <tr><td><span class="pill warn">your voice test</span> <strong>Spoken questions</strong>: built and running on the Pi (WAV tests pass); needs you to talk to it: wake-word reliability, barge-in, the 8 s follow-up window</td><td>Last missing demo piece</td><td class="num">15 min</td></tr>
     <tr><td><strong>LibreOffice on the Pi</strong> (needs your sudo password)</td><td>Old .doc/.xls/.ppt are skipped today</td><td class="num">1 hour</td></tr>
     <tr><td><strong>Rehearsal</strong>: fresh zip, spoken questions, full report</td><td>Demo-day dry run</td><td class="num">half a day</td></tr>
+  </table></div>
+  <h3>Tune later (works today, could be better)</h3>
+  <div class="scroll"><table>
+    <tr><th>Idea</th><th>Expected gain</th><th>Cost</th></tr>
+    <tr><td><strong>Prompt caching</strong>: fixed rules and table list first, excerpts after, so providers can reuse the start of the prompt</td><td>Shorter wait for the model’s first token (2.3 s now)</td><td class="num">30 min test</td></tr>
+    <tr><td><strong>Fewer rounds</strong> on hard questions (prompt and tool design, e.g. table cards with the first search)</td><td>30% of questions take ~11 s</td><td class="num">half a day</td></tr>
+    <tr><td><strong>Pictures only when the question is about a chart or image</strong></td><td>Smaller prompts, faster first token</td><td class="num">1 hour</td></tr>
+    <tr><td><strong>Ingest on 4 cores</strong></td><td>10 min → about 5 min per 1 GB</td><td class="num">half a day</td></tr>
   </table></div>
 </section>
 
