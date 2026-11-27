@@ -6,7 +6,7 @@
 
 Two worker threads: one turns text into PCM with Piper, the other plays PCM, so the next sentence is
 synthesised while the current one plays.  Voice: env WATSON_PIPER_VOICE (a .onnx file), default
-~/docqa-bench/voices/en_US-lessac-medium.onnx.  Playback: `aplay` on Linux, `afplay` on macOS.
+~/docqa-bench/voices/en_US-joe-medium.onnx.  Playback: `aplay` on Linux, `afplay` on macOS.
 If piper-tts or the voice file is missing the Speaker logs once and stays silent (enabled == False).
 
 synth and play can be replaced (tests do) : synth(text) -> (sample_rate, pcm_bytes), play(rate, pcm).
@@ -23,7 +23,7 @@ import wave
 
 log = logging.getLogger("docqa.speak")
 
-DEFAULT_VOICE = "~/docqa-bench/voices/en_US-lessac-medium.onnx"
+DEFAULT_VOICE = "~/docqa-bench/voices/en_US-joe-medium.onnx"   # low male (~90 Hz), unlike the user (mezzo-soprano)
 
 
 def voice_path():

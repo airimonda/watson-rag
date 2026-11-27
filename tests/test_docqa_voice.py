@@ -81,13 +81,23 @@ def test_decide():
 
 def test_audio_ctx_sizing():
     sr = voice.SAMPLE_RATE
-    assert voice.audio_ctx_for(3 * sr) == 150 + 64
+    assert voice.audio_ctx_for(3 * sr) == voice.MIN_AUDIO_CTX       # short clips get the 384 floor
+    assert voice.audio_ctx_for(int(2.9 * sr)) == 384               # the live clip that looped at 204
+    assert voice.audio_ctx_for(10 * sr) == 500 + 64
     for secs in (0.4, 1, 2.9, 7.3, 14.99):
         n = int(secs * sr)
         ctx = voice.audio_ctx_for(n)
-        assert ctx >= n / 320 and ctx <= 50 * secs + 66, (secs, ctx)
+        assert ctx >= n / 320 and ctx >= 384 and ctx <= max(384, 50 * secs + 66), (secs, ctx)
     assert voice.audio_ctx_for(40 * sr) == 1500                    # capped at the 30 s window
     assert voice.audio_ctx_for(29 * sr) == 1500                    # 1450 + margin would exceed it
+
+
+def test_collapse_repeats_and_token_cap():
+    looped = ("How many bar sells are there in the shipment. How many bar sells are there in the shipment? "
+              "How many bar sells are there in the shipment. How many")
+    assert voice.collapse_repeats(looped) == "How many bar sells are there in the shipment."
+    assert voice.collapse_repeats("Watson, stop. Watson, what is the budget?") == "Watson, stop. Watson, what is the budget?"
+    assert voice.max_tokens_for(3 * voice.SAMPLE_RATE) == 40
 
 
 def test_prompt_from_collection():
@@ -386,7 +396,7 @@ def test_handle_window_rules_and_wake_only():
         harness.answer = orig
 
 
-TESTS = [test_wake_word_matches_and_strips, test_stop_words, test_decide, test_audio_ctx_sizing,
+TESTS = [test_wake_word_matches_and_strips, test_stop_words, test_decide, test_audio_ctx_sizing, test_collapse_repeats_and_token_cap,
          test_prompt_from_collection, test_segmenter_cuts_speech_with_preroll_and_hangover,
          test_segmenter_ignores_blips_and_bridges_short_pauses, test_segmenter_max_length_forces_an_end,
          test_voice_turn_end_to_end_with_followup_and_ignored_speech, test_global_events_mirror_a_voice_turn,

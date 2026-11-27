@@ -85,7 +85,7 @@ transcribing, ignored) and what it heard; a question asked by voice shows up as 
 | `WATSON_VISION_MODEL` | `google/gemini-3.5-flash-lite` | image captions |
 | `WATSON_EMBED_MODEL` | `models/potion-base-8M` if present | embedding model |
 | `WATSON_SEARCH` | hybrid | `bm25` = keyword only |
-| `WATSON_PIPER_VOICE` | `~/docqa-bench/voices/en_US-lessac-medium.onnx` | Piper voice |
+| `WATSON_PIPER_VOICE` | `~/docqa-bench/voices/en_US-joe-medium.onnx` | Piper voice (low male, chosen to sound unlike the user) |
 | `WATSON_WHISPER_MODEL` | `~/docqa-bench/models/ggml-tiny.en-q5_1.bin` | Whisper model (`--voice`) |
 | `WATSON_VAD_MODEL` | `~/docqa-dev/models/silero_vad.onnx` | Silero VAD model (`--voice`) |
 | `WATSON_WHISPER_THREADS` | `4` | Whisper threads |

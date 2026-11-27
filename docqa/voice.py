@@ -21,6 +21,7 @@ import asyncio
 import collections
 import difflib
 import io
+import json
 import logging
 import math
 import os
@@ -47,6 +48,8 @@ TAIL_S = 0.2                         # silence kept after the last speech block 
 MAX_UTTERANCE_S = 15.0
 FOLLOWUP_S = 8.0                     # after Watson finishes speaking, no wake word needed
 ECHO_TAIL_S = 0.4                    # speech starting this soon after Watson went quiet is room echo
+STALE_S = 8.0                        # a clip that ended longer ago than this is not transcribed
+BARGE_MAX_S = 2.5                    # while Watson speaks, longer clips are his own echo and are skipped
 MIN_ASR_S = 0.3
 MAX_PENDING = 4                      # utterances waiting for Whisper; older ones are dropped
 
@@ -147,11 +150,33 @@ def decide(text, active, in_window):
 
 # ---------------------------------------------------------------- audio sizing and the Whisper prompt
 
-def audio_ctx_for(n_samples, margin=64, cap=1500):
-    """Whisper encoder positions for a clip: 50 per second of audio plus a margin, never below what the
-    clip needs (1 position per 320 samples), capped at the full 30 s window (1500)."""
+MIN_AUDIO_CTX = 384   # 7.7 s window. Below this tiny.en loops: on the Pi gate audio_ctx 256 repeated
+                      # itself (WER 30%), and a live 2.9 s question at 204 repeated one sentence 16x (20.8 s).
+
+
+def audio_ctx_for(n_samples, margin=64, cap=1500, floor=MIN_AUDIO_CTX):
+    """Whisper encoder positions for a clip: 50 per second of audio plus a margin, never below
+    `floor` (see MIN_AUDIO_CTX) or what the clip needs, capped at the full 30 s window (1500)."""
     need = math.ceil(n_samples / 320)
-    return min(cap, max(need, need + margin))
+    return min(cap, max(floor, need + margin))
+
+
+def max_tokens_for(n_samples):
+    """Upper bound on text tokens for a clip (speech is ~3-4 tokens/s): stops a decoding loop early."""
+    return int(n_samples / SAMPLE_RATE * 8) + 16
+
+
+def collapse_repeats(text):
+    """Keep one copy of sentences Whisper repeated, and drop a trailing fragment of a repeat."""
+    parts = [p.strip() for p in re.split(r"(?<=[.?!])\s+", text.strip()) if p.strip()]
+    out, seen = [], set()
+    for p in parts:
+        key = re.sub(r"[^a-z0-9 ]", "", p.lower()).strip()
+        if not key or key in seen or any(s.startswith(key) for s in seen):
+            continue
+        seen.add(key)
+        out.append(p)
+    return " ".join(out)
 
 
 _CAP = re.compile(r"\b[A-Z][A-Za-z0-9]{2,}\b")
@@ -310,13 +335,14 @@ class WhisperASR:
         model = self.load()
         ctx = audio_ctx_for(len(audio))
         params = dict(no_context=True, single_segment=True, audio_ctx=ctx, language="en", print_progress=False,
-                      print_realtime=False, print_timestamps=False)
+                      print_realtime=False, print_timestamps=False, max_tokens=max_tokens_for(len(audio)))
         if prompt:
             params["initial_prompt"] = prompt
         t0 = time.monotonic()
         segs = model.transcribe(audio.astype(np.float32), **params)
         ms = round((time.monotonic() - t0) * 1000)
-        return {"text": " ".join(s.text.strip() for s in segs).strip(), "ms": ms, "audio_ctx": ctx}
+        raw = " ".join(s.text.strip() for s in segs).strip()
+        return {"text": collapse_repeats(raw), "raw": raw, "ms": ms, "audio_ctx": ctx}
 
 
 class SoundDeviceMic:
@@ -467,6 +493,14 @@ class VoiceController:
                 if len(utt["audio"]) < MIN_ASR_S * SAMPLE_RATE:
                     self._set_state("listening")
                     return
+                # While Watson is talking the mic hears his own voice (seen live on the Pi). Mark the clip;
+                # the Whisper worker then checks only its start before spending time on all of it.
+                # The clip is checked when it ends, often just after Watson went quiet, so "speaking now"
+                # is not enough: it counts if Watson spoke at any point after the clip began.
+                last_done = getattr(self.pilot, "last_done", None)
+                utt["during_speech"] = (bool(getattr(getattr(self.pilot, "speaker", None), "busy", False))
+                                        or bool(getattr(self.pilot, "active", lambda: False)())
+                                        or (last_done is not None and last_done >= utt["start_t"] - ECHO_TAIL_S))
                 self._set_state("transcribing")
                 self._work.put(utt)
                 while self._work.qsize() > MAX_PENDING:
@@ -533,6 +567,39 @@ class VoiceController:
             utt = self._work.get()
             if utt is None:
                 return
+            # Keep only the newest clip and never transcribe one that ended long ago: on the Pi a
+            # live question waited 85 s behind earlier clips (Whisper itself took 0.86 s).
+            dropped = 0
+            while True:
+                try:
+                    newer = self._work.get_nowait()
+                except queue.Empty:
+                    break
+                if newer is None:
+                    return
+                utt, dropped = newer, dropped + 1
+            if time.monotonic() - utt["speech_end_t"] > STALE_S:
+                dropped += 1
+                utt = None
+            if dropped:
+                log.info("dropped %d stale clip(s) waiting for Whisper", dropped)
+                self._log_dropped(dropped)
+            if utt is None:
+                self._finish_idle()
+                continue
+            # A long clip heard while Watson speaks is usually his own voice. Transcribe only its first
+            # BARGE_MAX_S: go on only if that starts with the wake word or a stop word (a barge-in).
+            n_probe = int(BARGE_MAX_S * SAMPLE_RATE)
+            if utt.get("during_speech") and len(utt["audio"]) > n_probe:
+                try:
+                    probe = self.asr.transcribe(utt["audio"][:n_probe], "")["text"]
+                except Exception:
+                    log.exception("Whisper failed on the barge-in probe")
+                    probe = ""
+                if not (wake_split(probe)[0] or is_stop(probe)):
+                    self._log_skipped_echo(len(utt["audio"]) / SAMPLE_RATE, probe)
+                    self._finish_idle()
+                    continue
             try:
                 res = self.asr.transcribe(utt["audio"], self._prompt_for(self.pilot.selected))
             except Exception as e:
@@ -546,6 +613,40 @@ class VoiceController:
             utt["speech_end_to_transcript_ms"] = round((now - utt["speech_end_t"]) * 1000)
             if self.loop is not None and not self.loop.is_closed():
                 asyncio.run_coroutine_threadsafe(self.handle(utt), self.loop)
+
+    def _log_skipped_echo(self, seconds, probe=""):
+        try:
+            path = os.path.join(getattr(self.pilot, "data", "."), "voice_log.jsonl")
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "action": "skipped_echo",
+                                    "audio_s": round(seconds, 2), "probe": probe}, ensure_ascii=False) + "\n")
+        except Exception:
+            log.exception("could not write voice_log.jsonl")
+
+    def _log_dropped(self, n):
+        try:
+            path = os.path.join(getattr(self.pilot, "data", "."), "voice_log.jsonl")
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "action": "dropped_stale",
+                                    "count": n}) + "\n")
+        except Exception:
+            log.exception("could not write voice_log.jsonl")
+
+    def _log_heard(self, utt, action, in_window):
+        """Every utterance (asked, stopped or ignored) goes to <data>/voice_log.jsonl.
+
+        The Pi keeps no user journal, so without this an ignored utterance leaves no trace.
+        """
+        rec = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "text": utt["text"], "action": action[0],
+               "detail": action[1] if len(action) > 1 else None, "followup_window": in_window,
+               "whisper_ms": utt["whisper_ms"], "audio_ctx": utt["audio_ctx"], "audio_s": utt.get("audio_s"),
+               "speech_end_to_transcript_ms": utt.get("speech_end_to_transcript_ms")}
+        try:
+            path = os.path.join(getattr(self.pilot, "data", "."), "voice_log.jsonl")
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        except Exception:
+            log.exception("could not write voice_log.jsonl")
 
     def _finish_idle(self):
         if not self.seg.in_speech and self._work.empty():
@@ -561,6 +662,7 @@ class VoiceController:
                      and utt["start_t"] - pilot.last_done <= FOLLOWUP_S)
         action = decide(text, pilot.active(), in_window)
         log.info("heard %r -> %s (whisper %d ms, ctx %d)", text, action[0], utt["whisper_ms"], utt["audio_ctx"])
+        self._log_heard(utt, action, in_window)
         quiet = not self.seg.in_speech and self._work.empty()
         shown = clean_transcript(text)
         if action[0] == "ignore":
