@@ -1,9 +1,9 @@
-"""Watson Pilot: one process, one page, for pilot-testing the document assistant from a browser.
+"""Watson: one process, one page (the demo screen), for the document assistant.
 
     python -m docqa.server --data data --port 8301 [--no-speak] [--voice] [--host 127.0.0.1]
 
 Runs on the Pi (it also speaks the answers there); the Mac only runs the browser.
-  GET  /                       the page (docqa/ui/pilot.html)
+  GET  /                       the page: the demo screen (docqa/ui/display.html); /display serves the same page
   GET  /api/dbs                collections = subfolders of --data holding docs.sqlite
   POST /api/dbs/select         {name}
   POST /api/ingest             multipart zip upload -> `python -m docqa.ingest` subprocess (one at a time)
@@ -14,15 +14,13 @@ Runs on the Pi (it also speaks the answers there); the Mac only runs the browser
   GET  /api/events             one global Server-Sent stream: voice state, and every turn (typed or spoken) as
                                {"type":"turn_event","turn_id","ev"} plus {"type":"voice_turn"} for spoken ones;
                                ?replay=1 first replays the running (or just finished) turn
-  GET  /display                the demo screen (docqa/ui/display.html): read-only, driven by /api/events
   GET  /fonts/<file>           Inter and JetBrains Mono (vendored, the screen works offline)
   GET  /api/display/stats      small counts for the demo screen: files by type, passages, examples
   GET/POST /api/voice          listening state / {on} switch (only with --voice)
   POST /api/voice/wav          test mode: raw WAV body played through the microphone path in real time
   GET  /api/media/<collection>/<file>   image from that collection's media folder
   GET  /api/chunk/<id>         chunk text + file + loc + image;  GET /api/cite?label=  same, by citation label
-  POST /api/rate               {turn_id, rating: up|down, note}
-Every answered turn and every rating is appended to <data>/pilot_log.jsonl.
+Every answered turn is appended to <data>/pilot_log.jsonl.
 
 Spoken questions (--voice) live in docqa/voice.py; they call Pilot.ask_voice().  Every turn's events are
 mirrored to /api/events, so the demo screen shows typed and spoken turns alike.
@@ -108,7 +106,7 @@ class Pilot:
         os.makedirs(self.data, exist_ok=True)
         self.log_path = os.path.join(self.data, "pilot_log.jsonl")
         self.turn = None                          # the current (or last) Turn
-        self.turns = collections.OrderedDict()    # turn_id -> logged record, for ratings
+        self.turns = collections.OrderedDict()    # turn_id -> logged record
         self.sessions = collections.OrderedDict()  # session id -> [{"question", "say"}]
         self.selected = None
         self.ingest = None
@@ -135,7 +133,7 @@ class Pilot:
                 continue
             path = self.db_path(name)
             st = os.stat(path)
-            row = {"name": name, "files": 0, "chunks": 0, "created": getattr(st, "st_birthtime", st.st_mtime),
+            row = {"name": name, "label": collection_label(name), "files": 0, "chunks": 0, "created": getattr(st, "st_birthtime", st.st_mtime),
                    "ingesting": bool(self.ingest and self.ingest.name == name and self.ingest.running())}
             try:
                 conn = store.connect_ro(path)
@@ -294,12 +292,6 @@ class Pilot:
     def append_log(self, rec):
         with open(self.log_path, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-
-    def rate(self, turn_id, rating, note):
-        rec = dict(self.turns.get(turn_id) or {})
-        rec.update({"kind": "rating", "t": now_iso(), "turn_id": turn_id, "rating": rating, "note": note,
-                    "known_turn": turn_id in self.turns})
-        self.append_log(rec)
 
     # ---------------------------------------------------------- ingest
 
@@ -524,7 +516,7 @@ def create_app(data_dir="data", speak=True, speaker=None, voice=None):
         await pilot.stop()
         await llm.close_default()
 
-    app = FastAPI(title="Watson Pilot", lifespan=lifespan)
+    app = FastAPI(title="Watson", lifespan=lifespan)
     app.state.pilot = pilot
 
     def read_page(name, media_type):
@@ -533,11 +525,13 @@ def create_app(data_dir="data", speak=True, speaker=None, voice=None):
 
     @app.get("/")
     def index():
-        return read_page("pilot.html", "text/html")
+        """The one page: the demo screen, full screen on the audience's display.  Its few operator controls
+        (collection menu, upload, typed question) stay out of the way until needed."""
+        return read_page("display.html", "text/html")
 
-    @app.get("/display")
+    @app.get("/display", include_in_schema=False)
     def display():
-        """The demo screen: full-screen on the audience's display, read-only (no controls)."""
+        """The old address of the same page, so bookmarks keep working."""
         return read_page("display.html", "text/html")
 
     @app.get("/fonts/{name}")
@@ -740,22 +734,11 @@ def create_app(data_dir="data", speak=True, speaker=None, voice=None):
             conn.close()
         return {"label": label, "chunks": out}
 
-    @app.post("/api/rate")
-    def rate(body: dict):
-        rating = body.get("rating")
-        if rating not in ("up", "down"):
-            raise HTTPException(400, "rating must be up or down")
-        turn_id = str(body.get("turn_id") or "")
-        if not turn_id:
-            raise HTTPException(400, "turn_id missing")
-        pilot.rate(turn_id, rating, str(body.get("note") or "")[:2000])
-        return {"ok": True}
-
     return app
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Watson Pilot web server")
+    ap = argparse.ArgumentParser(description="Watson web server")
     ap.add_argument("--data", default="data", help="folder of collections (subfolders holding docs.sqlite)")
     ap.add_argument("--port", type=int, default=8301)
     ap.add_argument("--host", default="127.0.0.1", help="localhost only (there is no login); the Mac reaches it through an SSH tunnel. 0.0.0.0 opens it to the network")
@@ -769,7 +752,7 @@ def main(argv=None):
     if a.voice:
         from docqa import voice as voice_mod
         voice = voice_mod.build
-    # open event streams (the pilot page, the demo screen) must not hold a restart up: cut them 3 s after SIGTERM
+    # open event streams (the screen) must not hold a restart up: cut them 3 s after SIGTERM
     uvicorn.run(create_app(a.data, speak=not a.no_speak, voice=voice), host=a.host, port=a.port, log_level="warning",
                 timeout_graceful_shutdown=3)
 

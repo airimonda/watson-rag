@@ -306,7 +306,7 @@ wrap up: fallback sentences if nothing was said, citations, done event</pre>
   <h2>Every moving part</h2>
   <div class="scroll"><table>
     <tr><th>Part</th><th>Runs as</th><th>State it keeps</th><th>If it breaks</th></tr>
-    <tr><td>Pilot server (<code>server.py</code>)</td><td>systemd user service <code>watson-pilot</code> on the Pi, 127.0.0.1:8301</td><td>Selected collection; current turn; per-session history (last 4, in memory); last 300 turns for ratings</td><td>Page unreachable. History is lost on restart; the log file is not</td></tr>
+    <tr><td>Pilot server (<code>server.py</code>)</td><td>systemd user service <code>watson-pilot</code> on the Pi, 127.0.0.1:8301</td><td>Selected collection; current turn; per-session history (last 4, in memory)</td><td>Page unreachable. History is lost on restart; the log file is not</td></tr>
     <tr><td>Harness + model client</td><td>Inside the server process, one asyncio task per question</td><td>Nothing between questions except the HTTP connection</td><td>Spoken apology, error in the log</td></tr>
     <tr><td>Search index (<code>docs.sqlite</code>)</td><td>A file per collection in <code>~/docqa-dev/data/&lt;name&gt;/</code></td><td>Tables: <code>files</code>, <code>chunks</code>, <code>chunks_fts</code>, <code>vectors</code>, <code>meta</code>, <code>images</code>, <code>tables</code> + one SQL table per sheet, <code>progress</code></td><td>Keyword search still works if vectors are missing or from another model (logged once)</td></tr>
     <tr><td>Vector index in memory</td><td>numpy matrix per collection inside the server</td><td>Loaded on the first search; extended when new vectors appear (during captioning)</td><td>Falls back to keyword search</td></tr>
@@ -315,7 +315,7 @@ wrap up: fallback sentences if nothing was said, citations, done event</pre>
     <tr><td>Ingest job</td><td>A separate process (<code>python -m docqa.ingest</code>) started by the server; one at a time</td><td>Its own db folder, <code>ingest.log</code>, progress row</td><td>Error shown on the ingest card; other collections unaffected</td></tr>
     <tr><td>Captioning</td><td>Inside the ingest process, 16 parallel calls</td><td>Image status: pending / done / skipped / failed</td><td>A failed image stays uncaptioned; questions can still send its page to the model</td></tr>
     <tr><td>Cloud</td><td>OpenRouter: minimax (answers), haiku (fallback), gemini flash-lite (captions), web plugin</td><td>None</td><td>Retries, then the fallback model, then an apology</td></tr>
-    <tr><td>Browser page (<code>pilot.html</code>)</td><td>Mac browser via the SSH tunnel</td><td>The turns shown (lost on reload)</td><td>Reload; the server keeps working</td></tr>
+    <tr><td>Browser page (<code>display.html</code>)</td><td>Mac browser via the SSH tunnel</td><td>The turns shown (lost on reload)</td><td>Reload; the server keeps working</td></tr>
   </table></div>
   <p>Not part of the running system yet: the microphone path (voice detection, Whisper, barge-in). The old ME3 files in the repo root (<code>pipecat_assistant.py</code>, <code>brain.py</code>, <code>ui_server.py</code>, …) are not used by the pilot; they will be reused or removed when spoken questions are built.</p>
 </section>
@@ -384,7 +384,7 @@ wrap up: fallback sentences if nothing was said, citations, done event</pre>
 <section id="display">
   <span class="eyebrow">Demo screen and equations · added 2026-11-27</span>
   <h2>The screen people see: <code>/display</code></h2>
-  <p>Designed on a canvas (<a href="https://claude.ai/artifact/Y9gYASHv1D8qvCB2Z9Tffp">Watson Demo Screen</a>) and built as a live page served by the Pi. Open <code>http://localhost:8301/display</code> through the tunnel and go full screen (Cmd+Ctrl+F). The pilot page (<code>/</code>) stays as the operator console.</p>
+  <p>Designed on a canvas (<a href="https://claude.ai/artifact/Y9gYASHv1D8qvCB2Z9Tffp">Watson Demo Screen</a>) and built as a live page served by the Pi. Open <code>http://localhost:8301/</code> through the tunnel and go full screen (Cmd+Ctrl+F). It is the only page: collection menu, zip upload and typed questions live in small controls on it (<code>/display</code> still works).</p>
   <ul>
     <li><strong>Listening</strong> when idle (voice state, example questions built from the collection’s document titles, collection stats); <strong>Thinking</strong> from the question until the first spoken sentence (“Let me check.” and live tool steps); <strong>Answer</strong> (big spoken line, full answer with typeset math, numbered sources with snippets, pictures and SQL, steps, timings); <strong>Reading documents</strong> while a zip is ingesting.</li>
     <li>Driven by one event stream (<code>/api/events</code>) that now carries every turn, typed or spoken; a reloaded screen catches up on the running answer; it reconnects by itself after a restart.</li>
@@ -406,10 +406,10 @@ wrap up: fallback sentences if nothing was said, citations, done event</pre>
   <ol>
     <li>Open the tunnel (the Mac browser can’t reach the Pi’s LAN address without macOS Local Network permission):
       <pre>ssh -N -L 8301:localhost:8301 abnunez@192.168.1.80</pre></li>
-    <li>Open <code>http://localhost:8301</code>. Pick a collection: <code>demo</code> (25-file fake company) or <code>scale</code> (480 files, 12,707 chunks).</li>
-    <li>Type a question. You see the tool steps, the answer, clickable citations with the source text and image, and timings. Watson speaks through the Pi speaker.</li>
-    <li>Rate with Helpful / Not helpful; every turn is logged to <code>~/docqa-dev/data/pilot_log.jsonl</code> on the Pi.</li>
-    <li>Upload zip ingests a new collection with a live progress card.</li>
+    <li>Open <code>http://localhost:8301</code>. Pick a collection from the chip at the top left: <code>demo</code> (25-file fake company) or <code>scale</code> (480 files, 12,707 chunks).</li>
+    <li>Press <code>/</code> and type a question (or speak it). You see the tool steps, the answer, the sources with text and image, and timings. Watson speaks through the Pi speaker. Esc stops it.</li>
+    <li>Every turn is logged to <code>~/docqa-dev/data/pilot_log.jsonl</code> on the Pi.</li>
+    <li>Drop a zip on the window (or chip menu, Upload documents) to ingest a new collection; the Reading screen shows progress.</li>
   </ol>
   <p>The server runs as a systemd user service on the Pi: it starts at boot and restarts itself after a crash. It listens on 127.0.0.1 only, so the tunnel is the way in.</p>
   <pre>systemctl --user status watson-pilot      # is it running?
@@ -445,7 +445,7 @@ systemctl --user disable --now watson-pilot   # turn autostart off</pre>
     <tr><td><code>vision.py</code></td><td>Image captions, 16 in parallel, retries</td></tr>
     <tr><td><code>harness.py</code></td><td>The answer loop, tools, SAY/SHOW parser, speak-vs-show rule</td></tr>
     <tr><td><code>llm.py</code>, <code>openrouter.py</code></td><td>Streaming model client, retries, fallback, reasoning effort, key loading</td></tr>
-    <tr><td><code>server.py</code>, <code>ui/pilot.html</code></td><td>Pilot web app: ask (SSE), stop, upload and ingest, ratings, media</td></tr>
+    <tr><td><code>server.py</code>, <code>ui/display.html</code></td><td>Web app and its one page: ask (SSE), stop, upload and ingest, events, media</td></tr>
     <tr><td><code>speak.py</code></td><td>Piper speech on the Pi speaker, sentence queue, stop</td></tr>
     <tr><td><code>ask.py</code>, <code>run_eval.py</code>, <code>type_report.py</code></td><td>Command-line question, evaluation scorer, per-type report</td></tr>
     <tr><td><code>bench/</code>, <code>eval/</code></td><td>Benchmarks (judge, paraphrase, chunk recall, latency breakdown) and test sets (demo 60, scale 480, held-out 60)</td></tr>

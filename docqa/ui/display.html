@@ -30,8 +30,23 @@ svg { flex-shrink: 0; }
 header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 40px; border-bottom: 1px solid var(--line-soft); flex-shrink: 0; }
 .brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
 .brand .name { font-size: 20px; font-weight: 700; letter-spacing: .2px; }
-.collpill { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; min-width: 0; white-space: nowrap; }
+.collwrap { position: relative; min-width: 0; }
+.collpill { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; font: inherit; font-size: 14px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; min-width: 0; white-space: nowrap; cursor: pointer; }
 .collpill span { overflow: hidden; text-overflow: ellipsis; }
+.collpill .chev { opacity: .55; margin-left: 2px; }
+.collpill:hover, .collpill[aria-expanded="true"] { border-color: var(--chip-line); color: var(--text-soft); }
+.collpill:hover .chev, .collpill[aria-expanded="true"] .chev { opacity: 1; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.menu { position: absolute; top: calc(100% + 8px); left: 0; z-index: 30; min-width: 340px; max-width: 520px; padding: 6px; background: var(--surface); border: 1px solid var(--chip-line); border-radius: 14px; box-shadow: 0 16px 48px rgba(0, 0, 0, .55); display: flex; flex-direction: column; }
+.mhead { padding: 8px 12px 4px; font-size: 12px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted-2); }
+.msep { height: 1px; margin: 6px 8px; background: var(--line); }
+.mi { display: flex; align-items: center; gap: 10px; width: 100%; font: inherit; font-size: 15px; text-align: left; color: var(--text-soft); background: none; border: 0; border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+.mi:hover, .mi:focus-visible { background: var(--chip); color: var(--text); outline: none; }
+.mi:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.mi .tick { width: 18px; display: inline-flex; justify-content: center; color: var(--accent); flex-shrink: 0; }
+.mi .mt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi .mm { flex-shrink: 0; font-size: 13px; color: var(--muted); }
+.mi[role="menuitemradio"][aria-checked="true"] .mt { color: var(--text); font-weight: 600; }
 .pill { display: inline-flex; align-items: center; gap: 10px; height: 36px; font-size: 15px; font-weight: 600; border-radius: 999px; padding: 0 15px; border: 1px solid currentColor; white-space: nowrap; }
 .pill.accent { color: var(--accent); }
 .pill.amber { color: var(--amber); }
@@ -50,7 +65,28 @@ header { display: flex; flex-wrap: wrap; align-items: center; justify-content: s
 .mono { font-family: var(--mono); }
 .ms { font-family: var(--mono); font-size: 15px; color: var(--muted); white-space: nowrap; }
 footer { padding: 18px 40px; border-top: 1px solid var(--line-soft); font-size: 15px; color: var(--muted-2); display: flex; flex-wrap: wrap; gap: 8px 24px; flex-shrink: 0; }
-#reconnect { margin-left: auto; color: var(--amber); font-size: 14px; }
+#reconnect { color: var(--amber); font-size: 14px; }
+#typebtn { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 14px; color: var(--muted); background: none; border: 1px solid var(--line-soft); border-radius: 999px; padding: 3px 12px; cursor: pointer; }
+#typebtn:hover { color: var(--text-soft); border-color: var(--chip-line); }
+kbd { font-family: var(--mono); font-size: 12px; color: var(--muted); border: 1px solid var(--chip-line); border-radius: 6px; padding: 1px 6px; }
+
+/* operator layer: upload line, typed question, drop hint, notice.  All absolute inside #app, so the page zoom applies. */
+#app { position: relative; }
+#upline { flex-shrink: 0; padding: 10px 40px 12px; border-bottom: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 8px; font-size: 15px; color: var(--text-soft); }
+#upline .row { display: flex; justify-content: space-between; gap: 16px; }
+#upline .row span:last-child { font-family: var(--mono); color: var(--muted); white-space: nowrap; }
+#upline .track { height: 6px; }
+#askbox { position: absolute; left: 0; right: 0; bottom: 0; z-index: 40; padding: 18px 40px 22px; background: var(--surface); border-top: 1px solid var(--accent); display: flex; flex-direction: column; gap: 10px; box-shadow: 0 -12px 40px rgba(0, 0, 0, .5); }
+#askbox .row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+#askbox .keys { font-size: 14px; color: var(--muted-2); }
+#askin { width: 100%; font: inherit; font-size: 28px; color: var(--text); background: var(--bg); border: 1px solid var(--chip-line); border-radius: 12px; padding: 12px 16px; }
+#askin:focus { outline: 0; border-color: var(--accent); }
+#askin::placeholder { color: var(--muted-2); }
+#drop { position: absolute; inset: 0; z-index: 60; background: rgba(11, 13, 18, .97); padding: 28px; display: flex; pointer-events: none; }
+#drop > div { flex: 1; border: 2px dashed var(--accent); border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--accent); }
+#drop b { font-size: 44px; font-weight: 600; letter-spacing: -.4px; color: var(--text); }
+#drop span { font-size: 20px; color: var(--muted); }
+#note { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); z-index: 45; max-width: 80%; font-size: 16px; color: var(--amber); background: var(--surface); border: 1px solid var(--chip-line); border-radius: 999px; padding: 10px 20px; box-shadow: 0 8px 28px rgba(0, 0, 0, .5); }
 
 /* listening */
 .listen { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; padding: 40px 40px 24px; text-align: center; }
@@ -162,7 +198,8 @@ footer { padding: 18px 40px; border-top: 1px solid var(--line-soft); font-size: 
 @media (max-width: 1000px) {
   html, body { overflow: auto; } #app { height: auto !important; min-height: 100vh; overflow: visible; }
   .answer { grid-template-columns: minmax(0, 1fr); padding: 24px 20px; }
-  header, footer { padding-left: 20px; padding-right: 20px; }
+  header, footer, #upline { padding-left: 20px; padding-right: 20px; }
+  #askbox { padding-left: 20px; padding-right: 20px; }
   .tiles > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wide { padding: 28px 20px; }
 }
@@ -171,16 +208,30 @@ footer { padding: 18px 40px; border-top: 1px solid var(--line-soft); font-size: 
 <body>
 <div id="app">
   <header>
-    <div class="brand"><span class="name">Watson</span><span class="collpill" id="coll"></span></div>
+    <div class="brand"><span class="name">Watson</span>
+      <div class="collwrap">
+        <button type="button" class="collpill" id="coll" aria-haspopup="menu" aria-expanded="false" aria-controls="menu"></button>
+        <div class="menu hidden" id="menu" role="menu" aria-label="Collections"></div>
+      </div>
+    </div>
     <span id="pill"></span>
   </header>
+  <div id="upline" class="hidden" role="status"></div>
   <div id="view"></div>
   <footer>
     <span>Say “Watson, …” to ask</span>
-    <span>Say “stop” to interrupt</span>
+    <span>Say “stop” or press Esc to interrupt</span>
     <span>Follow-ups within 8 seconds need no “Watson”</span>
     <span id="reconnect" class="hidden">Reconnecting…</span>
+    <button type="button" id="typebtn">Type a question <kbd>/</kbd></button>
   </footer>
+  <div id="askbox" class="hidden" role="dialog" aria-label="Ask Watson">
+    <div class="row"><label class="label" for="askin">Ask Watson</label><span class="keys"><kbd>Enter</kbd> to ask · <kbd>Esc</kbd> to close</span></div>
+    <input type="text" id="askin" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="Type your question about the documents">
+  </div>
+  <div id="note" class="hidden" role="status" aria-live="polite"></div>
+  <div id="drop" class="hidden" aria-hidden="true"><div><b>Drop a .zip to read it</b><span>Watson reads the files inside and answers from them</span></div></div>
+  <input type="file" id="file" accept=".zip,application/zip" class="hidden" tabindex="-1" aria-label="Choose a zip of documents">
 </div>
 
 <script src="/marked.min.js"></script>
@@ -194,11 +245,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ------------------------------------------------------------ state
 // One state object.  /api/events (every turn, voice state) and two polls (ingest progress, collection counts) feed it;
-// render() decides which of the four screens shows.  Nothing here talks back to the server except reads.
+// render() decides which of the four screens shows.  The screen only talks back through the operator layer at the
+// end of this file: the collection menu, an upload, a typed question, and Esc to stop.
 const S = {
   online: false, offlineSince: Date.now(), loaded: false,
   voiceEnabled: false, voice: {on: false, state: "off"},
-  selected: null, stats: null,
+  selected: null, collections: [], stats: null,
   ingest: {running: false, phase: "idle"}, ingestBase: null, ingestStats: null,
   turn: null,
 };
@@ -214,6 +266,8 @@ const oneLine = (s, n) => { s = String(s || "").replace(/\s+/g, " ").trim(); ret
 
 const I = {   // icons: 24x24 stroke icons from the design
   file: '<path d="M4 4h10l6 6v10H4z"/><path d="M14 4v6h6"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   micoff: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/>',
   arc: '<path d="M12 3a9 9 0 1 0 9 9"/>',
@@ -236,7 +290,7 @@ function put(el, html, after) {
   return true;
 }
 
-// ------------------------------------------------------------ answer rendering (markdown + KaTeX, as in pilot.html)
+// ------------------------------------------------------------ answer rendering (markdown + KaTeX)
 function sanitize(doc) {
   doc.querySelectorAll("script,style,iframe,object,embed,link,meta,form,base").forEach((n) => n.remove());
   doc.querySelectorAll("*").forEach((el) => {
@@ -470,6 +524,7 @@ async function refreshStats() {
   try {
     const d = await getJSON("/api/dbs");
     S.selected = d.selected;
+    S.collections = d.collections || [];
     S.voiceEnabled = !!d.voice;
     if (d.selected) {
       const st = await getJSON("/api/display/stats?collection=" + encodeURIComponent(d.selected));
@@ -480,16 +535,26 @@ async function refreshStats() {
   S.loaded = true;
   scheduleRender();
 }
+let ingestTimer = null, pickedName = null;
+function kickIngest() { clearTimeout(ingestTimer); pollIngest(); }       // look now (an upload just finished)
 async function pollIngest() {
   let delay = 2000;
   try {
     const st = await getJSON("/api/ingest/progress");
     const wasRunning = S.ingest.running;
     S.ingest = st;
+    // The new collection becomes the selected one as soon as its text is searchable (phase B), so questions work
+    // while the pictures are still described.  Only for a job this page has watched run: reloading the page later
+    // must not undo a collection chosen by hand.
+    if (st.name && pickedName !== st.name && ((st.running && st.phase === "B") || (wasRunning && !st.running && st.phase === "done"))) {
+      pickedName = st.name;
+      try { await postJSON("/api/dbs/select", {name: st.name}); S.selected = st.name; refreshStats(); } catch (e) { /* retried below */ pickedName = null; }
+    }
     const live = st.running && ["starting", "unpack", "A", "B"].includes(st.phase);
     if (live) {
       delay = 1000;
       if (!wasRunning) { S.turn = null; S.ingestBase = null; }
+      if (S.ingestStatsFor !== st.name) { S.ingestStats = null; S.ingestStatsFor = st.name; }   // not the previous zip's numbers
       try { S.ingestStats = await getJSON("/api/display/stats?examples=0&collection=" + encodeURIComponent(st.name)); } catch (e) { /* db not there yet */ }
       const p = st.progress || {};
       const capDone = (p.images_done || 0) + (p.images_failed || 0);
@@ -500,7 +565,7 @@ async function pollIngest() {
     }
   } catch (e) { /* the event stream shows the outage */ }
   scheduleRender();
-  setTimeout(pollIngest, delay);
+  ingestTimer = setTimeout(pollIngest, delay);
 }
 setInterval(refreshStats, 10000);
 
@@ -538,7 +603,7 @@ function pillSpec(view) {
 function collText(view) {
   if (view === "ingest") {
     const st = S.ingestStats || {}, p = S.ingest.progress || {};
-    const bits = [st.source || (S.ingest.name || "documents") + ".zip"];
+    const bits = [st.source || String(S.ingest.name || "documents").replace(/-\d{8}-\d{6}$/, "") + ".zip"];
     if (st.zip_bytes) bits.push(fmtBytes(st.zip_bytes));
     if (p.files_total) bits.push(p.files_total + " files");
     return bits.join(" · ");
@@ -554,13 +619,13 @@ function viewListen() {
   if (!S.loaded) return "";
   if (!st) {
     main = '<main class="listen"><div class="ring off"><div>' + icon("mic", 44) + '</div></div><div class="prompt"><p class="big">Waiting for documents</p>' +
-           '<p class="sub">Upload a zip on the operator page to start.</p></div></main>';
+           '<p class="sub">Drop a .zip anywhere on this screen to start.</p></div></main>';
     return main;
   }
   const ex = (st.examples || []).map((q) => "<span>“Watson, " + esc(q) + "”</span>").join("");
   main = '<main class="listen"><div class="ring' + (voiceOff ? " off" : "") + '"><div>' + icon(voiceOff ? "micoff" : "mic", 44) + '</div></div>' +
     '<div class="prompt"><p class="big">Ask me about your documents</p><p class="sub">' +
-    (voiceOff ? "Voice is off. Questions typed on the operator page show up here." : "Start with “Watson”, then your question.") + "</p></div>" +
+    (voiceOff ? "Voice is off. Press / to type a question." : "Start with “Watson”, then your question.") + "</p></div>" +
     '<div class="examples">' + ex + "</div></main>";
   const tile = (n, text) => '<div class="tile"><b>' + fmtInt(n) + "</b><span>" + text + "</span></div>";
   const tiles = '<section class="tiles"><div>' +
@@ -619,7 +684,7 @@ function stepRows(t) {
 function viewThinking() {
   return '<main class="wide" style="gap:32px;padding-top:44px"><div class="ask-label"><span class="label">You asked</span><p class="thinking-q" id="q"></p></div>' +
     '<p class="filler" id="filler"></p><div class="card steps" id="steps"><div id="stepsdone"></div><div id="steplive"></div></div>' +
-    '<p class="hint">Web facts will be marked “from the web”. Say “stop” to cancel.</p></main>';
+    '<p class="hint">Web facts will be marked “from the web”. Say “stop” or press Esc to cancel.</p></main>';
 }
 function fillThinking() {
   const t = S.turn;
@@ -720,7 +785,8 @@ function render() {
   const pill = pillSpec(view);
   put("pill", '<span class="pill ' + pill.cls + '">' + pill.icon + esc(pill.text) + "</span>");
   const ct = collText(view);
-  put("coll", icon("file", 14) + "<span>" + esc(ct) + "</span>");
+  put("coll", icon("file", 14) + "<span>" + esc(ct) + "</span>" + icon("chev", 12, ' class="chev"'));
+  if (menuOpen) putMenu();
   if (view === "listen") put("view", viewListen());
   else if (view === "ingest") put("view", viewIngest());
   else if (view === "thinking") fillThinking();
@@ -743,6 +809,189 @@ function fit() {
 }
 window.addEventListener("resize", fit);
 fit();
+
+// ------------------------------------------------------------ operator layer
+// The audience never needs any of this; it sits in the header chip (a menu), the footer ("Type a question"), the
+// keyboard ("/" and Esc) and the window itself (drop a zip).  Everything the screen shows still comes from the
+// server; these only send.
+async function postJSON(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+  if (!r.ok) {
+    let msg = "error " + r.status;
+    try { msg = (await r.json()).detail || msg; } catch (e) { /* not json */ }
+    throw new Error(msg);
+  }
+  return r.json();
+}
+let noteTimer = null;
+function note(text) {
+  const n = $("note");
+  n.textContent = text;
+  n.classList.remove("hidden");
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => n.classList.add("hidden"), 5000);
+}
+
+// ---- the collection menu
+let menuOpen = false;
+const menuItems = () => Array.from($("menu").querySelectorAll("button.mi"));
+function menuHTML() {
+  let h = "";
+  const cols = S.collections || [];
+  if (cols.length) {
+    h += '<div class="mhead" role="presentation">Collections</div>';
+    for (const c of cols) {
+      const on = c.name === S.selected;
+      h += '<button type="button" class="mi" role="menuitemradio" aria-checked="' + on + '" data-act="select" data-name="' + esc(c.name) + '">' +
+        '<span class="tick">' + (on ? icon("check", 16) : "") + '</span><span class="mt">' + esc(c.label || c.name) + '</span>' +
+        '<span class="mm">' + plural(c.files || 0, "file", "files") + (c.ingesting ? " · reading" : "") + "</span></button>";
+    }
+    h += '<div class="msep" role="separator"></div>';
+  }
+  h += '<button type="button" class="mi" role="menuitem" data-act="upload"><span class="tick">' + icon("upload", 16) +
+       '</span><span class="mt">Upload documents…</span><span class="mm">.zip</span></button>';
+  if (S.voiceEnabled) {
+    const on = !!(S.voice && S.voice.on);
+    h += '<button type="button" class="mi" role="menuitemcheckbox" aria-checked="' + on + '" data-act="mic"><span class="tick">' +
+         icon(on ? "mic" : "micoff", 16) + '</span><span class="mt">Microphone</span><span class="mm">' + (on ? "On" : "Off") + "</span></button>";
+  }
+  return h;
+}
+function putMenu() {
+  const idx = menuItems().indexOf(document.activeElement);
+  put("menu", menuHTML(), () => { if (idx >= 0) { const it = menuItems()[idx]; if (it) it.focus(); } });
+}
+function openMenu() {
+  menuOpen = true;
+  $("coll").setAttribute("aria-expanded", "true");
+  $("menu").classList.remove("hidden");
+  refreshStats();                                     // fresh counts and collections each time it opens
+  putMenu();
+  const items = menuItems();
+  (items.find((b) => b.getAttribute("aria-checked") === "true") || items[0]).focus();
+}
+function closeMenu(refocus) {
+  if (!menuOpen) return;
+  menuOpen = false;
+  $("coll").setAttribute("aria-expanded", "false");
+  $("menu").classList.add("hidden");
+  if (refocus) $("coll").focus();
+}
+$("coll").addEventListener("click", () => { if (menuOpen) closeMenu(false); else openMenu(); });
+$("menu").addEventListener("click", async (e) => {
+  const b = e.target.closest("button.mi");
+  if (!b) return;
+  const act = b.dataset.act;
+  closeMenu(act !== "upload");
+  if (act === "upload") $("file").click();
+  else if (act === "select") {
+    const name = b.dataset.name;
+    if (name === S.selected) return;
+    try { await postJSON("/api/dbs/select", {name}); S.selected = name; S.stats = null; refreshStats(); }
+    catch (err) { note("Could not switch: " + err.message); }
+  } else if (act === "mic") {
+    try { S.voice = await postJSON("/api/voice", {on: !(S.voice && S.voice.on)}); S.voiceEnabled = true; scheduleRender(); }
+    catch (err) { note("Microphone: " + err.message); }
+  }
+});
+$("menu").addEventListener("keydown", (e) => {
+  const items = menuItems(), i = items.indexOf(document.activeElement);
+  if (e.key === "ArrowDown") { items[(i + 1) % items.length].focus(); e.preventDefault(); }
+  else if (e.key === "ArrowUp") { items[(i - 1 + items.length) % items.length].focus(); e.preventDefault(); }
+  else if (e.key === "Home") { items[0].focus(); e.preventDefault(); }
+  else if (e.key === "End") { items[items.length - 1].focus(); e.preventDefault(); }
+  else if (e.key === "Tab") closeMenu(false);
+});
+document.addEventListener("mousedown", (e) => {
+  if (menuOpen && !$("menu").contains(e.target) && !$("coll").contains(e.target)) closeMenu(false);
+});
+
+// ---- upload: a zip chosen in the menu or dropped on the window
+let upload = null;                                   // {name, loaded, total} while the zip is on its way to the server
+function renderUpload() {
+  const el = $("upline");
+  if (!upload) { el.classList.add("hidden"); el._html = null; return; }
+  el.classList.remove("hidden");
+  const u = upload, pct = u.total ? Math.min(100, 100 * u.loaded / u.total) : 0, sent = u.total && u.loaded >= u.total;
+  el.innerHTML = '<div class="row"><span>' + (sent ? "Upload received, starting to read " : "Uploading ") + "<b>" + esc(u.name) + "</b></span><span>" +
+    (sent ? "100%" : Math.round(pct) + "% · " + fmtBytes(u.loaded) + " of " + fmtBytes(u.total)) + '</span></div><div class="track"><div style="width:' + pct.toFixed(1) + '%"></div></div>';
+}
+function startUpload(f) {
+  if (!f) return;
+  if (!/\.zip$/i.test(f.name)) { note("That is not a .zip file. Drop a zip of documents."); return; }
+  if (upload || S.ingest.running) { note("Already reading another zip"); return; }
+  upload = {name: f.name, loaded: 0, total: f.size};
+  renderUpload();
+  const fd = new FormData();
+  fd.append("file", f);
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "/api/ingest");
+  xhr.upload.onprogress = (e) => { if (e.lengthComputable && upload) { upload.loaded = e.loaded; upload.total = e.total; renderUpload(); } };
+  xhr.onload = () => {
+    upload = null; renderUpload();
+    if (xhr.status === 200) { kickIngest(); return; }
+    let m = "error " + xhr.status;
+    try { m = JSON.parse(xhr.responseText).detail || m; } catch (e) { /* not json */ }
+    note(xhr.status === 409 ? "Already reading another zip" : "Upload failed: " + m);
+  };
+  xhr.onerror = () => { upload = null; renderUpload(); note("Upload failed: the connection dropped"); };
+  xhr.send(fd);
+}
+$("file").addEventListener("change", () => { const f = $("file").files[0]; $("file").value = ""; startUpload(f); });
+let dragDepth = 0;
+const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
+window.addEventListener("dragenter", (e) => { if (!hasFiles(e)) return; e.preventDefault(); if (++dragDepth === 1) $("drop").classList.remove("hidden"); });
+window.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });   // allows the drop; without it the browser opens the file
+window.addEventListener("dragleave", (e) => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; $("drop").classList.add("hidden"); } });
+window.addEventListener("drop", (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0; $("drop").classList.add("hidden");
+  const files = Array.from(e.dataTransfer.files || []);
+  startUpload(files.find((f) => /\.zip$/i.test(f.name)) || files[0]);
+});
+
+// ---- typed question (when the microphone cannot be used) and Esc to stop
+const askOpen = () => !$("askbox").classList.contains("hidden");
+function openAsk() { closeMenu(false); $("note").classList.add("hidden"); $("askbox").classList.remove("hidden"); $("askin").focus(); }
+function closeAsk() { $("askbox").classList.add("hidden"); $("askin").value = ""; $("askin").blur(); }
+async function sendQuestion(q) {
+  try {
+    const r = await fetch("/api/ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question: q})});
+    if (!r.ok) {
+      let m = "error " + r.status;
+      try { m = (await r.json()).detail || m; } catch (e) { /* not json */ }
+      note(m);
+      return;
+    }
+    // The screen follows the turn through /api/events.  This body is the same events again; it is read to its end
+    // because the server cancels the answer if the request is dropped half way.
+    const rd = r.body.getReader();
+    while (!(await rd.read()).done) { /* discard */ }
+  } catch (e) { note("Could not send the question: the connection dropped"); }
+}
+$("typebtn").addEventListener("click", openAsk);
+$("askin").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeAsk(); e.stopPropagation(); }
+  else if (e.key === "Enter" && !e.isComposing) {
+    const q = $("askin").value.trim();
+    if (!q) return;
+    closeAsk();
+    sendQuestion(q);
+  }
+});
+document.addEventListener("keydown", (e) => {
+  const tag = (e.target && e.target.tagName) || "";
+  const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable);
+  if (e.key === "Escape") {
+    if (menuOpen) closeMenu(true);
+    else if (askOpen()) closeAsk();
+    else if (S.turn && !S.turn.final) postJSON("/api/stop", {}).catch(() => {});
+    return;
+  }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "/" && !menuOpen) { e.preventDefault(); openAsk(); }
+});
 
 // ------------------------------------------------------------ start
 render();

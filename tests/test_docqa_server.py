@@ -109,7 +109,7 @@ class Env:
 def test_page_and_marked_served():
     with Env() as e:
         r = e.client.get("/")
-        assert r.status_code == 200 and "Watson Pilot" in r.text
+        assert r.status_code == 200 and "<title>Watson</title>" in r.text and "Watson Pilot" not in r.text
         assert 'src="/marked.min.js"' in r.text
         import re
         external = re.findall(r'(?:src|href)="(https?://[^"]+)"', r.text)
@@ -139,7 +139,7 @@ def test_katex_served_locally():
             r = e.client.get("/katex/" + f)
             assert r.status_code == 200 and r.headers["content-type"] == "font/woff2" and len(r.content) > 1000, f
         # only files inside docqa/ui/katex are served
-        for bad in ("/katex/../pilot.html", "/katex/%2e%2e/pilot.html", "/katex/fonts/../../server.py", "/katex/nothing.js",
+        for bad in ("/katex/../display.html", "/katex/%2e%2e/display.html", "/katex/fonts/../../server.py", "/katex/nothing.js",
                     "/katex/LICENSE"):
             assert e.client.get(bad).status_code == 404, bad
         # the page keeps formulas away from marked and hands them to KaTeX
@@ -153,7 +153,7 @@ def test_dbs_list_and_select():
         assert [c["name"] for c in d["collections"]] == ["demo"], d
         c = d["collections"][0]
         assert c["files"] == 1 and c["chunks"] == 2 and c["created"] > 0      # the unpacked zip is not a file
-        assert d["selected"] == "demo" and d["speaking"] is False
+        assert c["label"] == "demo" and d["selected"] == "demo" and d["speaking"] is False
         assert e.client.post("/api/dbs/select", json={"name": "demo"}).json() == {"selected": "demo"}
         assert e.client.post("/api/dbs/select", json={"name": "../x"}).status_code == 404
         assert e.client.post("/api/dbs/select", json={"name": "nope"}).status_code == 404
@@ -268,28 +268,6 @@ def test_new_question_cancels_previous():
             assert not th.is_alive()
             assert parse_sse(result["r"].text)[-1]["status"] == "stopped"
             assert parse_sse(r2.text)[-1]["status"] == "ok"
-    finally:
-        harness.answer = orig
-
-
-def test_rate_appends_to_log():
-    orig = harness.answer
-    harness.answer = fake_answer()
-    try:
-        with Env() as e:
-            evs = parse_sse(e.client.post("/api/ask", json={"question": "How many trucks?"}).text)
-            tid = evs[0]["turn_id"]
-            r = e.client.post("/api/rate", json={"turn_id": tid, "rating": "down", "note": "too slow"})
-            assert r.status_code == 200
-            e.client.post("/api/rate", json={"turn_id": tid, "rating": "up", "note": ""})
-            assert e.client.post("/api/rate", json={"turn_id": tid, "rating": "meh"}).status_code == 400
-            log = read_log(e.data)
-            assert [x["kind"] for x in log] == ["turn", "rating", "rating"]
-            rating = log[1]
-            assert rating["rating"] == "down" and rating["note"] == "too slow" and rating["turn_id"] == tid
-            assert rating["question"] == "How many trucks?" and rating["say"] == "Eighteen trucks."
-            assert rating["steps"] and rating["timings"] and rating["db"] == "demo" and "cost_usd" in rating
-            assert log[2]["rating"] == "up"
     finally:
         harness.answer = orig
 
@@ -439,29 +417,41 @@ def drain(q):
     return out
 
 
-def test_display_page_and_fonts_served():
+def test_display_page_is_the_only_page():
     import re
     with Env() as e:
-        r = e.client.get("/display")
+        r = e.client.get("/")
         assert r.status_code == 200 and r.headers["content-type"].startswith("text/html") and "Watson" in r.text
         page = r.text
+        # the old address still works and gives the same page; the pilot page is gone
+        old = e.client.get("/display")
+        assert old.status_code == 200 and old.text == page
+        assert not os.path.exists(os.path.join(server.UI_DIR, "pilot.html"))
+        assert e.client.get("/pilot.html").status_code == 404
+        assert e.client.post("/api/rate", json={"turn_id": "x", "rating": "up"}).status_code in (404, 405)   # no ratings
         # everything it loads comes from this server (a demo room may have no internet)
         assert not re.findall(r'(?:src|href)="(?:https?:)?//', page)
         assert not re.findall(r"url\(\s*['\"]?(?:https?:)?//", page) and "fonts.googleapis" not in page
         for want in ('src="/marked.min.js"', 'src="/katex/katex.min.js"', 'src="/katex/auto-render.min.js"', 'href="/katex/katex.min.css"',
                      "protectMath", "renderMathInElement", "/api/events", "/api/ingest/progress", "/api/display/stats", "/api/cite",
-                     "prefers-reduced-motion"):
+                     "/api/ingest", "/api/dbs/select", "/api/voice", "/api/ask", "/api/stop", "prefers-reduced-motion"):
             assert want in page, want
-        assert "<input" not in page and "<button" not in page and "<textarea" not in page        # nothing for the audience to press
+        # the markup (scripts left out) holds exactly the operator controls and nothing else to press
+        markup = re.sub(r"<script\b.*?</script>", "", page, flags=re.S)
+        assert re.findall(r"<button\b[^>]*\bid=\"(\w+)\"", markup) == ["coll", "typebtn"]          # collection menu, Type a question
+        assert len(re.findall(r"<button\b", markup)) == 2
+        assert len(re.findall(r"<input\b", markup)) == 2                                    # the file picker and the ask line
+        assert 'type="file"' in markup and 'accept=".zip' in markup and 'id="askin"' in markup and "Ask Watson" in markup
+        assert "<textarea" not in markup and "<select" not in markup and "<form" not in markup
+        assert 'aria-haspopup="menu"' in markup and 'id="menu"' in markup
+        assert "Drop a .zip to read it" in markup and "Already reading another zip" in page
         fonts = re.findall(r"url\((/fonts/[^)]+)\)", page)
         assert len(fonts) == 2, fonts
         for f in fonts:
             rr = e.client.get(f)
             assert rr.status_code == 200 and rr.headers["content-type"] == "font/woff2" and rr.content[:4] == b"wOF2", f
-        for bad in ("/fonts/nothing.woff2", "/fonts/..%2Fpilot.html", "/fonts/%2e%2e/pilot.html", "/fonts/inter-latin-var.txt", "/fonts/"):
+        for bad in ("/fonts/nothing.woff2", "/fonts/..%2Fdisplay.html", "/fonts/%2e%2e/display.html", "/fonts/inter-latin-var.txt", "/fonts/"):
             assert e.client.get(bad).status_code in (404, 405), bad
-        # the operator console is still the pilot page
-        assert "Watson Pilot" in e.client.get("/").text
 
 
 def test_events_carry_typed_turn_events():
@@ -615,10 +605,10 @@ def test_ingest_status_remembers_when_text_and_tables_finished():
 
 TESTS = [test_page_and_marked_served, test_katex_served_locally, test_dbs_list_and_select, test_ask_sse_event_order_and_log,
          test_history_keeps_last_four_per_session, test_speaking_events_and_first_audio,
-         test_stop_cancels_answer_and_speech, test_new_question_cancels_previous, test_rate_appends_to_log,
+         test_stop_cancels_answer_and_speech, test_new_question_cancels_previous,
          test_media_serves_and_rejects_traversal, test_chunk_and_cite,
          test_ingest_starts_subprocess_and_progress_parses, test_ingest_failure_reports_error,
-         test_display_page_and_fonts_served, test_events_carry_typed_turn_events, test_events_carry_speaking_stopped_and_error,
+         test_display_page_is_the_only_page, test_events_carry_typed_turn_events, test_events_carry_speaking_stopped_and_error,
          test_replay_gives_a_screen_that_joins_late_the_current_turn, test_display_stats_for_the_screen,
          test_ingest_status_remembers_when_text_and_tables_finished]
 

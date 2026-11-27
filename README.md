@@ -26,9 +26,10 @@ Built for an AI 231 machine exercise. It started inside the ME3 full-duplex voic
    question, then stream `minimax/minimax-m3.1-flash` (reasoning effort medium; fallback
    `anthropic/claude-haiku-5.5`) with three tools: `search_docs`, read-only `sql` and `web`.
    At most 4 model calls or 30 s. The reply has a SAY part (spoken) and a SHOW part (screen).
-4. **Pilot** (`docqa/server.py`, `docqa/ui/pilot.html`, `docqa/speak.py`): a FastAPI page to
-   ask typed questions (or speak them, see below), upload a zip, see citations and timings, and
-   rate answers; Piper speaks on the Pi speaker.
+4. **Server and screen** (`docqa/server.py`, `docqa/ui/display.html`, `docqa/speak.py`): a FastAPI
+   server with one web page, the demo screen (see "Using the screen"). It shows every turn, typed
+   or spoken, with sources; you can upload a zip and type a question from it. Piper speaks on the
+   Pi speaker. Every turn is logged to `data/pilot_log.jsonl`.
 
 The full explanation, measurements and decisions are in `docs/plan_docqa.html`
 (also published as a private claude.ai artifact).
@@ -59,7 +60,7 @@ python -m venv .venv && .venv/bin/pip install -r docqa/requirements.txt
 export OPENROUTER_API_KEY=...                          # or put it in ~/me3/.env
 .venv/bin/python -m docqa.ingest my_docs.zip --db data/mydocs/docs.sqlite
 .venv/bin/python -m docqa.ask --db data/mydocs/docs.sqlite "What was the budget for 2026?"
-.venv/bin/python -m docqa.server --data data --port 8301   # pilot page on 127.0.0.1:8301
+.venv/bin/python -m docqa.server --data data --port 8301   # the screen on 127.0.0.1:8301
 ```
 
 On the Pi the server runs as a systemd user service (`deploy/pi/watson-pilot.service`) bound
@@ -94,19 +95,32 @@ transcribing, ignored) and what it heard; a question asked by voice shows up as 
 - Pi numbers (Nov 2026, demo collection): speech end -> transcript 1.3-1.6 s (0.6 s of that is the VAD
   hangover, Whisper 0.7-1.0 s); the rest is the answer path. The service idles at ~10% of one core.
 
-## Demo screen
+## Using the screen
 
-`/display` is the page for the audience: Watson's state and answers, full screen, nothing to press
-(the pilot page `/` stays the operator console). Through the tunnel open
-`http://localhost:8301/display` on the Mac and go full screen with Cmd+Ctrl+F. It follows every turn,
-typed or spoken, from `/api/events`, and shows four screens: reading documents (while an ingest runs),
-listening (idle: voice state, three example questions built from the collection's own titles, counts),
-looking it up (the question, "Let me check.", live steps) and the answer (SAY in big type, SHOW with
-KaTeX, sources with snippet / picture / SQL, steps, timings). It needs no internet (Inter and
-JetBrains Mono are in `docqa/ui/fonts/`, KaTeX in `docqa/ui/katex/`), reconnects by itself after a
-server restart and scales between 1280x720 and 1920x1080. To check all screens without the model, run
-`python bench/display_replay.py serve` (a Pilot server with scripted answers) and
-`node bench/display_shots.mjs --out DIR` (headless Chrome, one PNG per state).
+There is one page. Through the tunnel open `http://localhost:8301/` on the Mac and go full screen
+with Cmd+Ctrl+F (`/display` still opens the same page, for old bookmarks). It follows every turn,
+typed or spoken, from `/api/events`, and shows four screens: reading documents (while an ingest
+runs), listening (idle: voice state, three example questions built from the collection's own
+titles, counts), looking it up (the question, "Let me check.", live steps) and the answer (SAY in
+big type, SHOW with KaTeX, sources with snippet / picture / SQL, steps, timings).
+
+- **Upload documents:** drop a `.zip` anywhere on the window, or use the collection chip in the
+  header, then "Upload documents...". A line under the header shows the upload; then the Reading
+  screen takes over. One zip is read at a time. As soon as the text is searchable the new
+  collection is selected, so you can ask while pictures are still being described.
+- **Switch collection or microphone:** click the collection chip (header, left). The menu lists the
+  collections (click one to switch) and turns the microphone on or off. Esc closes it.
+- **Type a question** (when the microphone fails): press `/`, or the small "Type a question"
+  button in the footer, type, Enter. Esc closes the box.
+- **Stop:** press Esc while Watson works or speaks, or say "stop".
+
+The audience view stays clean: the only things always visible are the chip's small arrow and the
+footer button. The page needs no internet (Inter and JetBrains Mono are in `docqa/ui/fonts/`, KaTeX
+in `docqa/ui/katex/`), reconnects by itself after a server restart and scales between 1280x720 and
+1920x1080. To check every screen without the model, run `python bench/display_replay.py serve`
+(the real server with scripted answers and a fake ingest) and
+`node bench/display_shots.mjs --out DIR` (headless Chrome, one PNG per state, including the menu,
+drag hint, upload and typed question).
 
 ## Settings
 

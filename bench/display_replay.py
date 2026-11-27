@@ -1,12 +1,14 @@
-"""Check the demo screen (/display) through all its states without the model, the microphone or the speaker.
+"""Check the Watson screen (/) through all its states without the model, the microphone or the speaker.
 
-    python bench/display_replay.py serve [--port 8311] [--data DIR]    a real Watson Pilot server on a made-up collection
+    python bench/display_replay.py serve [--port 8311] [--data DIR]    the real Watson server on a made-up collection
     python bench/display_replay.py ask "how much was sold in 2025?" [--port 8311]    type a question, print its events
 
 `serve` is the real docqa.server app (so /api/events, /api/ask, /api/cite and the page are the production code)
-with three stand-ins, none of which exist in production:
+with four stand-ins, none of which exist in production:
   - harness.answer is a script: the words in the question pick a scenario (below), no network, no LLM;
   - the speaker is a fake that "plays" each sentence for 1.2 s, so the Speaking pill shows;
+  - the ingest subprocess is a fake that never finishes, so a real zip can be uploaded from the page (menu or drop)
+    and the page's upload line and "already reading" message can be seen without reading anything;
   - a fake microphone controller, plus /__replay/* routes that exist only in this script:
         /__replay/voice?state=off|listening|hearing|transcribing     the voice state, as the real controller publishes it
         /__replay/voice_turn?q=...                                    a question "heard" by voice
@@ -238,6 +240,7 @@ def create_app(data):
     build = os.path.join(data, "demo_day-20261127-090000")
     if not os.path.isdir(build):
         build_demo(build)
+    server.spawn_ingest = lambda zip_path, db_path, log_path: FakeProc()      # an upload starts no real ingest
     app = server.create_app(data, speaker=fake_speaker(), voice=FakeVoice)
     pilot = app.state.pilot
     ctl = {"job": None}
@@ -301,7 +304,7 @@ def create_app(data):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sv = sub.add_parser("serve")
+    sv = sub.add_parser("serve", help="run the replay server")
     sv.add_argument("--port", type=int, default=8311)
     sv.add_argument("--data", default=None, help="a folder to use (default: a fresh temporary one)")
     sk = sub.add_parser("ask")
@@ -311,7 +314,7 @@ def main(argv=None):
     if a.cmd == "serve":
         import uvicorn
         data = a.data or tempfile.mkdtemp(prefix="display_replay_")
-        print("serving %s on http://127.0.0.1:%d/display (data %s)" % ("replay", a.port, data), flush=True)
+        print("serving %s on http://127.0.0.1:%d/ (data %s)" % ("replay", a.port, data), flush=True)
         uvicorn.run(create_app(data), host="127.0.0.1", port=a.port, log_level="warning", timeout_graceful_shutdown=3)
     else:
         import urllib.request
