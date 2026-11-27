@@ -306,7 +306,7 @@ wrap up: fallback sentences if nothing was said, citations, done event</pre>
   <h2>Every moving part</h2>
   <div class="scroll"><table>
     <tr><th>Part</th><th>Runs as</th><th>State it keeps</th><th>If it breaks</th></tr>
-    <tr><td>Pilot server (<code>server.py</code>)</td><td>One Python process on the Pi, port 8301, started by hand</td><td>Selected collection; current turn; per-session history (last 4, in memory); last 300 turns for ratings</td><td>Page unreachable. History is lost on restart; the log file is not</td></tr>
+    <tr><td>Pilot server (<code>server.py</code>)</td><td>systemd user service <code>watson-pilot</code> on the Pi, 127.0.0.1:8301</td><td>Selected collection; current turn; per-session history (last 4, in memory); last 300 turns for ratings</td><td>Page unreachable. History is lost on restart; the log file is not</td></tr>
     <tr><td>Harness + model client</td><td>Inside the server process, one asyncio task per question</td><td>Nothing between questions except the HTTP connection</td><td>Spoken apology, error in the log</td></tr>
     <tr><td>Search index (<code>docs.sqlite</code>)</td><td>A file per collection in <code>~/docqa-dev/data/&lt;name&gt;/</code></td><td>Tables: <code>files</code>, <code>chunks</code>, <code>chunks_fts</code>, <code>vectors</code>, <code>meta</code>, <code>images</code>, <code>tables</code> + one SQL table per sheet, <code>progress</code></td><td>Keyword search still works if vectors are missing or from another model (logged once)</td></tr>
     <tr><td>Vector index in memory</td><td>numpy matrix per collection inside the server</td><td>Loaded on the first search; extended when new vectors appear (during captioning)</td><td>Falls back to keyword search</td></tr>
@@ -327,7 +327,7 @@ wrap up: fallback sentences if nothing was said, citations, done event</pre>
   <div class="scroll"><table>
     <tr><th>Check</th><th>Command</th><th>Healthy result</th></tr>
     <tr><td>Server alive</td><td><code>curl -s localhost:8301/api/dbs</code></td><td>JSON with your collections and <code>"speaking": true</code></td></tr>
-    <tr><td>Server log</td><td><code>tail -20 server.log</code></td><td>OpenRouter lines with <code>200 OK</code>; no tracebacks</td></tr>
+    <tr><td>Server log</td><td><code>journalctl --user -u watson-pilot -n 20</code></td><td>OpenRouter lines with <code>200 OK</code>; no tracebacks</td></tr>
     <tr><td>One answer end to end</td><td><code>py -m docqa.ask --db data/demo/docs.sqlite "How heavy is the parcel?"</code></td><td>SAY, SHOW, tool steps and timings; 18.6 kg</td></tr>
     <tr><td>Keyword vs hybrid</td><td>prefix the same command with <code>WATSON_SEARCH=bm25</code></td><td>Same or worse answer on reworded questions</td></tr>
     <tr><td>What a collection holds</td><td><code>py -m docqa.type_report --db data/scale/docs.sqlite --ingest-log /dev/null --questions scale_questions.jsonl</code></td><td>Every file ok, none skipped or error; chunks and captions per type</td></tr>
@@ -345,9 +345,9 @@ wrap up: fallback sentences if nothing was said, citations, done event</pre>
   <h2>Known issues found while inspecting</h2>
   <div class="scroll"><table>
     <tr><th>Issue</th><th>Effect</th><th>Fix</th></tr>
-    <tr><td>Server is started by hand</td><td>A Pi reboot takes the pilot down (happened on 2026-11-26)</td><td>systemd user service “watson-pilot” (waiting for your yes)</td></tr>
-    <tr><td>No login on port 8301</td><td>Anyone on the same network can ask questions and spend API credit</td><td>Bind to localhost only (the tunnel still works) — one flag</td></tr>
-    <tr><td>SQL tool: the harness stops waiting at 2 s but SQLite may run to 5 s in its thread</td><td>Wasted CPU on a runaway query; the answer is not blocked</td><td>Make the SQLite limit 2 s too</td></tr>
+    <tr><td><span class="pill ok">fixed</span> Server was started by hand</td><td>A Pi reboot took the pilot down (2026-11-26)</td><td>Now the systemd user service <code>watson-pilot</code> (lingering on): starts at boot, restarts 3 s after a crash</td></tr>
+    <tr><td><span class="pill ok">fixed</span> No login on port 8301</td><td>Anyone on the network could ask and spend API credit</td><td>Now listens on 127.0.0.1 only; checked: the tunnel works, the LAN address is refused</td></tr>
+    <tr><td><span class="pill ok">fixed</span> SQL could outlive its answer</td><td>Harness waited 2 s, SQLite ran up to 5 s</td><td>SQLite limit is now 2 s too</td></tr>
     <tr><td>One question at a time for everyone</td><td>A second browser asking cancels the first person’s answer</td><td>Fine for a single-user demo; leave</td></tr>
     <tr><td>History lives in server memory</td><td>Follow-up questions lose context after a restart</td><td>Acceptable for the demo; leave</td></tr>
     <tr><td>Questions that need 3–4 model calls</td><td>~11 s for 30% of hard questions</td><td>Prompt and tool design (planned)</td></tr>
@@ -367,9 +367,11 @@ wrap up: fallback sentences if nothing was said, citations, done event</pre>
     <li>Rate with Helpful / Not helpful; every turn is logged to <code>~/docqa-dev/data/pilot_log.jsonl</code> on the Pi.</li>
     <li>Upload zip ingests a new collection with a live progress card.</li>
   </ol>
-  <p>Start the server on the Pi if it is down (in its own command, never together with a <code>pkill</code>):</p>
-  <pre>cd ~/docqa-dev &amp;&amp; nohup ~/docqa-bench/venv/bin/python -m docqa.server --data data --port 8301 &gt; server.log 2&gt;&amp;1 &amp;</pre>
-  <p>The server has no login; keep it on your home network.</p>
+  <p>The server runs as a systemd user service on the Pi: it starts at boot and restarts itself after a crash. It listens on 127.0.0.1 only, so the tunnel is the way in.</p>
+  <pre>systemctl --user status watson-pilot      # is it running?
+systemctl --user restart watson-pilot     # after copying new code
+journalctl --user -u watson-pilot -n 50   # its log
+systemctl --user disable --now watson-pilot   # turn autostart off</pre>
 </section>
 
 <section id="settings">

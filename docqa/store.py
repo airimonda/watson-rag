@@ -377,7 +377,7 @@ def _plain(value):
     return value
 
 
-def sql(db, query, max_rows=50, timeout_s=5.0):
+def sql(db, query, max_rows=50, timeout_s=2.0):  # same 2 s as the harness tool limit, so no query outlives its answer
     """Run one SELECT/WITH statement read-only.  Returns {columns, rows, truncated} or {error}.
 
     Three layers: the file is opened mode=ro, an authorizer refuses anything that is not a

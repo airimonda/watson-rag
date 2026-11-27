@@ -1,6 +1,6 @@
 """Watson Pilot: one process, one page, for pilot-testing the document assistant from a browser.
 
-    python -m docqa.server --data data --port 8301 [--no-speak] [--host 0.0.0.0]
+    python -m docqa.server --data data --port 8301 [--no-speak] [--host 127.0.0.1]
 
 Runs on the Pi (it also speaks the answers there); the Mac only runs the browser.
   GET  /                       the page (docqa/ui/pilot.html)
@@ -491,7 +491,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Watson Pilot web server")
     ap.add_argument("--data", default="data", help="folder of collections (subfolders holding docs.sqlite)")
     ap.add_argument("--port", type=int, default=8301)
-    ap.add_argument("--host", default="0.0.0.0", help="0.0.0.0 so the Mac can reach the Pi; there is no login")
+    ap.add_argument("--host", default="127.0.0.1", help="localhost only (there is no login); the Mac reaches it through an SSH tunnel. 0.0.0.0 opens it to the network")
     ap.add_argument("--no-speak", action="store_true", help="do not speak answers on this machine")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
