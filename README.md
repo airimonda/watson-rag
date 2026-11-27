@@ -26,8 +26,8 @@ Built for an AI 231 machine exercise. It started inside the ME3 full-duplex voic
    `anthropic/claude-haiku-5.5`) with three tools: `search_docs`, read-only `sql` and `web`.
    At most 4 model calls or 30 s. The reply has a SAY part (spoken) and a SHOW part (screen).
 4. **Pilot** (`docqa/server.py`, `docqa/ui/pilot.html`, `docqa/speak.py`): a FastAPI page to
-   ask typed questions, upload a zip, see citations and timings, and rate answers; Piper speaks
-   on the Pi speaker.
+   ask typed questions (or speak them, see below), upload a zip, see citations and timings, and
+   rate answers; Piper speaks on the Pi speaker.
 
 The full explanation, measurements and decisions are in `docs/plan_docqa.html`
 (also published as a private claude.ai artifact).
@@ -50,6 +50,31 @@ to 127.0.0.1; open it from a laptop through a tunnel:
 ssh -N -L 8301:localhost:8301 <user>@<pi-address>   # then open http://localhost:8301
 ```
 
+## Spoken questions
+
+`python -m docqa.server --voice` (the systemd unit passes it) adds a microphone front end in the same
+process (`docqa/voice.py`): USB mic -> Silero VAD -> Whisper tiny.en (whisper.cpp) -> the normal answer
+path. The page has a **Listening** switch and shows what state it is in (listening, hearing,
+transcribing, ignored) and what it heard; a question asked by voice shows up as a normal turn.
+
+- Say **"Watson, how heavy is the parcel?"**. Questions must start with the wake word (Whisper's
+  spellings "What's on," / "What'sen" are accepted too). Up to 8 s after Watson finishes speaking a
+  follow-up needs no wake word. Other speech is ignored (shown as "ignored: ...").
+- **Barge-in**: while Watson answers or speaks, "Watson, <new question>" replaces the answer, and
+  "Watson, stop", or just stop / wait / cancel / never mind / that's enough, silences it.
+- Whisper gets a short prompt built from the selected collection (document titles and its frequent
+  capitalised terms) so names come out right; each prompt character costs ~1.3 ms on a Pi 4B.
+- No echo cancellation: Watson's own voice is ignored because it does not start with the wake word.
+  PipeWire's WebRTC echo cancel is an option if the speaker is loud next to the mic (module
+  `libpipewire-module-echo-cancel` with `monitor.mode = true`); it costs ~10% of a core and cut
+  the mic level ten-fold in our test, so it is off.
+- Test without a person: `POST /api/voice/wav` plays a WAV through the same path in real time;
+  `python bench/voice_wav_test.py` runs the three clips in `tests/voice_wavs/` (question, follow-up,
+  stop) and prints speech end -> transcript / first SAY / first audio. Every voice turn also logs
+  Whisper ms, `audio_ctx`, the transcript and those timings in `pilot_log.jsonl`.
+- Pi numbers (Nov 2026, demo collection): speech end -> transcript 1.3-1.6 s (0.6 s of that is the VAD
+  hangover, Whisper 0.7-1.0 s); the rest is the answer path. The service idles at ~10% of one core.
+
 ## Settings
 
 | Variable | Default | Meaning |
@@ -61,11 +86,14 @@ ssh -N -L 8301:localhost:8301 <user>@<pi-address>   # then open http://localhost
 | `WATSON_EMBED_MODEL` | `models/potion-base-8M` if present | embedding model |
 | `WATSON_SEARCH` | hybrid | `bm25` = keyword only |
 | `WATSON_PIPER_VOICE` | `~/docqa-bench/voices/en_US-lessac-medium.onnx` | Piper voice |
+| `WATSON_WHISPER_MODEL` | `~/docqa-bench/models/ggml-tiny.en-q5_1.bin` | Whisper model (`--voice`) |
+| `WATSON_VAD_MODEL` | `~/docqa-dev/models/silero_vad.onnx` | Silero VAD model (`--voice`) |
+| `WATSON_WHISPER_THREADS` | `4` | Whisper threads |
 
 ## Tests and evaluation
 
 ```bash
-for t in store vectors ingest harness server; do python tests/test_docqa_$t.py; done
+for t in store vectors ingest harness server voice; do python tests/test_docqa_$t.py; done
 ```
 
 - `eval/` — test sets: a 25-file fictional company with 60 questions (`make_corpus.py`), a

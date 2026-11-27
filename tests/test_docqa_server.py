@@ -88,11 +88,11 @@ def read_log(data):
 
 
 class Env:
-    def __init__(self, speak=False, speaker=None):
+    def __init__(self, speak=False, speaker=None, voice=None):
         self.tmp = tempfile.TemporaryDirectory()
         self.data = self.tmp.name
         make_collection(self.data)
-        self.app = server.create_app(self.data, speak=speak, speaker=speaker)
+        self.app = server.create_app(self.data, speak=speak, speaker=speaker, voice=voice)
         self.pilot = self.app.state.pilot
 
     def __enter__(self):

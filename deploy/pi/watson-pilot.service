@@ -1,4 +1,6 @@
-# Watson document-QA pilot: docqa.server on 127.0.0.1:8301 (reach it from the Mac with
+# Watson document-QA pilot: docqa.server on 127.0.0.1:8301, with spoken questions (--voice: USB mic ->
+# VAD -> Whisper; say "Watson, ..."; drop --voice for typed questions only).
+# Reach the page from the Mac with
 #   ssh -N -L 8301:localhost:8301 abnunez@<pi>   then open http://localhost:8301).
 # Install (systemd user service; starts at boot when lingering is on):
 #   cp deploy/pi/watson-pilot.service ~/.config/systemd/user/
@@ -10,7 +12,7 @@ After=network-online.target pipewire.service
 
 [Service]
 WorkingDirectory=%h/docqa-dev
-ExecStart=%h/docqa-bench/venv/bin/python -m docqa.server --data data --port 8301
+ExecStart=%h/docqa-bench/venv/bin/python -m docqa.server --data data --port 8301 --voice
 Restart=on-failure
 RestartSec=3
 

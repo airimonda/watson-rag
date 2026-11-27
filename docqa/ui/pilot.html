@@ -77,6 +77,12 @@ th { color: var(--muted); font-weight: 500; }
   box-shadow: 0 6px 24px rgba(0,0,0,.25); padding: 10px 12px; width: min(440px, calc(100vw - 16px)); max-height: 60vh; overflow: auto; }
 #pop pre { white-space: pre-wrap; margin: 6px 0 0; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
 #pop img { max-width: 100%; max-height: 220px; border-radius: 4px; margin-top: 8px; display: block; }
+#voicebox { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+#voicebox label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+#vstate.s-hearing { color: var(--accent); border-color: var(--accent); }
+#vstate.s-transcribing { color: var(--warn); border-color: var(--warn); }
+#vstate.s-listening { color: var(--good); border-color: var(--good); }
+#heard { font-size: 13px; color: var(--muted); margin: -6px 2px 10px; min-height: 18px; overflow-wrap: anywhere; }
 .hidden { display: none !important; }
 @media (max-width: 520px) { .say { font-size: 19px; } main { padding: 10px 8px 60px; } header h1 { width: 100%; } }
 </style>
@@ -89,6 +95,10 @@ th { color: var(--muted); font-weight: 500; }
     <button id="upbtn">Upload zip</button>
     <input type="file" id="file" accept=".zip,application/zip" class="hidden">
     <span id="spk" class="tag hidden"></span>
+    <span id="voicebox" class="hidden">
+      <label title="Spoken questions: say Watson, then the question"><input type="checkbox" id="vsw"> Listening</label>
+      <span id="vstate" class="tag">off</span>
+    </span>
   </header>
 
   <section id="ingest" class="card hidden">
@@ -105,6 +115,7 @@ th { color: var(--muted); font-weight: 500; }
     <button id="stop" disabled>Stop</button>
   </div>
   <div id="status"></div>
+  <div id="heard" class="hidden"></div>
 
   <div id="turns"></div>
 </main>
@@ -118,7 +129,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;"
 let sid = "s" + Math.random().toString(36).slice(2, 10);
 try { sid = sessionStorage.getItem("pilot_sid") || sid; sessionStorage.setItem("pilot_sid", sid); } catch (e) {}
 
-let selected = null, busy = false, speakerOn = false, current = null;
+let selected = null, voiceOn = false, busy = false, speakerOn = false, current = null;
 
 async function api(path, opts) {
   const r = await fetch(path, opts);
@@ -149,6 +160,7 @@ async function loadDbs() {
   const t = $("spk");
   t.classList.remove("hidden");
   t.textContent = speakerOn ? "speaking on the Pi" : "silent";
+  voiceOn = !!d.voice;
 }
 $("coll").onchange = async () => {
   try { await postJSON("/api/dbs/select", {name: $("coll").value}); selected = $("coll").value; } catch (e) { setStatus(e.message, true); }
@@ -252,14 +264,14 @@ function renderShow(text, cites) {
 function setStatus(text, isErr) { const s = $("status"); s.textContent = text || ""; s.classList.toggle("err", !!isErr); }
 function setBusy(b) { busy = b; $("stop").disabled = !b; }
 
-// Stage B hook: a microphone/Whisper front end calls submitQuestion(transcript) exactly like the Ask button does.
+// Typed questions go through here; spoken ones (--voice) arrive on /api/events and are drawn by onGlobalEvent.
 function submitQuestion(text) { return runTurn(text); }
 
 $("ask").onclick = () => { const t = $("q").value.trim(); if (t) { $("q").value = ""; submitQuestion(t); } };
 $("q").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) $("ask").click(); };
 $("stop").onclick = () => { postJSON("/api/stop", {}).catch(() => {}); };
 
-async function runTurn(question) {
+function newTurn(question) {
   const t = {question, say: [], show: "", steps: [], cites: [], turnId: null, done: null, final: null, speaking: false, state: "waiting", el: null};
   const el = document.createElement("details");
   el.className = "card turn";
@@ -269,10 +281,22 @@ async function runTurn(question) {
   document.querySelectorAll("#turns > details.turn").forEach((d) => { if (d !== el) d.open = false; });
   t.el = el;
   current = t;
-  const draw = () => drawTurn(t);
-  draw();
+  drawTurn(t);
   setBusy(true);
   setStatus("thinking...");
+  return t;
+}
+
+function endTurn(t) {
+  if (t.state === "waiting" || t.state === "streaming") t.state = t.state === "waiting" ? "error" : "done";
+  t.speaking = false;
+  drawTurn(t);
+  if (current === t) { setBusy(false); setStatus(""); }
+}
+
+async function runTurn(question) {
+  const t = newTurn(question);
+  const draw = () => drawTurn(t);
   try {
     const r = await fetch("/api/ask", {method: "POST", headers: {"Content-Type": "application/json"},
                                        body: JSON.stringify({question, session: sid})});
@@ -296,10 +320,7 @@ async function runTurn(question) {
   } catch (e) {
     t.state = "error"; t.error = e.message;
   }
-  if (t.state === "waiting" || t.state === "streaming") t.state = t.state === "waiting" ? "error" : "done";
-  t.speaking = false;
-  drawTurn(t);
-  if (current === t) { setBusy(false); setStatus(""); }
+  endTurn(t);
 }
 
 function handleEvent(t, ev) {
@@ -332,7 +353,10 @@ function drawTurn(t) {
   if (t.done || t.final) {
     const cost = (f.cost_usd != null ? f.cost_usd : t.done ? t.done.cost_usd : 0) || 0;
     const ms = (v) => v == null ? "-" : (v / 1000).toFixed(2) + " s";
-    body += '<div class="timings"><span>first SAY <b>' + ms(tm.first_say_ms) + "</b></span>" +
+    const vt = tm.speech_end_to_first_audio_ms != null || tm.whisper_ms != null
+      ? "<span>speech end &rarr; transcript <b>" + ms(tm.speech_end_to_transcript_ms) + "</b> (Whisper " + (tm.whisper_ms != null ? tm.whisper_ms + " ms" : "-") + ")</span>" +
+        "<span>speech end &rarr; first audio <b>" + (speakerOn ? ms(tm.speech_end_to_first_audio_ms) : "silent") + "</b></span>" : "";
+    body += '<div class="timings">' + vt + '<span>first SAY <b>' + ms(tm.first_say_ms) + "</b></span>" +
       "<span>first audio <b>" + (speakerOn ? ms(tm.first_audio_ms) : "silent") + "</b></span>" +
       "<span>done <b>" + ms(tm.total_ms) + "</b></span>" +
       "<span>rounds <b>" + (t.done ? t.done.rounds : "-") + "</b></span>" +
@@ -396,9 +420,50 @@ document.addEventListener("click", (e) => { if (!$("pop").contains(e.target)) $(
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("pop").classList.add("hidden"); });
 window.addEventListener("scroll", () => $("pop").classList.add("hidden"), true);
 
+// ------------------------------------------------------------ voice: one global event stream
+
+const voiceTurns = {};
+const VSTATE = {off: "off", listening: "listening", hearing: "hearing...", transcribing: "transcribing...", ignored: "ignored"};
+function showVoice(v) {
+  $("voicebox").classList.remove("hidden");
+  $("vsw").checked = !!v.on;
+  const st = $("vstate");
+  st.textContent = VSTATE[v.state] || v.state;
+  st.className = "tag s-" + v.state;
+  const h = $("heard");
+  let txt = "";
+  if (v.error) txt = "microphone: " + v.error;
+  else if (v.state === "ignored") txt = "ignored: " + (v.text || "") + (v.why ? " (" + v.why + ")" : "");
+  else if (v.text && v.state !== "off") txt = "heard: " + v.text;
+  h.textContent = txt;
+  h.classList.toggle("hidden", !txt);
+  h.classList.toggle("err", !!v.error);
+}
+$("vsw").onchange = () => { postJSON("/api/voice", {on: $("vsw").checked}).then(showVoice).catch((e) => setStatus("voice: " + e.message, true)); };
+
+function onGlobalEvent(ev) {
+  if (ev.type === "voice") showVoice(ev);
+  else if (ev.type === "voice_turn") {
+    const t = newTurn(ev.question);
+    t.turnId = ev.turn_id; t.voice = true;
+    voiceTurns[ev.turn_id] = t;
+  } else if (ev.type === "turn_event") {
+    const t = voiceTurns[ev.turn_id];
+    if (!t) return;
+    handleEvent(t, ev.ev);
+    drawTurn(t);
+    if (ev.ev.type === "final") { delete voiceTurns[ev.turn_id]; endTurn(t); }
+  }
+}
+function openEvents() {
+  const es = new EventSource("/api/events");
+  es.onmessage = (m) => { try { onGlobalEvent(JSON.parse(m.data)); } catch (e) {} };
+  es.onerror = () => {};                         // EventSource reconnects by itself
+}
+
 // ------------------------------------------------------------ start
 
-loadDbs().then(() => pollIngest()).catch((e) => setStatus("Cannot reach the server: " + e.message, true));
+loadDbs().then(() => { if (voiceOn) openEvents(); }).then(() => pollIngest()).catch((e) => setStatus("Cannot reach the server: " + e.message, true));
 </script>
 </body>
 </html>

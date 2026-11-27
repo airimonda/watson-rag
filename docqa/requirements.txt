@@ -9,3 +9,7 @@ uvicorn>=0.29
 python-multipart>=0.0.9
 piper-tts>=1.2   # only for spoken answers (Pi); the server runs silent without it
 model2vec>=0.6   # semantic search: static embeddings, CPU + numpy (python -m docqa.fetch_models once)
+sounddevice>=0.4   # --voice only (Pi): microphone capture
+onnxruntime>=1.17  # --voice only: Silero VAD
+pywhispercpp>=1.2  # --voice only: Whisper (whisper.cpp)
+numpy

@@ -1,6 +1,6 @@
 """Watson Pilot: one process, one page, for pilot-testing the document assistant from a browser.
 
-    python -m docqa.server --data data --port 8301 [--no-speak] [--host 127.0.0.1]
+    python -m docqa.server --data data --port 8301 [--no-speak] [--voice] [--host 127.0.0.1]
 
 Runs on the Pi (it also speaks the answers there); the Mac only runs the browser.
   GET  /                       the page (docqa/ui/pilot.html)
@@ -11,12 +11,16 @@ Runs on the Pi (it also speaks the answers there); the Mac only runs the browser
   POST /api/ask                {question, session} -> Server-Sent Events: turn, say, step, show, done,
                                speaking (start/end of each spoken sentence), stopped, final
   POST /api/stop               cancel the running answer and silence the speaker
+  GET  /api/events             one global Server-Sent stream: voice state + turns started by voice
+  GET/POST /api/voice          listening state / {on} switch (only with --voice)
+  POST /api/voice/wav          test mode: raw WAV body played through the microphone path in real time
   GET  /api/media/<collection>/<file>   image from that collection's media folder
   GET  /api/chunk/<id>         chunk text + file + loc + image;  GET /api/cite?label=  same, by citation label
   POST /api/rate               {turn_id, rating: up|down, note}
 Every answered turn and every rating is appended to <data>/pilot_log.jsonl.
 
-A voice input (stage B) can plug in by calling Pilot.ask(question, session) the same way /api/ask does.
+Spoken questions (--voice) live in docqa/voice.py; they call Pilot.ask_voice() and the page follows the turn
+through /api/events.
 """
 import argparse
 import asyncio
@@ -46,6 +50,7 @@ NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 HISTORY_TURNS = 4
 MAX_QUESTION = 2000
 SPEECH_DRAIN_S = 120
+VOICE_SESSION = "voice"
 
 
 def now_iso():
@@ -75,6 +80,7 @@ class Turn:
         self.t0 = time.monotonic()
         self.first_audio_ms = None
         self.record = {}
+        self.voice = None                         # set for turns asked by voice: what the microphone side measured
 
     def ms(self):
         return round((time.monotonic() - self.t0) * 1000)
@@ -94,6 +100,9 @@ class Pilot:
         self.selected = None
         self.ingest = None
         self.loop = None
+        self.voice = None                         # docqa.voice.VoiceController, with --voice
+        self.subscribers = set()                  # GET /api/events queues
+        self.last_done = None                     # monotonic time the last turn finished (speech included)
         self.speaker = speaker or Speaker(enabled=speak)
         self.speaker.on_event = self._speaker_event
         self.select_default()
@@ -147,14 +156,41 @@ class Pilot:
             turn.first_audio_ms = turn.ms()
         turn.emit({"type": "speaking", "state": ev["state"], "text": ev.get("text", "")})
 
+    # ---------------------------------------------------------- global events
+
+    def publish(self, ev):
+        """To every /api/events stream.  Call on the event loop."""
+        for q in list(self.subscribers):
+            if q.qsize() < 1000:
+                q.put_nowait(ev)
+
+    def active(self):
+        """Watson is answering or speaking."""
+        return (self.turn is not None and self.turn.task is not None and not self.turn.task.done()) or self.speaker.busy
+
+    async def ask_voice(self, question, voice_info):
+        """A question heard by the microphone: ask it, and mirror the turn's events to /api/events."""
+        turn = await self.ask(question, VOICE_SESSION, voice=voice_info)
+        self.publish({"type": "voice_turn", "turn_id": turn.id, "question": question})
+        asyncio.create_task(self._forward(turn))
+        return turn
+
+    async def _forward(self, turn):
+        while True:
+            ev = await turn.events.get()
+            self.publish({"type": "turn_event", "turn_id": turn.id, "ev": ev})
+            if ev["type"] == "final":
+                return
+
     # ---------------------------------------------------------- ask
 
-    async def ask(self, question, session="default"):
+    async def ask(self, question, session="default", voice=None):
         """Start answering; returns the Turn whose .events queue yields the SSE events, ending with 'final'."""
         self.loop = asyncio.get_running_loop()
         await self.stop()                                          # a new question silences the old one
         db_name = self.selected
         turn = Turn(question, session, db_name)
+        turn.voice = voice
         history = list(self.sessions.get(session, []))[-HISTORY_TURNS:]
         self.turn = turn
         turn.task = asyncio.create_task(self._run(turn, history))
@@ -205,6 +241,15 @@ class Pilot:
             timings["first_audio_queued_ms"] = timings.pop("first_audio_ms", None)   # when the text was ready
             timings["first_audio_ms"] = turn.first_audio_ms         # when the speaker really began (None: silent)
             timings["wall_ms"] = turn.ms()
+            voice = None
+            if turn.voice:                                          # speech end -> answer, as the person lives it
+                voice = {k: v for k, v in turn.voice.items() if k != "speech_end_t"}
+                lag = (turn.t0 - turn.voice["speech_end_t"]) * 1000
+                voice["speech_end_to_turn_ms"] = round(lag)
+                for src, dst in (("first_say_ms", "speech_end_to_first_say_ms"), ("first_audio_ms", "speech_end_to_first_audio_ms")):
+                    timings[dst] = round(lag + timings[src]) if timings.get(src) is not None else None
+                timings["whisper_ms"] = turn.voice["whisper_ms"]
+                timings["speech_end_to_transcript_ms"] = turn.voice["speech_end_to_transcript_ms"]
             rec = {
                 "kind": "turn", "t": now_iso(), "turn_id": turn.id, "session": turn.session, "db": turn.db_name,
                 "model": llm.default_model(), "question": turn.question, "status": status, "error": error,
@@ -219,10 +264,13 @@ class Pilot:
                 del hist[:-HISTORY_TURNS]
                 while len(self.sessions) > 50:
                     self.sessions.popitem(last=False)
+            if voice:
+                rec["voice"] = voice
             self.turns[turn.id] = rec
             while len(self.turns) > 300:
                 self.turns.popitem(last=False)
             self.append_log(rec)
+            self.last_done = time.monotonic()
             turn.emit({"type": "final", "turn_id": turn.id, "status": status, "timings": timings,
                        "cost_usd": rec["cost_usd"]})
 
@@ -336,13 +384,20 @@ class IngestJob:
 
 # ---------------------------------------------------------------- the app
 
-def create_app(data_dir="data", speak=True, speaker=None):
+def create_app(data_dir="data", speak=True, speaker=None, voice=None):
+    """voice: None, or a function pilot -> VoiceController (docqa.voice.build for the real microphone)."""
     pilot = Pilot(data_dir, speak=speak, speaker=speaker)
+    if voice is not None:
+        pilot.voice = voice(pilot)
 
     @asynccontextmanager
     async def lifespan(app):
         pilot.loop = asyncio.get_running_loop()
+        if pilot.voice is not None:
+            pilot.voice.start(pilot.loop)
         yield
+        if pilot.voice is not None:
+            pilot.voice.close()
         await pilot.stop()
         await llm.close_default()
 
@@ -364,7 +419,8 @@ def create_app(data_dir="data", speak=True, speaker=None):
     @app.get("/api/dbs")
     def list_dbs():
         pilot.select_default()
-        return {"selected": pilot.selected, "collections": pilot.collections(), "speaking": pilot.speaker.enabled}
+        return {"selected": pilot.selected, "collections": pilot.collections(), "speaking": pilot.speaker.enabled,
+                "voice": pilot.voice is not None}
 
     @app.post("/api/dbs/select")
     async def select_db(body: dict):
@@ -415,6 +471,58 @@ def create_app(data_dir="data", speak=True, speaker=None):
     @app.post("/api/stop")
     async def stop():
         return {"stopped": await pilot.stop()}
+
+    @app.get("/api/events")
+    async def events(request: Request):
+        q = asyncio.Queue()
+        pilot.subscribers.add(q)
+        if pilot.voice is not None:
+            q.put_nowait(pilot.voice.snapshot())
+
+        async def stream():
+            try:
+                while True:
+                    try:
+                        ev = await asyncio.wait_for(q.get(), 15)
+                    except asyncio.TimeoutError:
+                        yield ": keepalive\n\n"
+                        continue
+                    yield "data: %s\n\n" % json.dumps(ev, ensure_ascii=False)
+            finally:
+                pilot.subscribers.discard(q)
+
+        return StreamingResponse(stream(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+    def need_voice():
+        if pilot.voice is None:
+            raise HTTPException(404, "voice is not enabled (start the server with --voice)")
+        return pilot.voice
+
+    @app.get("/api/voice")
+    def voice_state():
+        return need_voice().snapshot()
+
+    @app.post("/api/voice")
+    def voice_switch(body: dict):
+        v = need_voice()
+        v.set_on(bool(body.get("on")))
+        return v.snapshot()
+
+    @app.post("/api/voice/wav")
+    async def voice_wav(request: Request):
+        """Test mode: the request body is a WAV file; it is played through the VAD in real time."""
+        v = need_voice()
+        data = await request.body()
+        if len(data) > 20 << 20:
+            raise HTTPException(413, "WAV too large")
+        try:
+            seconds = v.feed_wav(data)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except RuntimeError as e:
+            raise HTTPException(409, str(e))
+        return {"seconds": round(seconds, 2)}
 
     def collection_dir(name):
         if not NAME_RE.match(name or "") or not os.path.isdir(os.path.join(pilot.data, name)):
@@ -493,10 +601,16 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=8301)
     ap.add_argument("--host", default="127.0.0.1", help="localhost only (there is no login); the Mac reaches it through an SSH tunnel. 0.0.0.0 opens it to the network")
     ap.add_argument("--no-speak", action="store_true", help="do not speak answers on this machine")
+    ap.add_argument("--voice", action="store_true",
+                    help="spoken questions: microphone, voice activity detection, Whisper (see docqa/voice.py)")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     import uvicorn
-    uvicorn.run(create_app(a.data, speak=not a.no_speak), host=a.host, port=a.port, log_level="warning")
+    voice = None
+    if a.voice:
+        from docqa import voice as voice_mod
+        voice = voice_mod.build
+    uvicorn.run(create_app(a.data, speak=not a.no_speak, voice=voice), host=a.host, port=a.port, log_level="warning")
 
 
 if __name__ == "__main__":
