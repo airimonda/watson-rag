@@ -94,6 +94,20 @@ transcribing, ignored) and what it heard; a question asked by voice shows up as 
 - Pi numbers (Nov 2026, demo collection): speech end -> transcript 1.3-1.6 s (0.6 s of that is the VAD
   hangover, Whisper 0.7-1.0 s); the rest is the answer path. The service idles at ~10% of one core.
 
+## Demo screen
+
+`/display` is the page for the audience: Watson's state and answers, full screen, nothing to press
+(the pilot page `/` stays the operator console). Through the tunnel open
+`http://localhost:8301/display` on the Mac and go full screen with Cmd+Ctrl+F. It follows every turn,
+typed or spoken, from `/api/events`, and shows four screens: reading documents (while an ingest runs),
+listening (idle: voice state, three example questions built from the collection's own titles, counts),
+looking it up (the question, "Let me check.", live steps) and the answer (SAY in big type, SHOW with
+KaTeX, sources with snippet / picture / SQL, steps, timings). It needs no internet (Inter and
+JetBrains Mono are in `docqa/ui/fonts/`, KaTeX in `docqa/ui/katex/`), reconnects by itself after a
+server restart and scales between 1280x720 and 1920x1080. To check all screens without the model, run
+`python bench/display_replay.py serve` (a Pilot server with scripted answers) and
+`node bench/display_shots.mjs --out DIR` (headless Chrome, one PNG per state).
+
 ## Settings
 
 | Variable | Default | Meaning |

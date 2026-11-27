@@ -419,11 +419,208 @@ def test_ingest_failure_reports_error():
         server.spawn_ingest = orig
 
 
+# ---------------------------------------------------------------- the demo screen (/display)
+
+def subscribe(e):
+    """A fake /api/events subscriber: a queue on the server's loop that collects every published message."""
+    box = {}
+
+    async def sub():
+        box["q"] = asyncio.Queue()
+        e.pilot.subscribers.add(box["q"])
+    asyncio.run_coroutine_threadsafe(sub(), e.pilot.loop).result(5)
+    return box["q"]
+
+
+def drain(q):
+    out = []
+    while not q.empty():
+        out.append(q.get_nowait())
+    return out
+
+
+def test_display_page_and_fonts_served():
+    import re
+    with Env() as e:
+        r = e.client.get("/display")
+        assert r.status_code == 200 and r.headers["content-type"].startswith("text/html") and "Watson" in r.text
+        page = r.text
+        # everything it loads comes from this server (a demo room may have no internet)
+        assert not re.findall(r'(?:src|href)="(?:https?:)?//', page)
+        assert not re.findall(r"url\(\s*['\"]?(?:https?:)?//", page) and "fonts.googleapis" not in page
+        for want in ('src="/marked.min.js"', 'src="/katex/katex.min.js"', 'src="/katex/auto-render.min.js"', 'href="/katex/katex.min.css"',
+                     "protectMath", "renderMathInElement", "/api/events", "/api/ingest/progress", "/api/display/stats", "/api/cite",
+                     "prefers-reduced-motion"):
+            assert want in page, want
+        assert "<input" not in page and "<button" not in page and "<textarea" not in page        # nothing for the audience to press
+        fonts = re.findall(r"url\((/fonts/[^)]+)\)", page)
+        assert len(fonts) == 2, fonts
+        for f in fonts:
+            rr = e.client.get(f)
+            assert rr.status_code == 200 and rr.headers["content-type"] == "font/woff2" and rr.content[:4] == b"wOF2", f
+        for bad in ("/fonts/nothing.woff2", "/fonts/..%2Fpilot.html", "/fonts/%2e%2e/pilot.html", "/fonts/inter-latin-var.txt", "/fonts/"):
+            assert e.client.get(bad).status_code in (404, 405), bad
+        # the operator console is still the pilot page
+        assert "Watson Pilot" in e.client.get("/").text
+
+
+def test_events_carry_typed_turn_events():
+    orig = harness.answer
+    harness.answer = fake_answer()
+    try:
+        with Env() as e:
+            q = subscribe(e)
+            r = e.client.post("/api/ask", json={"question": "How many trucks?", "session": "s1"})
+            own = parse_sse(r.text)                                   # /api/ask keeps its own stream, unchanged
+            assert [x["type"] for x in own] == ["turn", "say", "step", "say", "show", "show", "done", "final"]
+            time.sleep(0.1)
+            evs = drain(q)
+            assert all(x["type"] == "turn_event" for x in evs), [x["type"] for x in evs]    # typed: no voice_turn marker
+            assert [x["ev"] for x in evs] == own                      # the same events, in the same order
+            assert len({x["turn_id"] for x in evs}) == 1 and evs[0]["turn_id"] == own[0]["turn_id"]
+            first = evs[0]["ev"]
+            assert first["question"] == "How many trucks?" and first["voice"] is False and first["db"] == "demo"
+    finally:
+        harness.answer = orig
+
+
+def test_events_carry_speaking_stopped_and_error():
+    played = []
+    orig = harness.answer
+    try:
+        harness.answer = fake_answer()
+        with Env(speaker=fake_speaker(played)) as e:                  # speaking start/end of every sentence
+            q = subscribe(e)
+            e.client.post("/api/ask", json={"question": "q"})
+            time.sleep(0.1)
+            kinds = [(x["ev"]["type"], x["ev"].get("state")) for x in drain(q)]
+            assert ("speaking", "start") in kinds and ("speaking", "end") in kinds and kinds[-1][0] == "final", kinds
+        harness.answer = hang_answer                                  # stopped
+        with Env() as e:
+            q = subscribe(e)
+
+            def go():
+                e.client.post("/api/ask", json={"question": "slow one"})
+            t = threading.Thread(target=go)
+            t.start()
+            for _ in range(100):
+                if e.pilot.turn is not None and e.pilot.turn.history[-1:] and e.pilot.turn.history[-1]["type"] == "say":
+                    break
+                time.sleep(0.02)
+            assert e.client.post("/api/stop").json() == {"stopped": True}
+            t.join(5)
+            kinds = [x["ev"]["type"] for x in drain(q)]
+            assert kinds == ["turn", "say", "stopped", "final"], kinds
+        async def boom(db, question, history=None, on_event=None, llm=None):
+            raise RuntimeError("model down")
+        harness.answer = boom                                         # error
+        with Env() as e:
+            q = subscribe(e)
+            e.client.post("/api/ask", json={"question": "q"})
+            time.sleep(0.1)
+            evs = [x["ev"] for x in drain(q)]
+            assert [x["type"] for x in evs] == ["turn", "error", "final"] and "model down" in evs[1]["message"]
+            assert evs[2]["status"] == "error"
+    finally:
+        harness.answer = orig
+
+
+def test_replay_gives_a_screen_that_joins_late_the_current_turn():
+    orig = harness.answer
+    harness.answer = fake_answer()
+    try:
+        with Env() as e:
+            assert e.pilot.replay_events() == []                     # nothing asked yet
+            e.client.post("/api/ask", json={"question": "How many trucks?"})
+            rep = e.pilot.replay_events()
+            assert [x["ev"]["type"] for x in rep] == ["turn", "say", "step", "say", "show", "show", "done", "final"]
+            assert all(x["type"] == "turn_event" and x["replay"] is True for x in rep)
+            e.pilot.last_done = time.monotonic() - server.REPLAY_FRESH_S - 1          # long finished: not replayed
+            assert e.pilot.replay_events() == []
+    finally:
+        harness.answer = orig
+    harness.answer = hang_answer                                     # still running: replayed whatever its age
+    try:
+        with Env() as e:
+            t = threading.Thread(target=lambda: e.client.post("/api/ask", json={"question": "slow"}))
+            t.start()
+            for _ in range(100):
+                if e.pilot.turn is not None and len(e.pilot.turn.history) >= 2:
+                    break
+                time.sleep(0.02)
+            rep = e.pilot.replay_events()
+            assert [x["ev"]["type"] for x in rep][:2] == ["turn", "say"]
+            e.client.post("/api/stop")
+            t.join(5)
+    finally:
+        harness.answer = orig
+
+
+def test_display_stats_for_the_screen():
+    with Env() as e:
+        folder = os.path.join(e.data, "demo")
+        conn = store.open_db(os.path.join(folder, "docs.sqlite"))
+        rows = [(3, "ops 2025.xlsx", "xlsx", "ingested"), (4, "survey.csv", "csv", "ingested"), (5, "notes.md", "md", "ingested"),
+                (6, "broken.docx", "docx", "error"), (7, "big.pdf", "pdf", "skipped"), (8, "photo.jpg", "jpg", "ingested"),
+                (9, "weird.xyz", "xyz", "ingested")]
+        for r in rows:
+            conn.execute("INSERT INTO files(id, name, ext, status) VALUES (?,?,?,?)", r)
+        store.add_chunk(conn, 3, "sheet Sales", "", "schema", "ops 2025.xlsx \u203a table\nTable t_ops_2025")
+        store.add_chunk(conn, 5, "Intro", "", "text", "notes.md \u203a Quarterly notes \u203a Intro\nHello")
+        conn.execute("INSERT INTO tables(name, file, sheet, columns_json, n_rows) VALUES ('t_ops_2025','ops 2025.xlsx','Sales','[]',48)")
+        conn.execute("INSERT INTO tables(name, file, sheet, columns_json, n_rows) VALUES ('t_ops_2025_b','ops 2025.xlsx','Roster','[]',5)")
+        conn.execute("INSERT INTO images(file_id, loc, path, status) VALUES (8, '', 'media/chart.png', 'done')")
+        conn.execute("INSERT INTO images(file_id, loc, path, status) VALUES (8, '', 'media/chart.png', 'error')")
+        conn.commit()
+        conn.close()
+        st = e.client.get("/api/display/stats").json()
+        assert st["collection"] == "demo" and st["label"] == "demo" and st["source"] == "demo.zip"
+        assert st["files"] == 8 and st["skipped"] == 2                  # the unpacked zip is not a file; skipped + error
+        assert st["passages"] == 4 and st["images_described"] == 1
+        assert st["spreadsheets"] == 1                                    # two sheets of one file
+        by = {t["key"]: t["n"] for t in st["types"]}
+        assert by == {"pdf": 2, "word": 1, "slides": 0, "sheets": 2, "text": 1, "images": 1, "other": 1}, by
+        ex = st["examples"]                                               # built from this collection, three, generic
+        assert len(ex) == 3 and any("Quarterly notes" in x or "fleet report" in x for x in ex), ex
+        assert any("ops 2025" in x and "spreadsheet" in x for x in ex), ex
+        assert e.client.get("/api/display/stats", params={"collection": "demo", "examples": 0}).json()["examples"] == []
+        assert e.client.get("/api/display/stats", params={"collection": "../x"}).status_code == 404
+        assert e.client.get("/api/display/stats", params={"collection": "nope"}).status_code == 404
+    with tempfile.TemporaryDirectory() as tmp:                           # an empty collection still gives generic questions
+        os.makedirs(os.path.join(tmp, "blank"))
+        store.open_db(os.path.join(tmp, "blank", "docs.sqlite")).close()
+        p = server.Pilot(tmp, speak=False)
+        st = server.display_stats(p, "blank")
+        assert st["files"] == 0 and len(st["examples"]) == 3 and all("Watson" not in x for x in st["examples"])
+    assert server.collection_label("demo_day-20261127-101500") == "demo day"
+    assert server.collection_label("plain") == "plain"
+
+
+def test_ingest_status_remembers_when_text_and_tables_finished():
+    with tempfile.TemporaryDirectory() as tmp:
+        db = os.path.join(tmp, "docs.sqlite")
+        conn = store.open_db(db)
+        job = server.IngestJob("x", tmp, os.path.join(tmp, "source.zip"), None)
+        job.db, job.proc = db, FakeProc()
+        store.set_progress(conn, {"phase": "A", "files_done": 1, "files_total": 2})
+        assert "phase_a_s" not in job.status()
+        job.t0 -= 5
+        store.set_progress(conn, {"phase": "B", "files_done": 2, "files_total": 2})
+        a = job.status()["phase_a_s"]
+        assert 5 <= a < 8
+        time.sleep(0.05)
+        assert job.status()["phase_a_s"] == a                             # fixed once seen
+        conn.close()
+
+
 TESTS = [test_page_and_marked_served, test_katex_served_locally, test_dbs_list_and_select, test_ask_sse_event_order_and_log,
          test_history_keeps_last_four_per_session, test_speaking_events_and_first_audio,
          test_stop_cancels_answer_and_speech, test_new_question_cancels_previous, test_rate_appends_to_log,
          test_media_serves_and_rejects_traversal, test_chunk_and_cite,
-         test_ingest_starts_subprocess_and_progress_parses, test_ingest_failure_reports_error]
+         test_ingest_starts_subprocess_and_progress_parses, test_ingest_failure_reports_error,
+         test_display_page_and_fonts_served, test_events_carry_typed_turn_events, test_events_carry_speaking_stopped_and_error,
+         test_replay_gives_a_screen_that_joins_late_the_current_turn, test_display_stats_for_the_screen,
+         test_ingest_status_remembers_when_text_and_tables_finished]
 
 if __name__ == "__main__":
     for t in TESTS:

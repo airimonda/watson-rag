@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watson</title>
+<link rel="stylesheet" href="/katex/katex.min.css">
+<style>
+/* Inter and JetBrains Mono are served by this server (latin, variable): the screen must work without internet. */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url(/fonts/inter-latin-var.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400 500; font-display: swap;
+  src: url(/fonts/jetbrains-mono-latin-var.woff2) format("woff2"); }
+:root {
+  --bg: #0B0D12; --surface: #141821; --line: #232838; --line-soft: #1E2330; --line-row: #1C2130;
+  --text: #E8EBF2; --text-soft: #B8C0D0; --text-code: #C9D1E0; --muted: #9BA3B4; --muted-2: #8C95A8;
+  --accent: #7AA2FF; --green: #5FCB9B; --amber: #F2C27A; --chip: #1A2030; --chip-line: #2A3247; --chip-ink: #C3D3FF;
+  --code-bg: #0F131B;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+body { color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+#app { display: flex; flex-direction: column; width: 100vw; height: 100vh; overflow: hidden; background: var(--bg); }
+.hidden { display: none !important; }
+svg { flex-shrink: 0; }
+
+/* header */
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 40px; border-bottom: 1px solid var(--line-soft); flex-shrink: 0; }
+.brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.brand .name { font-size: 20px; font-weight: 700; letter-spacing: .2px; }
+.collpill { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; min-width: 0; white-space: nowrap; }
+.collpill span { overflow: hidden; text-overflow: ellipsis; }
+.pill { display: inline-flex; align-items: center; gap: 10px; height: 36px; font-size: 15px; font-weight: 600; border-radius: 999px; padding: 0 15px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.accent { color: var(--accent); }
+.pill.amber { color: var(--amber); }
+.pill.mute { color: var(--muted); border-color: var(--chip-line); }
+.pill.solid { color: #0B0D12; background: var(--accent); border-color: var(--accent); }
+.pill.pulse { animation: glow 3.2s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(122, 162, 255, 0); } 50% { box-shadow: 0 0 0 5px rgba(122, 162, 255, .13); } }
+.spin { animation: spin 1.3s linear infinite; transform-origin: 50% 50%; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pill.pulse, .spin { animation: none; } }
+
+/* shared bits */
+#view { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.label { font-size: 13px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted-2); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.mono { font-family: var(--mono); }
+.ms { font-family: var(--mono); font-size: 15px; color: var(--muted); white-space: nowrap; }
+footer { padding: 18px 40px; border-top: 1px solid var(--line-soft); font-size: 15px; color: var(--muted-2); display: flex; flex-wrap: wrap; gap: 8px 24px; flex-shrink: 0; }
+#reconnect { margin-left: auto; color: var(--amber); font-size: 14px; }
+
+/* listening */
+.listen { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; padding: 40px 40px 24px; text-align: center; }
+.ring { width: 168px; height: 168px; border-radius: 50%; border: 2px solid var(--chip-line); display: flex; align-items: center; justify-content: center; }
+.ring > div { width: 120px; height: 120px; border-radius: 50%; border: 2px solid var(--accent); display: flex; align-items: center; justify-content: center; color: var(--accent); }
+.ring.off > div { border-color: var(--chip-line); color: var(--muted-2); }
+.prompt { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.prompt .big { margin: 0; font-size: 44px; font-weight: 600; letter-spacing: -.4px; }
+.prompt .sub { margin: 0; font-size: 22px; color: var(--muted); }
+.examples { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 980px; }
+.examples span { font-size: 17px; color: var(--text-code); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px; }
+.tiles { padding: 0 40px 32px; display: flex; justify-content: center; flex-shrink: 0; }
+.tiles > div { width: 100%; max-width: 1180px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 6px; }
+.tile b { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tile span { font-size: 14px; color: var(--muted); }
+
+/* reading documents */
+.wide { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 32px; padding: 48px 40px; max-width: 1180px; width: 100%; margin: 0 auto; overflow: hidden; }
+.wide h1 { margin: 0; font-size: 44px; font-weight: 600; letter-spacing: -.4px; }
+.wide .lead { margin: 10px 0 0; font-size: 20px; color: var(--muted); }
+.bars { display: flex; flex-direction: column; gap: 22px; }
+.bar .row { display: flex; justify-content: space-between; gap: 16px; font-size: 18px; margin-bottom: 10px; }
+.bar .row b { font-weight: 600; }
+.bar .row span { font-family: var(--mono); color: var(--text-code); text-align: right; }
+.bar .row span.done { color: var(--green); }
+.track { height: 12px; border-radius: 999px; background: var(--line-row); overflow: hidden; }
+.track > div { height: 100%; background: var(--accent); transition: width .6s ease; }
+.track > div.done { background: var(--green); }
+.types { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.type { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+.type span { font-size: 14px; color: var(--muted); }
+.type b { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 15px; color: var(--muted); }
+.warn { color: var(--amber); font-size: 15px; }
+
+/* thinking */
+.ask-label { display: flex; flex-direction: column; gap: 10px; }
+.thinking-q { margin: 0; font-size: 34px; line-height: 1.3; font-weight: 600; letter-spacing: -.3px; overflow-wrap: anywhere; }
+.filler { margin: 0; font-size: 24px; color: var(--text-soft); }
+.steps { padding: 28px; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: auto; flex: 0 1 auto; }
+.step { display: flex; align-items: flex-start; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line-row); }
+#steplive .step { border-bottom: 0; }
+.step .body { flex-grow: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.step .title { font-size: 19px; font-weight: 600; }
+.step .detail { font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
+.step .detail.code { font-family: var(--mono); font-size: 14px; color: var(--text-code); }
+.step svg { margin-top: 2px; }
+.hint { margin: 0; font-size: 15px; color: var(--muted-2); }
+
+/* answer */
+.answer { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; padding: 36px 40px; max-width: 1440px; width: 100%; margin: 0 auto; }
+.col { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 24px; }
+.asked { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
+.asked p { margin: 0; font-size: 24px; line-height: 1.4; color: var(--text-soft); overflow-wrap: anywhere; }
+.say { margin: 0; font-weight: 600; letter-spacing: -.3px; max-width: 34ch; overflow-wrap: anywhere; flex-shrink: 0; }
+.say.s1 { font-size: 40px; line-height: 1.25; }
+.say.s2 { font-size: 33px; line-height: 1.28; }
+.say.s3 { font-size: 27px; line-height: 1.3; max-width: 44ch; }
+.say.s4 { font-size: 23px; line-height: 1.35; max-width: 56ch; }
+.showcard { padding: 24px 28px 20px; display: flex; flex-direction: column; gap: 14px; min-height: 0; flex: 0 1 auto; }
+.showcard .scroll { min-height: 0; overflow: auto; font-size: 18px; line-height: 1.55; overflow-wrap: anywhere; padding-right: 4px; }
+.showcard .chips { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; background: var(--chip); border: 1px solid var(--chip-line); border-radius: 8px; padding: 6px 10px; color: var(--chip-ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.show > :first-child { margin-top: 0; }
+.show > :last-child { margin-bottom: 0; }
+.show p { margin: 0 0 .7em; }
+.show ul, .show ol { margin: 0 0 .7em; padding-left: 1.3em; }
+.show li { margin: .15em 0; }
+.show h1, .show h2, .show h3, .show h4 { font-size: 1.05em; margin: .9em 0 .4em; }
+.show a { color: #9DB8FF; text-decoration: none; }
+.show sup.cn { font-size: .62em; font-weight: 600; color: var(--accent); margin-left: 2px; line-height: 0; }
+.nb { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; border-radius: 9px; background: #232B42; color: var(--accent); font-size: 11px; font-weight: 600; padding: 0 5px; flex-shrink: 0; }
+.chip .nb { margin-left: -2px; }
+.src .head .nb { margin-left: auto; }
+.show strong { font-weight: 600; }
+.show code { font-family: var(--mono); font-size: .88em; background: var(--code-bg); border-radius: 6px; padding: .1em .35em; }
+.show pre { background: var(--code-bg); border-radius: 8px; padding: 10px 12px; overflow: auto; }
+.show pre code { padding: 0; background: none; }
+.show blockquote { margin: 0 0 .7em; padding-left: 14px; border-left: 3px solid var(--chip-line); color: var(--text-soft); }
+.show table { width: 100%; border-collapse: collapse; margin: 0 0 .7em; font-size: 18px; }
+.show th { text-align: left; padding: 10px 12px; color: var(--muted-2); font-weight: 500; border-bottom: 1px solid var(--line); }
+.show td { padding: 12px; border-bottom: 1px solid var(--line-row); vertical-align: top; }
+.show th.num, .show td.num { text-align: right; }
+.show td.num { font-family: var(--mono); }
+.show tr:last-child td { border-bottom: 0; }
+.show hr { border: 0; border-top: 1px solid var(--line); margin: 1em 0; }
+.show img { max-width: 100%; border-radius: 8px; }
+.show .katex-display { margin: .6em 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+.aside { gap: 18px; overflow: hidden; }
+.src { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 9px; min-width: 0; flex-shrink: 0; }
+.src .head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.src .head svg { color: var(--accent); }
+.src .fname { min-width: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.src .where { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.src .snip { font-size: 14px; line-height: 1.45; color: var(--text-code); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.src img { width: 100%; max-height: 120px; object-fit: cover; border-radius: 8px; display: block; }
+.src code { font-family: var(--mono); font-size: 13px; color: var(--text-code); background: var(--code-bg); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.more { font-size: 14px; color: var(--muted); }
+.how { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; border-radius: 14px; flex-shrink: 0; }
+.how .rows { display: flex; flex-direction: column; gap: 10px; font-size: 15px; }
+.how .r { display: flex; align-items: center; gap: 10px; }
+.how .r span:nth-child(2) { flex-grow: 1; }
+.timings { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; color: var(--muted); flex-shrink: 0; }
+.timings strong { color: var(--text); font-weight: 600; }
+.apology { font-size: 17px; color: var(--amber); }
+::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: var(--chip-line); border-radius: 8px; } ::-webkit-scrollbar-track { background: transparent; }
+
+@media (max-width: 1000px) {
+  html, body { overflow: auto; } #app { height: auto !important; min-height: 100vh; overflow: visible; }
+  .answer { grid-template-columns: minmax(0, 1fr); padding: 24px 20px; }
+  header, footer { padding-left: 20px; padding-right: 20px; }
+  .tiles > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wide { padding: 28px 20px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><span class="name">Watson</span><span class="collpill" id="coll"></span></div>
+    <span id="pill"></span>
+  </header>
+  <div id="view"></div>
+  <footer>
+    <span>Say “Watson, …” to ask</span>
+    <span>Say “stop” to interrupt</span>
+    <span>Follow-ups within 8 seconds need no “Watson”</span>
+    <span id="reconnect" class="hidden">Reconnecting…</span>
+  </footer>
+</div>
+
+<script src="/marked.min.js"></script>
+<script src="/katex/katex.min.js"></script>
+<script src="/katex/auto-render.min.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ------------------------------------------------------------ state
+// One state object.  /api/events (every turn, voice state) and two polls (ingest progress, collection counts) feed it;
+// render() decides which of the four screens shows.  Nothing here talks back to the server except reads.
+const S = {
+  online: false, offlineSince: Date.now(), loaded: false,
+  voiceEnabled: false, voice: {on: false, state: "off"},
+  selected: null, stats: null,
+  ingest: {running: false, phase: "idle"}, ingestBase: null, ingestStats: null,
+  turn: null,
+};
+
+// ------------------------------------------------------------ small helpers
+const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+const fmtMs = (v) => v == null ? "" : v < 1000 ? Math.round(v) + " ms" : (v / 1000).toFixed(1) + " s";
+const fmtSec = (v) => v == null ? "" : (v / 1000).toFixed(1) + " s";
+function fmtDur(s) { s = Math.round(s || 0); return s >= 60 ? Math.floor(s / 60) + " min " + (s % 60) + " s" : s + " s"; }
+function fmtBytes(b) { return !b ? "" : b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB"; }
+const fmtInt = (n) => (n || 0).toLocaleString("en-US");
+const oneLine = (s, n) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; };
+
+const I = {   // icons: 24x24 stroke icons from the design
+  file: '<path d="M4 4h10l6 6v10H4z"/><path d="M14 4v6h6"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  micoff: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M3 3l18 18"/>',
+  arc: '<path d="M12 3a9 9 0 1 0 9 9"/>',
+  check: '<path d="M5 12l5 5 9-10"/>',
+  sheet: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 9"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+};
+const icon = (name, size, extra) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"' + (extra || "") + ">" + I[name] + "</svg>";
+const barsIcon = (color) => '<svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true" fill="' + color + '"><rect x="1" y="5" width="2.5" height="6" rx="1.2"/><rect x="5.5" y="2" width="2.5" height="12" rx="1.2"/><rect x="10" y="4" width="2.5" height="8" rx="1.2"/><rect x="14.5" y="1" width="2.5" height="14" rx="1.2"/></svg>';
+const checkIcon = (size) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="#5FCB9B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I.check + "</svg>";
+const spinIcon = (size) => '<svg class="spin" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="#F2C27A" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">' + I.arc + "</svg>";
+
+// write html into an element only when it changed (keeps KaTeX output, scroll positions and images stable)
+function put(el, html, after) {
+  if (typeof el === "string") el = $(el);
+  if (!el || el._html === html) return false;
+  el._html = html; el.innerHTML = html;
+  if (after) after(el);
+  return true;
+}
+
+// ------------------------------------------------------------ answer rendering (markdown + KaTeX, as in pilot.html)
+function sanitize(doc) {
+  doc.querySelectorAll("script,style,iframe,object,embed,link,meta,form,base").forEach((n) => n.remove());
+  doc.querySelectorAll("*").forEach((el) => {
+    for (const a of Array.from(el.attributes)) {
+      const n = a.name.toLowerCase(), v = a.value.trim().toLowerCase();
+      if (n.startsWith("on") || ((n === "href" || n === "src" || n === "xlink:href") && /^(javascript|data|vbscript):/.test(v))) el.removeAttribute(a.name);
+    }
+    if (el.tagName === "A") { el.target = "_blank"; el.rel = "noopener noreferrer"; }
+    if (el.tagName === "IMG" && !(el.getAttribute("src") || "").startsWith("/")) el.remove();   // no external fetches
+  });
+}
+// Formulas ($$..$$, \[..\], \(..\), $..$) are lifted out before marked sees the text, because marked would read the
+// underscores and asterisks in x_i or a*b as emphasis.  They go back as escaped text and KaTeX (vendored under
+// /katex, no network) typesets them afterwards.  Code spans are skipped.  A single-$ formula needs a non-space after
+// the opening $ and before the closing one, and no digit right after the closing $, so "$5 and $10" stays a price.
+const MATH_SPAN = /(```[\s\S]*?```|`[^`\n]+`)|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|(^|[^\\$\w])\$(?=[^\s$])((?:[^$\\\n]|\\.)*[^\s$\\])\$(?!\d)/g;
+function protectMath(md, store) {
+  return md.replace(MATH_SPAN, (m, code, pre, inline) => {
+    if (code) return m;
+    store.push(inline === undefined ? m : "\\(" + inline + "\\)");
+    return (pre || "") + "MATHSLOT" + (store.length - 1) + "END";
+  });
+}
+// A citation [file p.3] becomes a small number in the text; the same number is on its chip and its source card.
+// While the answer streams the numbers go by order of appearance (that is how the server orders them too).
+const CITE_LIKE = /\.[A-Za-z0-9]{2,5}(?:\s|$)/;
+function numberCites(md, cites) {
+  const order = new Map();
+  (cites || []).forEach((c, i) => order.set(c, i + 1));
+  if (!cites) md = md.replace(/\[[^\[\]\n]*$/, "");              // a citation still being typed
+  return md.replace(/([ \t]*)\[([^\[\]\n]+)\](?!\()/g, (m, gap, label) => {
+    if (order.has(label)) return '<sup class="cn">' + order.get(label) + "</sup>";
+    if (!CITE_LIKE.test(label)) return m;                      // an ordinary bracket stays as written
+    if (cites) return "";                                       // not a real source: dropped
+    order.set(label, order.size + 1);
+    return '<sup class="cn">' + order.get(label) + "</sup>";
+  });
+}
+const NUM_CELL = /^[\s$€£¥₱~≈<>+\-−]*\d[\d,.\s]*\s?(%|[A-Za-z]{1,3})?$/;
+function renderShow(text, cites) {   // cites: the server's list once the answer is done, else null
+  const maths = [];
+  let md = numberCites(protectMath(text || "", maths), cites);
+  const doc = new DOMParser().parseFromString(marked.parse(md, {gfm: true, breaks: false}), "text/html");
+  sanitize(doc);
+  let title = "";
+  const first = doc.body.firstElementChild;
+  if (first && /^H[1-4]$/.test(first.tagName)) { title = first.textContent.trim(); first.remove(); }
+  doc.querySelectorAll("p").forEach((p) => {                      // a line that was only a citation: the chip row has it
+    if (p.querySelector("sup.cn") && !p.textContent.replace(/\d+/g, "").trim() && Array.from(p.childNodes).every((n) => n.nodeType === 3 || n.nodeName === "SUP")) p.remove();
+  });
+  doc.querySelectorAll("td").forEach((c) => { if (NUM_CELL.test(c.textContent.trim())) c.classList.add("num"); });
+  doc.querySelectorAll("table").forEach((tb) => {                // a header sits over its numbers
+    tb.querySelectorAll("th").forEach((th, j) => {
+      const col = Array.from(tb.querySelectorAll("tbody tr")).map((tr) => tr.children[j]).filter(Boolean);
+      if (col.length && col.filter((c) => c.classList.contains("num")).length * 2 > col.length) th.classList.add("num");
+    });
+  });
+  const html = doc.body.innerHTML.replace(/MATHSLOT(\d+)END/g, (_, i) => esc(maths[+i]));
+  return {title, html};
+}
+function renderMath(root) {
+  if (typeof renderMathInElement !== "function") return;   // KaTeX missing: the LaTeX stays readable as text
+  try {
+    renderMathInElement(root, {
+      delimiters: [{left: "$$", right: "$$", display: true}, {left: "\\[", right: "\\]", display: true},
+                   {left: "\\(", right: "\\)", display: false}],
+      throwOnError: false, strict: "ignore", trust: false,
+    });
+  } catch (e) { /* a half-streamed formula must never break the page */ }
+}
+
+// ------------------------------------------------------------ steps and sources
+const DONE_LABEL = {search_docs: "Searched the documents", sql: "Checked a spreadsheet", web: "Searched the web"};
+function stepDetail(s) {
+  const a = s.args || {};
+  if (s.tool === "search_docs") {
+    const q = [].concat(a.queries || a.query || []).filter(Boolean);
+    return q.length ? {text: q.map((x) => "“" + oneLine(x, 70) + "”").join(" · ")} : null;
+  }
+  if (s.tool === "sql") return a.query ? {text: oneLine(a.query, 130), code: true} : null;
+  if (s.tool === "web") return a.query ? {text: "“" + oneLine(a.query, 90) + "”"} : null;
+  return null;
+}
+const SHEET_EXT = /\.(xlsx|xls|xlsm|csv|tsv|ods)$/i, IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|tiff?)$/i;
+const cache = {cites: {}};
+function humanLoc(loc) {
+  loc = (loc || "").trim();
+  let m;
+  if ((m = /^p\.(\d+)/.exec(loc))) return "Page " + m[1];
+  if ((m = /^slide (\d+)/i.exec(loc))) return "Slide " + m[1];
+  if ((m = /^sheet (.+)/i.exec(loc))) return "Sheet “" + m[1] + "”";
+  return loc ? "“" + oneLine(loc, 60) + "”" : "";
+}
+function snippetOf(c) {
+  let lines = String(c.text || "").split("\n");
+  if (lines.length > 1 && (lines[0].indexOf(" › ") >= 0 || lines[0].startsWith(c.file))) lines = lines.slice(1);
+  let t = lines.join(" ").replace(/\(image\)|\(math\)/g, "").replace(/[|#*_`>]+/g, " ").replace(/\s+/g, " ").trim();
+  return oneLine(t, 200);
+}
+async function loadCite(label, db) {
+  const key = (db || "") + "\u0000" + label;
+  if (cache.cites[key]) return cache.cites[key];
+  let src = {label, kind: "doc", file: label, where: "", snippet: "", image: null, isSheet: false};
+  try {
+    const r = await fetch("/api/cite?label=" + encodeURIComponent(label) + (db ? "&collection=" + encodeURIComponent(db) : ""));
+    if (r.ok) {
+      const d = await r.json();
+      const c = d.chunks && d.chunks[0];
+      if (c) {
+        src = {label, kind: "doc", file: c.file, where: humanLoc(c.loc), snippet: c.kind === "schema" ? "" : snippetOf(c),
+               image: (d.chunks.find((x) => x.image) || {}).image || null, isSheet: SHEET_EXT.test(c.file), isImage: IMAGE_EXT.test(c.file)};
+      } else {
+        const m = /^(.+?\.[A-Za-z0-9]{1,5})\s+(.+)$/.exec(label);
+        if (m) src = Object.assign(src, {file: m[1], where: humanLoc(m[2]), isSheet: SHEET_EXT.test(m[1])});
+      }
+    }
+  } catch (e) { return src; }                      // not cached: the next render tries again
+  cache.cites[key] = src;
+  return src;
+}
+function webSource(url) {
+  let host = url, path = "";
+  try { const u = new URL(url); host = u.hostname.replace(/^www\./, ""); path = (u.pathname + u.search).replace(/\/$/, ""); } catch (e) {}
+  return {label: url, kind: "web", file: host, where: oneLine(path || url, 80), snippet: "", image: null};
+}
+function normName(s) { return String(s || "").toLowerCase().replace(/\.[a-z0-9]{1,5}$/, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""); }
+function attachSql(sources, steps) {
+  const sqls = steps.filter((s) => s.tool === "sql" && s.args && s.args.query).map((s) => String(s.args.query));
+  if (!sqls.length) return;
+  const sheets = sources.filter((s) => s.isSheet);
+  for (const s of sheets) {
+    const stem = normName(s.file.split("/").pop());
+    s.sql = sqls.filter((q) => stem && q.toLowerCase().replace(/[^a-z0-9]+/g, "_").indexOf(stem) >= 0);
+  }
+  if (sheets.length === 1 && !sheets[0].sql.length) sheets[0].sql = sqls;
+}
+async function resolveSources(turn) {
+  const cites = (turn.done && turn.done.citations) || [];
+  const out = [];
+  for (const c of cites.slice(0, 8)) out.push(/^https?:/i.test(c) ? webSource(c) : Object.assign({}, await loadCite(c, turn.db)));
+  attachSql(out, turn.steps);
+  if (S.turn === turn) { turn.sources = out; scheduleRender(); }
+}
+
+// ------------------------------------------------------------ turn events (typed and spoken alike)
+function newTurn(ev) {
+  return {id: ev.turn_id, question: ev.question || "", db: ev.db, voice: !!ev.voice, speakEnabled: !!ev.speaking,
+          say: [], filler: false, show: "", steps: [], done: null, final: null, stopped: false, error: null,
+          speaking: false, lastSpeakEnd: 0, sources: null, t0: Date.now()};
+}
+function onTurnEvent(turnId, ev) {
+  if (ev.type === "turn") {
+    S.turn = newTurn(ev);
+    return;
+  }
+  const t = S.turn;
+  if (!t || t.id !== turnId) return;               // an older turn finishing late
+  switch (ev.type) {
+    case "say": if (ev.filler) t.filler = true; else t.say.push(ev.text); break;
+    case "show": t.show += ev.delta; break;
+    case "step": t.steps.push(ev); break;
+    case "speaking":
+      t.speaking = ev.state === "start";
+      if (ev.state === "end") t.lastSpeakEnd = Date.now();
+      break;
+    case "done":
+      t.done = ev; t.show = ev.show || t.show;
+      if (!t.say.length && ev.say) t.say.push(ev.say);
+      t.steps = (ev.steps && ev.steps.length >= t.steps.length) ? ev.steps : t.steps;
+      resolveSources(t);
+      break;
+    case "stopped": t.stopped = true; break;
+    case "error": t.error = ev.message || "error"; break;
+    case "final":
+      t.final = ev; t.speaking = false;
+      if (ev.status === "stopped") t.stopped = true;
+      refreshStats();
+      break;
+  }
+  if (t.stopped && !t.say.length) S.turn = null;   // cut off before it said anything: back to listening
+}
+function onGlobalEvent(ev) {
+  if (ev.type === "voice") { S.voice = ev; S.voiceEnabled = true; }
+  else if (ev.type === "turn_event") onTurnEvent(ev.turn_id, ev.ev);
+  scheduleRender();
+}
+
+// ------------------------------------------------------------ the event stream (fetch, so we can watch for silence)
+async function eventLoop() {
+  for (;;) {
+    const ctl = new AbortController();
+    let last = Date.now();
+    const dog = setInterval(() => { if (Date.now() - last > 40000) ctl.abort(); }, 5000);   // server keepalive: every 15 s
+    try {
+      const r = await fetch("/api/events?replay=1", {signal: ctl.signal, cache: "no-store"});
+      if (!r.ok || !r.body) throw new Error("events " + r.status);
+      if (S.turn && !S.turn.final) S.turn = null;  // a restart may have killed it; the replay brings it back if it lives
+      S.online = true; scheduleRender(); refreshStats();
+      const reader = r.body.getReader(), dec = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const {value, done} = await reader.read();
+        if (done) break;
+        last = Date.now();
+        buf += dec.decode(value, {stream: true});
+        let i;
+        while ((i = buf.indexOf("\n\n")) >= 0) {
+          const frame = buf.slice(0, i); buf = buf.slice(i + 2);
+          const line = frame.split("\n").find((l) => l.startsWith("data:"));
+          if (!line) continue;
+          try { onGlobalEvent(JSON.parse(line.slice(5))); } catch (e) { console.error(e); }
+        }
+      }
+    } catch (e) { /* fall through: reconnect */ }
+    clearInterval(dog);
+    if (S.online) { S.online = false; S.offlineSince = Date.now(); scheduleRender(); }
+    await sleep(1500);
+  }
+}
+
+// ------------------------------------------------------------ polls: collection counts and ingest progress
+async function getJSON(url) {
+  const r = await fetch(url, {cache: "no-store"});
+  if (!r.ok) throw new Error(url + " " + r.status);
+  return r.json();
+}
+let statsBusy = false;
+async function refreshStats() {
+  if (statsBusy) return;
+  statsBusy = true;
+  try {
+    const d = await getJSON("/api/dbs");
+    S.selected = d.selected;
+    S.voiceEnabled = !!d.voice;
+    if (d.selected) {
+      const st = await getJSON("/api/display/stats?collection=" + encodeURIComponent(d.selected));
+      S.stats = st;
+    } else S.stats = null;
+  } catch (e) { /* keep what we had */ }
+  statsBusy = false;
+  S.loaded = true;
+  scheduleRender();
+}
+async function pollIngest() {
+  let delay = 2000;
+  try {
+    const st = await getJSON("/api/ingest/progress");
+    const wasRunning = S.ingest.running;
+    S.ingest = st;
+    const live = st.running && ["starting", "unpack", "A", "B"].includes(st.phase);
+    if (live) {
+      delay = 1000;
+      if (!wasRunning) { S.turn = null; S.ingestBase = null; }
+      try { S.ingestStats = await getJSON("/api/display/stats?examples=0&collection=" + encodeURIComponent(st.name)); } catch (e) { /* db not there yet */ }
+      const p = st.progress || {};
+      const capDone = (p.images_done || 0) + (p.images_failed || 0);
+      if (st.phase === "B" && !S.ingestBase) S.ingestBase = {t: Date.now(), done: capDone};
+    } else if (wasRunning) {
+      S.ingestBase = null;
+      refreshStats();
+    }
+  } catch (e) { /* the event stream shows the outage */ }
+  scheduleRender();
+  setTimeout(pollIngest, delay);
+}
+setInterval(refreshStats, 10000);
+
+// ------------------------------------------------------------ views
+function viewName() {
+  const t = S.turn;
+  if (t) return (t.say.length || t.done || t.error) ? "answer" : "thinking";
+  const ing = S.ingest;
+  if (ing.running && ["starting", "unpack", "A", "B"].includes(ing.phase)) return "ingest";
+  return "listen";
+}
+function voicePill() {
+  const v = S.voiceEnabled ? (S.voice && S.voice.state) : "off";
+  if (!v || v === "off") return {cls: "mute", icon: icon("micoff", 16), text: "Voice off"};
+  if (v === "hearing") return {cls: "accent pulse", icon: barsIcon("currentColor"), text: "Hearing"};
+  if (v === "transcribing") return {cls: "accent", icon: icon("arc", 16, ' class="spin"'), text: "Transcribing"};
+  return {cls: "accent pulse", icon: icon("mic", 16), text: "Listening"};
+}
+function speakingNow(t) {
+  return t.speakEnabled && !t.final && !t.stopped && (t.speaking || Date.now() - t.lastSpeakEnd < 700);
+}
+function pillSpec(view) {
+  if (view === "thinking") return {cls: "amber", icon: icon("arc", 16, ' class="spin"'), text: "Looking it up"};
+  if (view === "answer") {
+    if (speakingNow(S.turn)) return {cls: "solid", icon: barsIcon("#0B0D12"), text: "Speaking"};
+    return voicePill();
+  }
+  if (view === "ingest") {
+    const p = voicePill();
+    if (S.ingest.phase === "B") return p.cls === "mute" ? {cls: "mute", icon: p.icon, text: "Voice off · typed questions work"} : {cls: "accent", icon: icon("mic", 16), text: "Listening · you can ask now"};
+    return {cls: "amber", icon: icon("arc", 16, ' class="spin"'), text: "Reading documents"};
+  }
+  return voicePill();
+}
+function collText(view) {
+  if (view === "ingest") {
+    const st = S.ingestStats || {}, p = S.ingest.progress || {};
+    const bits = [st.source || (S.ingest.name || "documents") + ".zip"];
+    if (st.zip_bytes) bits.push(fmtBytes(st.zip_bytes));
+    if (p.files_total) bits.push(p.files_total + " files");
+    return bits.join(" · ");
+  }
+  const st = S.stats;
+  if (!st) return "No documents loaded yet";
+  return st.label + " · " + plural(st.files, "file", "files") + (S.ingest.running ? " · reading" : " · ready");
+}
+
+function viewListen() {
+  const st = S.stats, voiceOff = voicePill().cls === "mute";
+  let main;
+  if (!S.loaded) return "";
+  if (!st) {
+    main = '<main class="listen"><div class="ring off"><div>' + icon("mic", 44) + '</div></div><div class="prompt"><p class="big">Waiting for documents</p>' +
+           '<p class="sub">Upload a zip on the operator page to start.</p></div></main>';
+    return main;
+  }
+  const ex = (st.examples || []).map((q) => "<span>“Watson, " + esc(q) + "”</span>").join("");
+  main = '<main class="listen"><div class="ring' + (voiceOff ? " off" : "") + '"><div>' + icon(voiceOff ? "micoff" : "mic", 44) + '</div></div>' +
+    '<div class="prompt"><p class="big">Ask me about your documents</p><p class="sub">' +
+    (voiceOff ? "Voice is off. Questions typed on the operator page show up here." : "Start with “Watson”, then your question.") + "</p></div>" +
+    '<div class="examples">' + ex + "</div></main>";
+  const tile = (n, text) => '<div class="tile"><b>' + fmtInt(n) + "</b><span>" + text + "</span></div>";
+  const tiles = '<section class="tiles"><div>' +
+    tile(st.files, "files read, " + fmtInt(st.skipped) + " skipped") + tile(st.passages, "passages indexed") +
+    tile(st.images_described, st.images_described === 1 ? "chart, scan or picture described" : "charts, scans and pictures described") +
+    tile(st.spreadsheets, st.spreadsheets === 1 ? "spreadsheet ready for totals" : "spreadsheets ready for totals") + "</div></section>";
+  return main + tiles + (S.ingest.phase === "error" ? '<p class="warn" style="text-align:center;margin:0 0 16px">The last upload could not be read.</p>' : "");
+}
+
+function etaText(capDone, capTotal) {
+  const b = S.ingestBase;
+  if (!b || capDone - b.done < 2) return "";
+  const dt = (Date.now() - b.t) / 1000;
+  if (dt < 3) return "";
+  const rate = (capDone - b.done) / dt;
+  if (rate <= 0) return "";
+  const left = (capTotal - capDone) / rate;
+  return " · about " + (left < 90 ? Math.max(1, Math.round(left)) + " s" : Math.round(left / 60) + " min") + " left";
+}
+function viewIngest() {
+  const ing = S.ingest, p = ing.progress || {}, st = S.ingestStats;
+  const phase = ing.phase;
+  const aDone = phase === "B";
+  const total = p.files_total || 0, done = aDone ? total : (p.files_done || 0);
+  const capDone = (p.images_done || 0) + (p.images_failed || 0);
+  const capTotal = (p.images_pending || 0) + capDone;
+  const pctA = total ? Math.min(100, 100 * done / total) : 0;
+  const pctB = aDone ? (capTotal ? 100 * capDone / capTotal : 100) : 0;
+  const aText = aDone ? done + " / " + total + " files · done" + (ing.phase_a_s ? " in " + fmtDur(ing.phase_a_s) : "")
+              : phase === "unpack" || phase === "starting" ? "unpacking" : done + " / " + total + " files";
+  const bText = !aDone ? (capTotal ? capTotal + " queued · starts after the text" : "starts after the text")
+              : capTotal ? capDone + " / " + capTotal + etaText(capDone, capTotal) : "nothing to describe";
+  const lead = aDone ? "Text and tables are ready, so questions work already. Charts, scans and pictures are still being described."
+                     : "Questions work as soon as the text and tables are read. Charts, scans and pictures come after.";
+  const types = ((st && st.types) || []).map((t) => '<div class="type"><span>' + esc(t.label) + "</span><b>" + fmtInt(t.n) + "</b></div>").join("");
+  const cost = p.cost_usd || 0;
+  return '<main class="wide"><div><h1>Reading your documents</h1><p class="lead">' + lead + "</p></div>" +
+    '<div class="bars"><div class="bar"><div class="row"><b>Text and tables</b><span class="' + (aDone ? "done" : "") + '">' + aText + '</span></div>' +
+    '<div class="track"><div class="' + (aDone ? "done" : "") + '" style="width:' + pctA.toFixed(1) + '%"></div></div></div>' +
+    '<div class="bar"><div class="row"><b>Charts, scans and pictures</b><span class="' + (aDone && capTotal === capDone ? "done" : "") + '">' + bText + '</span></div>' +
+    '<div class="track"><div class="' + (aDone && capDone === capTotal ? "done" : "") + '" style="width:' + pctB.toFixed(1) + '%"></div></div></div></div>' +
+    '<div class="types">' + types + "</div>" +
+    '<div class="facts"><span>' + fmtInt(p.chunks) + " passages indexed</span><span>" + plural((st && st.skipped) || 0, "file", "files") + " skipped</span>" +
+    "<span>Image descriptions so far: $" + cost.toFixed(cost < 0.1 ? 3 : 2) + "</span></div></main>";
+}
+
+function stepRows(t) {
+  let h = "";
+  for (const s of t.steps) {
+    const d = stepDetail(s);
+    h += '<div class="step">' + checkIcon(22) + '<div class="body"><span class="title">' + esc(DONE_LABEL[s.tool] || s.tool) + "</span>" +
+      (d ? '<span class="detail' + (d.code ? " code" : "") + '">' + esc(d.text) + "</span>" : "") + '</div><span class="ms">' + fmtMs(s.ms) + "</span></div>";
+  }
+  return h;
+}
+function viewThinking() {
+  return '<main class="wide" style="gap:32px;padding-top:44px"><div class="ask-label"><span class="label">You asked</span><p class="thinking-q" id="q"></p></div>' +
+    '<p class="filler" id="filler"></p><div class="card steps" id="steps"><div id="stepsdone"></div><div id="steplive"></div></div>' +
+    '<p class="hint">Web facts will be marked “from the web”. Say “stop” to cancel.</p></main>';
+}
+function fillThinking() {
+  const t = S.turn;
+  put("q", "“" + esc(t.question) + "”");
+  put("filler", t.filler ? "“Let me check.”" : "");
+  put("stepsdone", stepRows(t), () => { $("steps").scrollTop = $("steps").scrollHeight; });
+  // the working row: its spinner must not be rebuilt on every tick, so only the clock text is touched
+  put("steplive", '<div class="step">' + spinIcon(22) + '<div class="body"><span class="title">' +
+      (t.steps.length ? "Putting the answer together" : "Looking through the documents") + '</span></div><span class="ms" id="elapsed"></span></div>');
+  const el = $("elapsed");
+  if (el) el.textContent = ((Date.now() - t.t0) / 1000).toFixed(1) + " s";
+}
+
+function viewAnswer() {
+  return '<main class="answer"><section class="col"><div class="asked"><span class="label">You asked</span><p id="q"></p></div>' +
+    '<p class="say" id="say"></p><div class="card showcard hidden" id="showcard"></div></section>' +
+    '<aside class="col aside" id="aside"></aside></main>';
+}
+function sayClass(text) { const n = text.length; return n <= 95 ? "s1" : n <= 170 ? "s2" : n <= 280 ? "s3" : "s4"; }
+function srcCard(s, i) {
+  const ic = s.kind === "web" ? "globe" : s.isSheet ? "sheet" : s.isImage ? "image" : "file";
+  let h = '<div class="src"><div class="head">' + icon(ic, 18) + '<span class="fname">' + esc(s.file) + '</span><b class="nb">' + (i + 1) + "</b></div>";
+  const bits = [];
+  if (s.kind === "web") bits.push("from the web");
+  if (s.where) bits.push(s.where);
+  if (s.sql && s.sql.length) bits.push("read with SQL");
+  if (bits.length) h += '<span class="where">' + esc(bits.join(" · ")) + "</span>";
+  if (s.sql && s.sql.length) h += "<code>" + esc(oneLine(s.sql[0], 260)) + "</code>";
+  else if (s.snippet) h += '<span class="snip">' + esc(s.snippet) + "</span>";
+  if (s.image) h += '<img src="' + esc(s.image) + '" alt="" loading="lazy">';
+  return h + "</div>";
+}
+function asideHTML(t) {
+  const d = t.done;
+  if (!d) return '<span class="label">Sources</span><div class="more">Sources appear when the answer is complete.</div>' +
+    (t.steps.length ? '<div class="card how"><span class="label">How Watson got this</span><div class="rows">' + howRows(t) + "</div></div>" : "");
+  const cites = d.citations || [];
+  const srcs = t.sources || [];
+  let h = '<span class="label">Sources</span>';
+  if (!cites.length) h += '<div class="more">No document is cited: this answer did not come from a file.</div>';
+  else if (!t.sources) h += cites.slice(0, 3).map((c, i) => srcCard({kind: "doc", file: c, where: "", snippet: "", isSheet: false}, i)).join("");
+  else h += srcs.slice(0, 3).map((x, i) => srcCard(x, i)).join("") + (srcs.length > 3 ? '<div class="more">and ' + plural(srcs.length - 3, "more source", "more sources") + "</div>" : "");
+  if (t.steps.length) h += '<div class="card how"><span class="label">How Watson got this</span><div class="rows">' + howRows(t) + "</div></div>";
+  const tm = d.timings || {}, fin = (t.final && t.final.timings) || {};
+  // a spoken question counts from the end of the person's speech (Whisper included), a typed one from the send
+  const lead = fin.speech_end_to_first_say_ms != null && tm.first_say_ms != null ? fin.speech_end_to_first_say_ms - tm.first_say_ms : 0;
+  const first = tm.first_say_ms != null ? tm.first_say_ms + lead : null;
+  const total = tm.total_ms != null ? tm.total_ms + lead : null;
+  h += '<div class="timings">' + (first != null ? "<span>First words after <strong>" + fmtSec(first) + "</strong></span>" : "") +
+    (total != null ? "<span>Answered in <strong>" + fmtSec(total) + "</strong></span>" : "") +
+    "<span>" + (d.used_web ? "Includes web facts" : "From the documents only") + "</span></div>";
+  return h;
+}
+function howRows(t) {
+  return t.steps.map((s) => '<div class="r">' + checkIcon(16) + "<span>" + esc(DONE_LABEL[s.tool] || s.tool) + '</span><span class="ms">' + fmtMs(s.ms) + "</span></div>").join("");
+}
+function fillAnswer() {
+  const t = S.turn;
+  put("q", "“" + esc(t.question) + "”");
+  let say = t.say.join(" ").trim();
+  let apology = false;
+  if (!say && t.error) { say = "Sorry, I could not get an answer just now."; apology = true; }
+  const sayEl = $("say");
+  sayEl.className = "say " + sayClass(say);
+  put(sayEl, esc(say));
+  // the card: SHOW, unless it only repeats SAY
+  const card = $("showcard");
+  const norm = (s) => s.replace(/\[[^\]]*\]/g, "").replace(/[\s*_`#>-]+/g, " ").trim().toLowerCase();
+  const show = (t.show || "").trim();
+  const cites = t.done ? (t.done.citations || []) : null;
+  const showCard = show && norm(show) !== norm(say);
+  card.classList.toggle("hidden", !showCard);
+  if (showCard) {
+    const r = renderShow(show, cites);
+    const chips = (cites || []).map((c, i) => {
+      const m = /^(.+?\.[A-Za-z0-9]{1,5})\s+(.+)$/.exec(c);
+      return '<span class="chip"><b class="nb">' + (i + 1) + "</b>" + esc(m ? m[1] + " · " + m[2] : c.replace(/^https?:\/\//, "")) + "</span>";
+    }).join("");
+    put(card, (r.title ? '<span class="label">' + esc(r.title) + "</span>" : "") + '<div class="scroll"><div class="show">' + r.html + "</div></div>" +
+        (chips ? '<div class="chips">' + chips + "</div>" : ""), (el) => renderMath(el));
+  } else put(card, "");
+  put("aside", apology ? "" : asideHTML(t));
+}
+
+// ------------------------------------------------------------ render
+let current = null, queued = false;
+function render() {
+  queued = false;
+  const view = viewName();
+  if (view !== current) {
+    current = view;
+    const root = $("view");
+    root._html = null;
+    root.innerHTML = view === "listen" ? "" : view === "ingest" ? "" : view === "thinking" ? viewThinking() : viewAnswer();
+  }
+  const pill = pillSpec(view);
+  put("pill", '<span class="pill ' + pill.cls + '">' + pill.icon + esc(pill.text) + "</span>");
+  const ct = collText(view);
+  put("coll", icon("file", 14) + "<span>" + esc(ct) + "</span>");
+  if (view === "listen") put("view", viewListen());
+  else if (view === "ingest") put("view", viewIngest());
+  else if (view === "thinking") fillThinking();
+  else fillAnswer();
+  $("reconnect").classList.toggle("hidden", S.online || Date.now() - S.offlineSince < 1500);
+}
+function scheduleRender() { if (!queued) { queued = true; requestAnimationFrame(render); } }
+setInterval(() => { render(); }, 250);       // live clocks: the working row, the speaking grace period, the offline notice
+
+// ------------------------------------------------------------ fit to the screen
+// Laid out as 1440x900 and scaled with the window (0.8x - 1.6x), so 1280x720 up to 1920x1080 all look the same.
+function fit() {
+  const app = $("app");
+  if (!("zoom" in document.documentElement.style)) return;
+  const w = window.innerWidth, h = window.innerHeight;
+  let z = Math.max(0.8, Math.min(1.6, Math.min(w / 1440, h / 900)));
+  if (w < 1000) z = 1;
+  app.style.zoom = z;
+  app.style.width = (w / z) + "px"; app.style.height = (h / z) + "px";
+}
+window.addEventListener("resize", fit);
+fit();
+
+// ------------------------------------------------------------ start
+render();
+refreshStats();
+pollIngest();
+eventLoop();
+window.__displayReady = true;                // for screenshot scripts
+</script>
+</body>
+</html>

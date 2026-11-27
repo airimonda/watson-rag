@@ -11,7 +11,12 @@ Runs on the Pi (it also speaks the answers there); the Mac only runs the browser
   POST /api/ask                {question, session} -> Server-Sent Events: turn, say, step, show, done,
                                speaking (start/end of each spoken sentence), stopped, final
   POST /api/stop               cancel the running answer and silence the speaker
-  GET  /api/events             one global Server-Sent stream: voice state + turns started by voice
+  GET  /api/events             one global Server-Sent stream: voice state, and every turn (typed or spoken) as
+                               {"type":"turn_event","turn_id","ev"} plus {"type":"voice_turn"} for spoken ones;
+                               ?replay=1 first replays the running (or just finished) turn
+  GET  /display                the demo screen (docqa/ui/display.html): read-only, driven by /api/events
+  GET  /fonts/<file>           Inter and JetBrains Mono (vendored, the screen works offline)
+  GET  /api/display/stats      small counts for the demo screen: files by type, passages, examples
   GET/POST /api/voice          listening state / {on} switch (only with --voice)
   POST /api/voice/wav          test mode: raw WAV body played through the microphone path in real time
   GET  /api/media/<collection>/<file>   image from that collection's media folder
@@ -19,8 +24,8 @@ Runs on the Pi (it also speaks the answers there); the Mac only runs the browser
   POST /api/rate               {turn_id, rating: up|down, note}
 Every answered turn and every rating is appended to <data>/pilot_log.jsonl.
 
-Spoken questions (--voice) live in docqa/voice.py; they call Pilot.ask_voice() and the page follows the turn
-through /api/events.
+Spoken questions (--voice) live in docqa/voice.py; they call Pilot.ask_voice().  Every turn's events are
+mirrored to /api/events, so the demo screen shows typed and spoken turns alike.
 """
 import argparse
 import asyncio
@@ -51,6 +56,8 @@ HISTORY_TURNS = 4
 MAX_QUESTION = 2000
 SPEECH_DRAIN_S = 120
 VOICE_SESSION = "voice"
+HISTORY_EVENTS = 4000                           # events kept per turn, for /api/events?replay=1
+REPLAY_FRESH_S = 60                             # a finished turn is replayed to a new subscriber for this long
 
 
 def now_iso():
@@ -81,12 +88,18 @@ class Turn:
         self.first_audio_ms = None
         self.record = {}
         self.voice = None                         # set for turns asked by voice: what the microphone side measured
+        self.mirror = None                        # Pilot.publish: every event also goes to the /api/events streams
+        self.history = []                         # the events so far, for a screen that connects mid-turn
 
     def ms(self):
         return round((time.monotonic() - self.t0) * 1000)
 
     def emit(self, ev):
         self.events.put_nowait(ev)
+        if len(self.history) < HISTORY_EVENTS:
+            self.history.append(ev)
+        if self.mirror is not None:
+            self.mirror({"type": "turn_event", "turn_id": self.id, "ev": ev})
 
 
 class Pilot:
@@ -169,18 +182,21 @@ class Pilot:
         return (self.turn is not None and self.turn.task is not None and not self.turn.task.done()) or self.speaker.busy
 
     async def ask_voice(self, question, voice_info):
-        """A question heard by the microphone: ask it, and mirror the turn's events to /api/events."""
+        """A question heard by the microphone.  The turn's events reach /api/events like any other turn's
+        (Turn.emit); the voice_turn marker goes out first, before the turn's task has run."""
         turn = await self.ask(question, VOICE_SESSION, voice=voice_info)
         self.publish({"type": "voice_turn", "turn_id": turn.id, "question": question})
-        asyncio.create_task(self._forward(turn))
         return turn
 
-    async def _forward(self, turn):
-        while True:
-            ev = await turn.events.get()
-            self.publish({"type": "turn_event", "turn_id": turn.id, "ev": ev})
-            if ev["type"] == "final":
-                return
+    def replay_events(self):
+        """The running turn (or one that finished a moment ago) as /api/events messages, oldest first."""
+        turn = self.turn
+        if turn is None:
+            return []
+        running = turn.task is not None and not turn.task.done()
+        if not running and (self.last_done is None or time.monotonic() - self.last_done > REPLAY_FRESH_S):
+            return []
+        return [{"type": "turn_event", "turn_id": turn.id, "ev": ev, "replay": True} for ev in list(turn.history)]
 
     # ---------------------------------------------------------- ask
 
@@ -192,6 +208,7 @@ class Pilot:
         turn = Turn(question, session, db_name)
         turn.voice = voice
         history = list(self.sessions.get(session, []))[-HISTORY_TURNS:]
+        turn.mirror = self.publish
         self.turn = turn
         turn.task = asyncio.create_task(self._run(turn, history))
         return turn
@@ -221,7 +238,7 @@ class Pilot:
             turn.emit(ev)
 
         turn.emit({"type": "turn", "turn_id": turn.id, "question": turn.question, "db": turn.db_name,
-                   "speaking": self.speaker.enabled})
+                   "speaking": self.speaker.enabled, "voice": turn.voice is not None})
         try:
             done = await harness.answer(self.db_path(turn.db_name), turn.question, history=history, on_event=on_event)
             deadline = time.monotonic() + SPEECH_DRAIN_S
@@ -316,6 +333,7 @@ class IngestJob:
         self.t0 = time.time()
         self.types = None
         self.error = None
+        self.phase_a_s = None                     # seconds until text and tables were done (seen by polling)
 
     def start(self, db_path):
         self.db = db_path
@@ -345,6 +363,10 @@ class IngestJob:
         running = self.running()
         out = {"name": self.name, "running": running, "progress": p, "phase": p.get("phase") or "starting",
                "elapsed_s": round(time.time() - self.t0, 1) if running else p.get("elapsed_s")}
+        if self.phase_a_s is None and p.get("phase") in ("B", "done"):
+            self.phase_a_s = round(time.time() - self.t0, 1)
+        if self.phase_a_s is not None:
+            out["phase_a_s"] = self.phase_a_s
         if not running:
             rc = self.proc.returncode if self.proc is not None else None
             if rc == 0 and p.get("phase") == "done":
@@ -382,6 +404,107 @@ class IngestJob:
         return {"header": header, "rows": rows}
 
 
+# ---------------------------------------------------------------- the demo screen's numbers
+
+TYPE_GROUPS = [("pdf", "PDF", ("pdf",)), ("word", "Word", ("docx", "doc", "odt", "rtf")),
+               ("slides", "PowerPoint", ("pptx", "ppt", "odp")),
+               ("sheets", "Spreadsheets", ("xlsx", "xls", "xlsm", "csv", "tsv", "ods")),
+               ("text", "Text and web", ("txt", "md", "html", "htm", "json", "xml", "yaml", "yml", "log")),
+               ("images", "Images", ("png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff"))]
+DOC_EXTS = {e for k, _, exts in TYPE_GROUPS if k in ("pdf", "word", "slides", "text") for e in exts}
+SHEET_EXTS = set(dict((k, e) for k, _, e in TYPE_GROUPS)["sheets"])
+STAMP_RE = re.compile(r"-\d{8}-\d{6}$")
+NOT_A_TITLE = re.compile(r"^(p\.\d+|slides? \d+|sheet\b.*|table|rows?\b.*|\(.*)$", re.I)
+
+
+def collection_label(name):
+    """demo_day-20261127-101500 -> 'demo day' (what the screen calls a collection)."""
+    return re.sub(r"[_\s]+", " ", STAMP_RE.sub("", name or "")).strip() or (name or "")
+
+
+def subject_of(name, label_line):
+    """What a file is about: its document title when the chunk prefix has one, else its readable file name."""
+    parts = (label_line or "").split(" \u203a ")[1:]
+    for p in parts:
+        p = p.strip()
+        if p and len(p) <= 60 and not NOT_A_TITLE.match(p):
+            return re.sub(r"^(A|An|The|Our|Your|My) ", lambda m: m.group(1).lower() + " ", p)   # reads mid-sentence
+    stem = os.path.splitext(os.path.basename(name))[0]
+    return re.sub(r"[\s_-]+", " ", stem).strip()[:48]
+
+
+def example_questions(docs, sheets):
+    """Three generic questions built from what is in the collection (never fixed to one company)."""
+    docs = sorted(docs)
+    sheets = sorted(sheets)
+    picks = []
+    if docs:
+        picks.append("what is %s about?" % docs[len(docs) // 5])
+    if sheets:
+        picks.append("what does the %s spreadsheet show?" % sheets[0])
+    if len(docs) > 1:
+        picks.append("summarize %s." % docs[(3 * len(docs)) // 5 if len(docs) > 2 else 1])
+    generic = ["what documents do you have?", "what are the main points?", "summarize everything in two sentences."]
+    for g in generic:
+        if len(picks) >= 3:
+            break
+        picks.append(g)
+    return picks[:3]
+
+
+def display_stats(pilot, name, examples=True):
+    """Counts for the demo screen, read-only, from one collection's db (also while it is still being built).
+    examples=False skips the document titles (the screen asks for counts every second while reading)."""
+    out = {"collection": name, "label": collection_label(name), "source": STAMP_RE.sub("", name) + ".zip", "files": 0, "skipped": 0, "passages": 0,
+           "images_described": 0, "spreadsheets": 0, "types": [], "examples": [], "zip_bytes": None}
+    folder = os.path.join(pilot.data, name)
+    try:
+        out["zip_bytes"] = os.path.getsize(os.path.join(folder, "source.zip"))
+    except OSError:
+        pass
+    try:
+        conn = store.connect_ro(pilot.db_path(name))
+    except Exception:
+        return out
+    try:
+        first = ("(SELECT substr(c.text, 1, instr(c.text || char(10), char(10)) - 1) FROM chunks c "
+                 "WHERE c.id = (SELECT MIN(id) FROM chunks WHERE file_id = f.id))") if examples else "NULL"
+        files = conn.execute("SELECT f.name, f.ext, f.status, %s FROM files f WHERE f.status != 'unpacked'" % first).fetchall()
+        out["passages"] = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+        out["images_described"] = conn.execute("SELECT COUNT(*) FROM images WHERE status = 'done'").fetchone()[0]
+        sheet_files = {r[0] for r in conn.execute("SELECT file FROM tables")}
+    except Exception as e:                          # a db that is still being created
+        log.debug("display stats: %s", e)
+        return out
+    finally:
+        conn.close()
+    counts = {k: 0 for k, _, _ in TYPE_GROUPS}
+    other = 0
+    docs, sheets = [], []
+    for fname, ext, status, first in files:
+        ext = (ext or "").lower().lstrip(".")
+        out["files"] += 1
+        if status in ("skipped", "error"):
+            out["skipped"] += 1
+        group = next((k for k, _, exts in TYPE_GROUPS if ext in exts), None)
+        if group:
+            counts[group] += 1
+        else:
+            other += 1
+        if status == "ingested":
+            if ext in SHEET_EXTS:
+                sheets.append(subject_of(fname, ""))
+            elif ext in DOC_EXTS:
+                docs.append(subject_of(fname, first))
+    out["spreadsheets"] = len(sheet_files)             # files loaded as SQL tables (every sheet of one file counts once)
+    out["types"] = [{"key": k, "label": lab, "n": counts[k]} for k, lab, _ in TYPE_GROUPS]
+    if other:
+        out["types"].append({"key": "other", "label": "Other", "n": other})
+    if examples:
+        out["examples"] = example_questions(list(dict.fromkeys(docs)), list(dict.fromkeys(sheets)))
+    return out
+
+
 # ---------------------------------------------------------------- the app
 
 def create_app(data_dir="data", speak=True, speaker=None, voice=None):
@@ -411,6 +534,20 @@ def create_app(data_dir="data", speak=True, speaker=None, voice=None):
     @app.get("/")
     def index():
         return read_page("pilot.html", "text/html")
+
+    @app.get("/display")
+    def display():
+        """The demo screen: full-screen on the audience's display, read-only (no controls)."""
+        return read_page("display.html", "text/html")
+
+    @app.get("/fonts/{name}")
+    def font_file(name: str):
+        """Inter and JetBrains Mono (latin, variable), vendored in docqa/ui/fonts so the screen works offline."""
+        root = os.path.realpath(os.path.join(UI_DIR, "fonts"))
+        full = os.path.realpath(os.path.join(root, name))
+        if not full.startswith(root + os.sep) or not full.endswith(".woff2") or not os.path.isfile(full):
+            raise HTTPException(404, "no such file")
+        return FileResponse(full, media_type="font/woff2", headers={"Cache-Control": "public, max-age=86400"})
 
     @app.get("/marked.min.js")
     def marked_js():
@@ -484,12 +621,22 @@ def create_app(data_dir="data", speak=True, speaker=None, voice=None):
     async def stop():
         return {"stopped": await pilot.stop()}
 
+    @app.get("/api/display/stats")
+    def display_stats_route(collection: str = None, examples: int = 1):
+        collection = collection or pilot.selected
+        if not pilot.valid_name(collection):
+            raise HTTPException(404, "no such collection")
+        return display_stats(pilot, collection, examples=bool(examples))
+
     @app.get("/api/events")
-    async def events(request: Request):
+    async def events(request: Request, replay: int = 0):
         q = asyncio.Queue()
         pilot.subscribers.add(q)
         if pilot.voice is not None:
             q.put_nowait(pilot.voice.snapshot())
+        if replay:                                                # a screen that (re)connects mid-turn catches up
+            for ev in pilot.replay_events():
+                q.put_nowait(ev)
 
         async def stream():
             try:
@@ -622,7 +769,9 @@ def main(argv=None):
     if a.voice:
         from docqa import voice as voice_mod
         voice = voice_mod.build
-    uvicorn.run(create_app(a.data, speak=not a.no_speak, voice=voice), host=a.host, port=a.port, log_level="warning")
+    # open event streams (the pilot page, the demo screen) must not hold a restart up: cut them 3 s after SIGTERM
+    uvicorn.run(create_app(a.data, speak=not a.no_speak, voice=voice), host=a.host, port=a.port, log_level="warning",
+                timeout_graceful_shutdown=3)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,6 @@
+Fonts for the demo screen (/display), served from this folder so the screen works without internet.
+
+inter-latin-var.woff2           Inter, variable weight 400-700, latin subset   (c) The Inter Project Authors, SIL Open Font License 1.1
+jetbrains-mono-latin-var.woff2  JetBrains Mono, variable weight 400-500, latin subset   (c) The JetBrains Mono Project Authors, SIL Open Font License 1.1
+
+Fetched once from Google Fonts (fonts.googleapis.com css2, latin faces). The SIL OFL 1.1 allows bundling and redistribution.
