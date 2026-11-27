@@ -679,7 +679,9 @@ function howRows(t) {
 function fillAnswer() {
   const t = S.turn;
   put("q", "“" + esc(t.question) + "”");
-  let say = t.say.join(" ").trim();
+  // "Details are on the screen." is for the ear; on the screen itself, beside the details, drop it.
+  let say = t.say.filter(s => !/\b(details|more)\b.*\bon (the )?screen\b/i.test(s)).join(" ").trim()
+            || t.say.join(" ").trim();
   let apology = false;
   if (!say && t.error) { say = "Sorry, I could not get an answer just now."; apology = true; }
   const sayEl = $("say");
