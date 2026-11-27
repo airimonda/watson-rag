@@ -221,25 +221,6 @@ class ReplyParser:
                 break
 
 
-def _env_int(name, default):
-    """Positive int from the environment, else the default (a bad value never breaks an answer)."""
-    try:
-        v = int(os.environ.get(name, ""))
-    except ValueError:
-        return default
-    return v if v >= 1 else default
-
-
-def max_rounds():
-    """Model calls before the forced final answer: WATSON_MAX_ROUNDS or MAX_ROUNDS."""
-    return _env_int("WATSON_MAX_ROUNDS", MAX_ROUNDS)
-
-
-def prefetch_k():
-    """Pre-retrieved chunks in the first prompt: WATSON_PREFETCH_K or PREFETCH_K."""
-    return _env_int("WATSON_PREFETCH_K", PREFETCH_K)
-
-
 # ---------------------------------------------------------------- prompt pieces
 
 def label_of(hit):
@@ -418,7 +399,7 @@ async def answer(db, question, history=None, on_event=None, llm=None):
                 await _emit(on_event, {"type": "show", "delta": value})
 
     # 1. pre-retrieve (a few ms of SQLite, off the event loop)
-    hits = await asyncio.to_thread(store.search, db, [question], prefetch_k())
+    hits = await asyncio.to_thread(store.search, db, [question], PREFETCH_K)
     images = await asyncio.to_thread(pick_images, db, hits)
     state["labels"].update(label_of(h) for h in hits)
     timings["retrieve_ms"] = ms()
@@ -463,8 +444,8 @@ async def answer(db, question, history=None, on_event=None, llm=None):
 
     # 2-3. model rounds
     rounds = 0
-    round_limit = max_rounds()
-    timings["max_rounds"], timings["prefetch_k"] = round_limit, prefetch_k()
+    round_limit = MAX_ROUNDS
+    timings["max_rounds"], timings["prefetch_k"] = round_limit, PREFETCH_K
     timings["first_token_rounds_ms"], timings["models"] = [], []
     try:
         while True:

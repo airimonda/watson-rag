@@ -254,35 +254,9 @@ async def t_round_cap(tmp):
     assert done["rounds"] == 4 and done["say"] and done["error"] is None, done
 
 
-async def t_env_knobs(tmp):
-    db = make_db(tmp)
-    saved = {k: os.environ.get(k) for k in ("WATSON_MAX_ROUNDS", "WATSON_PREFETCH_K", "WATSON_PROVIDER_SORT", "WATSON_REASONING_EFFORT")}
+async def t_reasoning_effort(tmp):
+    saved = os.environ.get("WATSON_REASONING_EFFORT")
     try:
-        # WATSON_MAX_ROUNDS=2: the second model call is the forced final one, tools off
-        os.environ["WATSON_MAX_ROUNDS"] = "2"
-        fake = FakeLLM([[call("search_docs", queries=["x"])]] * 5)
-        events, done = await run(db, "q", fake)
-        assert done["rounds"] == 2 and len(fake.calls) == 2, done["rounds"]
-        assert [c[1] for c in fake.calls] == ["auto", "none"] and done["timings"]["max_rounds"] == 2
-        assert len(done["timings"]["rounds_ms"]) == 2 and len(done["timings"]["first_token_rounds_ms"]) == 2
-        # a bad value falls back to the built-in default
-        os.environ["WATSON_MAX_ROUNDS"] = "many"
-        assert harness.max_rounds() == harness.MAX_ROUNDS
-        # WATSON_PREFETCH_K=1: only one chunk goes into the first prompt
-        os.environ["WATSON_PREFETCH_K"] = "1"
-        fake = FakeLLM([["SAY: ok.\nSHOW:\nok"]])
-        await run(db, "fleet reefer trucks budget marketing", fake)
-        system = fake.calls[0][0][0]["content"]
-        assert system.count("] (") == 1, system[system.index("EXCERPTS"):]
-        os.environ["WATSON_PREFETCH_K"] = "8"
-        fake = FakeLLM([["SAY: ok.\nSHOW:\nok"]])
-        await run(db, "fleet reefer trucks budget marketing", fake)
-        assert fake.calls[0][0][0]["content"].count("] (") == 2
-        # WATSON_PROVIDER_SORT goes out as OpenRouter's provider.sort, and only when set
-        os.environ.pop("WATSON_PROVIDER_SORT", None)
-        assert "provider" not in llm.LLM(key="k")._payload("m", [], True)
-        os.environ["WATSON_PROVIDER_SORT"] = "latency"
-        assert llm.LLM(key="k")._payload("m", [], True)["provider"] == {"sort": "latency"}
         # reasoning effort: "medium" by default, WATSON_REASONING_EFFORT overrides, "off" switches it off
         os.environ.pop("WATSON_REASONING_EFFORT", None)
         assert llm.LLM(key="k")._payload("m", [], True)["reasoning"] == {"effort": "medium"}
@@ -291,11 +265,10 @@ async def t_env_knobs(tmp):
         os.environ["WATSON_REASONING_EFFORT"] = "off"
         assert llm.LLM(key="k")._payload("m", [], True)["reasoning"] == {"enabled": False}
     finally:
-        for k, v in saved.items():
-            if v is None:
-                os.environ.pop(k, None)
-            else:
-                os.environ[k] = v
+        if saved is None:
+            os.environ.pop("WATSON_REASONING_EFFORT", None)
+        else:
+            os.environ["WATSON_REASONING_EFFORT"] = saved
 
 
 async def t_wall_clock_cap(tmp):
@@ -574,7 +547,7 @@ def without_tmp(fn):
 TESTS = [test_scoring_rules, test_parser_labeled_and_split_everywhere, test_parser_emits_sentence_as_soon_as_it_ends,
          test_parser_without_labels_and_variants, test_screen_pointer_only_for_long_show]
 TESTS += [with_tmp(f) for f in (t_basic, t_say_streams_before_show_finishes, t_tools_parallel_and_filler_once,
-                                t_round_cap, t_env_knobs, t_wall_clock_cap, t_tool_timeout_and_errors, t_result_truncated,
+                                t_round_cap, t_reasoning_effort, t_wall_clock_cap, t_tool_timeout_and_errors, t_result_truncated,
                                 t_cancel_mid_stream, t_cancel_during_tools, t_llm_error_gives_spoken_fallback,
                                 t_images, t_history_keeps_last_four)]
 TESTS += [without_tmp(f) for f in (t_llm_stream_parses_text_and_tool_calls,

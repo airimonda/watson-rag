@@ -609,9 +609,6 @@ def json_to_text(raw):
     return "\n".join(lines)
 
 
-PDF_TABLES = os.environ.get("WATSON_PDF_TABLES") == "1"  # opt-in, see pdf_page_text
-
-
 def ingest_pdf(ctx, file_id, name, path):
     import pymupdf
 
@@ -638,34 +635,16 @@ def ingest_pdf(ctx, file_id, name, path):
 
 
 def pdf_page_text(page):
-    """Page text in reading order, with detected tables written as markdown tables."""
-    import pymupdf
-
-    # find_tables is off by default: on the Pi 4 it took ~1.9 s per page (45.6 s of a
-    # 46 s, 24-page PDF) while plain text took 0.015 s per page. Table text is still
-    # extracted as ordinary blocks; only the markdown table structure is lost.
-    tables = []
-    if PDF_TABLES:
-        try:
-            tables = page.find_tables().tables
-        except Exception:
-            tables = []
-    rects = [pymupdf.Rect(t.bbox) for t in tables]
+    """Page text in reading order, one paragraph per text block."""
+    # PDF table detection (find_tables) was removed: it took ~1.9 s per page on the Pi 4.
     items = []
     for b in page.get_text("blocks"):
         if b[6] != 0:  # picture block
             continue
-        centre = pymupdf.Point((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
-        if any(r.contains(centre) for r in rects):
-            continue  # this text is inside a table
         words = " ".join(b[4].split())
         if words:
-            items.append((b[1], words))
-    for t in tables:
-        items.append((t.bbox[1], t.to_markdown().strip()))
-    if tables:
-        items.sort(key=lambda it: it[0])
-    return "\n\n".join(text for _, text in items)
+            items.append(words)
+    return "\n\n".join(items)
 
 
 def find_soffice():
@@ -876,12 +855,7 @@ def main(argv=None):
     ap.add_argument("--vision-model", default=None)
     ap.add_argument("--concurrency", type=int, default=16)
     ap.add_argument("--max-images", type=int, default=5000)
-    ap.add_argument("--pdf-tables", action="store_true",
-                    help="detect PDF tables as markdown (slow: ~2 s per page on a Pi 4)")
     a = ap.parse_args(argv)
-    if a.pdf_tables:
-        global PDF_TABLES
-        PDF_TABLES = True
     run(a.source, a.db, vision=not a.no_vision, model=a.vision_model,
         concurrency=a.concurrency, max_images=a.max_images)
 

@@ -1,4 +1,4 @@
-"""docqa.store: schema, safe FTS queries, fusion + per-file cap, read-only SQL.
+"""docqa.store: schema, safe FTS queries, RRF fusion + per-file cap, read-only SQL.
 Run: ./venv/bin/python tests/test_docqa_store.py"""
 import os
 import sqlite3

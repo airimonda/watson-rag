@@ -48,10 +48,6 @@ def reasoning_effort():
     return None if value in ("off", "none", "false") else value
 
 
-def provider_sort():
-    """OpenRouter provider routing: "latency", "throughput" or "price"; empty = OpenRouter's default."""
-    return os.environ.get("WATSON_PROVIDER_SORT") or None
-
 
 class LLM:
     def __init__(self, model=None, fallback=FALLBACK_MODEL, client=None, key=None, sleep=asyncio.sleep):
@@ -109,8 +105,6 @@ class LLM:
             payload["tool_choice"] = tool_choice or "auto"
         if plugins:
             payload["plugins"] = plugins
-        if provider_sort():
-            payload["provider"] = {"sort": provider_sort()}
         return payload
 
     async def _backoff(self, attempt):

@@ -12,7 +12,7 @@ Inputs
 
 One markdown row per type: files ok / skipped / error, size in MB, parse seconds (total and the
 median per file, from the ingest log), chunks, images queued / captioned, recall@k (does
-store.search([question]) return the source file in its top k, the same test as docqa.retrieval_check)
+store.search([question]) return the source file in its top k)
 and answer accuracy.  Questions whose source file is not in the database (a partial ingest) are left
 out of recall and accuracy.  Notes about how the numbers were made go to stderr, so stdout is just the table.
 """
@@ -24,7 +24,8 @@ import statistics
 import sys
 
 from docqa import store
-from docqa.retrieval_check import SKIP_TYPES
+
+SKIP_TYPES = {"not_in_docs", "web"}   # no document answer to find
 
 
 def load_questions(path):

@@ -121,9 +121,7 @@ def print_summary(s):
 
 def knobs():
     """The general settings this run used (env vars), recorded in the output file."""
-    return {"model": llm.default_model(), "provider_sort": llm.provider_sort(),
-            "max_rounds": harness.max_rounds(), "prefetch_k": harness.prefetch_k(),
-            "reasoning_effort": llm.reasoning_effort()}
+    return {"model": llm.default_model(), "reasoning_effort": llm.reasoning_effort()}
 
 
 async def run_all(db, questions, out_path, model_name):

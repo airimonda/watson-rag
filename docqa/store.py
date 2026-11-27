@@ -284,31 +284,11 @@ def fts_query(text, max_terms=40):
     return " OR ".join(out[:max_terms])
 
 
-FUSIONS = ("bm25", "rrf", "quota", "gated")
-DEFAULT_FUSION = "rrf"   # chosen on the held-out set, see eval/heldout/README.md
-VEC_QUOTA = 3 / 8   # quota fusion: share of the k results reserved for vector-only hits
-
-
-def fusion_mode():
-    """Fusion in force: env WATSON_FUSION (bm25 | rrf | quota | gated), else DEFAULT_FUSION."""
-    mode = os.environ.get("WATSON_FUSION", "").strip().lower() or DEFAULT_FUSION
-    if mode not in FUSIONS:
-        _warn_once(("fusion", mode), "unknown WATSON_FUSION %r, using %s", mode, DEFAULT_FUSION)
-        mode = DEFAULT_FUSION
-    return mode
-
-
-def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=20, vec_weight=1.0):
+def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=20):
     """Hybrid search: BM25 plus (when available) embedding similarity.
 
     Every query phrasing contributes up to two ranked lists, the BM25 top `pool` and the
-    vector top `vec_pool`.  How they are combined is env WATSON_FUSION:
-      bm25   keyword lists only
-      rrf    all lists fused by reciprocal rank fusion (vector lists weighted `vec_weight`)
-      quota  keyword ranking keeps its top k-q results, then q = 3/8 of k (3 for k=8) vector
-             hits not already listed fill the rest, in vector order; shortfalls are filled
-             from the other list
-      gated  rrf, but vector hits only count from files that BM25 also found (when BM25 found any)
+    vector top `vec_pool`; all lists are fused by reciprocal rank fusion with equal weights.
     Without an embedder or vectors this is BM25 alone (env WATSON_SEARCH=bm25 forces that).
 
     db: path or an open sqlite3 connection.  Returns a list of dicts
@@ -317,17 +297,15 @@ def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=20, vec_wei
     """
     if isinstance(queries, str):
         queries = [queries]
-    mode = fusion_mode()
     own = not isinstance(db, sqlite3.Connection)
     conn = connect_ro(db) if own else db
     try:
         vec = None
-        if mode != "bm25":
-            try:
-                vec = vector_hits(conn, queries, vec_pool)
-            except Exception as e:  # never let semantic search break keyword search
-                _warn_once(("vec", type(e).__name__), "semantic search failed (%s: %s), keyword only",
-                           type(e).__name__, str(e)[:200])
+        try:
+            vec = vector_hits(conn, queries, vec_pool)
+        except Exception as e:  # never let semantic search break keyword search
+            _warn_once(("vec", type(e).__name__), "semantic search failed (%s: %s), keyword only",
+                       type(e).__name__, str(e)[:200])
         kw_scores, vec_scores = {}, {}
         for qi, q in enumerate(queries):
             match = fts_query(q)
@@ -339,23 +317,13 @@ def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=20, vec_wei
             for rank, row in enumerate(rows):
                 kw_scores[row[0]] = kw_scores.get(row[0], 0.0) + 1.0 / (rrf_k + rank + 1)
             for rank, cid in enumerate(vec[qi] if vec else ()):
-                vec_scores[cid] = vec_scores.get(cid, 0.0) + vec_weight / (rrf_k + rank + 1)
-        if mode == "gated" and kw_scores and vec_scores:
-            kw_files = set(_files_of(conn, kw_scores).values())
-            ok = {c for c, f in _files_of(conn, vec_scores).items() if f in kw_files}
-            vec_scores = {c: v for c, v in vec_scores.items() if c in ok}
+                vec_scores[cid] = vec_scores.get(cid, 0.0) + 1.0 / (rrf_k + rank + 1)
         scores = dict(kw_scores)
         for cid, v in vec_scores.items():
             scores[cid] = scores.get(cid, 0.0) + v
         if not scores:
             return []
-        kw_order = sorted(kw_scores, key=lambda i: -kw_scores[i])
-        vec_order = sorted(vec_scores, key=lambda i: -vec_scores[i])
-        # stable sorts: ties keep first-seen order
-        if mode == "quota":
-            ids = kw_order + vec_order   # candidates in the order they are tried below
-        else:
-            ids = sorted(scores, key=lambda i: -scores[i])
+        ids = sorted(scores, key=lambda i: -scores[i])  # stable: ties keep first-seen order
         marks = ",".join("?" * len(ids))
         meta = {
             r[0]: r
@@ -365,8 +333,6 @@ def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=20, vec_wei
                 ids,
             )
         }
-        if mode == "quota":
-            ids = _quota_order(kw_order, vec_order, {c: meta[c][1] for c in meta}, k, per_file)
         base = os.path.dirname(db_path_of(conn))
         results, per = [], {}
         for cid in ids:
@@ -389,41 +355,6 @@ def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=20, vec_wei
     finally:
         if own:
             conn.close()
-
-
-def _files_of(conn, chunk_ids):
-    """{chunk_id: file_id} for the given chunk ids."""
-    ids = list(chunk_ids)
-    out = {}
-    for i in range(0, len(ids), 500):
-        part = ids[i:i + 500]
-        for cid, fid in conn.execute(
-                "SELECT id, file_id FROM chunks WHERE id IN (%s)" % ",".join("?" * len(part)), part):
-            out[cid] = fid
-    return out
-
-
-def _quota_order(kw_order, vec_order, file_of, k, per_file):
-    """Quota fusion: keyword top k-q, then up to q vector hits not yet listed, then any
-    leftovers (keyword first, then vector), all under the per-file cap.  Returns chunk ids
-    in result order, at most k of them (the caller's cap pass then changes nothing)."""
-    q = int(k * VEC_QUOTA) if k > 1 else 0
-    out, seen, per = [], set(), {}
-
-    def take(cid, limit):
-        if cid in seen or len(out) >= limit or per.get(file_of[cid], 0) >= per_file:
-            return
-        seen.add(cid)
-        per[file_of[cid]] = per.get(file_of[cid], 0) + 1
-        out.append(cid)
-
-    for cid in kw_order:
-        take(cid, k - q)
-    for cid in vec_order:
-        take(cid, k)
-    for cid in kw_order:
-        take(cid, k)
-    return out
 
 
 # ---------------------------------------------------------------- read-only SQL
