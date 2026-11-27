@@ -1,4 +1,6 @@
-# Watson Document QA
+# watson-rag
+
+Watson Document QA.
 
 A voice assistant for a Raspberry Pi 4B (4 GB) that answers questions about an unseen zip of
 documents (pdf, scanned pdf, docx, pptx, xlsx, csv, md, txt, html, json, images), and uses the
