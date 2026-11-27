@@ -28,24 +28,41 @@ PROMPT = (
 )
 
 
+MATH_PROMPT = (
+    "This page comes from a document with mathematics. Transcribe its equations so that someone who "
+    "cannot see the page can answer questions about them.\n"
+    "1. Every displayed equation and every important inline equation, in reading order, as LaTeX: "
+    "displayed ones as $$...$$ on their own line, inline ones as $...$. Keep the equation number, "
+    "for example $$E = mc^2 \\quad (3)$$, and say which section or sentence introduces it when the page does.\n"
+    "2. Then one line per symbol whose meaning the page defines (\"where x is ...\"), as '- $x$: meaning'.\n"
+    "3. If the page also has a chart, figure or table that matters, add a short description of it "
+    "(a table as a markdown table).\n"
+    "Copy each formula exactly as printed: do not solve, simplify, rename symbols or add steps. "
+    "Skip the running text, the references and anything that is not mathematics or a definition of it."
+)
+MAX_TOKENS = {"caption": 600, "math": 1500}
+PROMPTS = {"caption": PROMPT, "math": MATH_PROMPT}
+
+
 def default_model():
     return os.environ.get("WATSON_VISION_MODEL") or DEFAULT_MODEL
 
 
-async def caption_one(client, sem, path, model, key, sleep=asyncio.sleep):
-    """Caption one image file.  Returns (text, cost_usd); raises RuntimeError after MAX_TRIES."""
+async def caption_one(client, sem, path, model, key, sleep=asyncio.sleep, kind="caption"):
+    """Caption one image file (kind "math": transcribe its equations).
+    Returns (text, cost_usd); raises RuntimeError after MAX_TRIES."""
     mime = mimetypes.guess_type(path)[0] or "image/png"
     with open(path, "rb") as f:
         data_url = "data:%s;base64,%s" % (mime, base64.b64encode(f.read()).decode())
     payload = {
         "model": model,
         "temperature": 0,
-        "max_tokens": 600,
+        "max_tokens": MAX_TOKENS[kind],
         "usage": {"include": True},
         "messages": [{
             "role": "user",
             "content": [
-                {"type": "text", "text": PROMPT},
+                {"type": "text", "text": PROMPTS[kind]},
                 {"type": "image_url", "image_url": {"url": data_url}},
             ],
         }],
@@ -80,7 +97,7 @@ async def caption_one(client, sem, path, model, key, sleep=asyncio.sleep):
 
 
 async def caption_many(items, on_done, model=None, concurrency=16, client=None, sleep=asyncio.sleep):
-    """Caption every (image_id, path) in items, at most `concurrency` requests at once.
+    """Caption every (image_id, path[, kind]) in items, at most `concurrency` requests at once.
 
     on_done(image_id, text, cost, error) is called as each finishes (text is None on failure).
     `client` can be passed in (tests use a mock transport).
@@ -94,15 +111,15 @@ async def caption_many(items, on_done, model=None, concurrency=16, client=None, 
     if own:
         client = httpx.AsyncClient(timeout=120, limits=httpx.Limits(max_connections=concurrency))
 
-    async def work(image_id, path):
+    async def work(image_id, path, kind="caption"):
         try:
-            text, cost = await caption_one(client, sem, path, model, key, sleep)
+            text, cost = await caption_one(client, sem, path, model, key, sleep, kind)
             on_done(image_id, text, cost, None)
         except Exception as e:  # one bad image must not stop the rest
             on_done(image_id, None, 0.0, str(e))
 
     try:
-        await asyncio.gather(*(work(i, p) for i, p in items))
+        await asyncio.gather(*(work(*item) for item in items))
     finally:
         if own:
             await client.aclose()

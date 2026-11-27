@@ -1,0 +1,791 @@
+{
+ "model": "minimax/minimax-m3.1-flash",
+ "knobs": {
+  "model": "minimax/minimax-m3.1-flash",
+  "reasoning_effort": "medium"
+ },
+ "summary": {
+  "n": 15,
+  "correct": 13,
+  "accuracy": 0.867,
+  "by_type": {
+   "math": {
+    "n": 15,
+    "correct": 13,
+    "accuracy": 0.867
+   }
+  },
+  "first_say_ms": {
+   "median": 7972,
+   "p95": 16693
+  },
+  "first_audio_ms": {
+   "median": 2450,
+   "p95": 5126
+  },
+  "total_ms": {
+   "median": 9054,
+   "p95": 16983
+  },
+  "rounds": {
+   "median": 3,
+   "p95": 4
+  },
+  "cost_usd": 0.0221,
+  "web_cost_usd": 0.0,
+  "errors": 0,
+  "first_say_p90_ms": 14487,
+  "rounds_distribution": {
+   "1": 3,
+   "2": 3,
+   "3": 2,
+   "4": 7
+  },
+  "other_model_calls": 0
+ },
+ "results": [
+  {
+   "id": "m01",
+   "type": "math",
+   "question": "In the method for causal inference on ROC curves from randomized experiments, how is the probability of a particular treatment assignment pattern written?",
+   "gold": "$\\mathbb{P}(\\boldsymbol{Z}=\\boldsymbol{z}) = \\binom{n}{n_1}^{-1}$ for every assignment $\\boldsymbol{z}\\in\\{0,1\\}^n$ with $\\sum_i z_i = n_1$: one over the number of ways to choose which $n_1$ of the $n$ units are treated.",
+   "correct": true,
+   "why": "",
+   "say": "Under complete randomization, every assignment vector with exactly n1 treated units has the same probability, namely one over the binomial coefficient of n choose n1. Details are on the screen.",
+   "show": "In the completely randomized experiment on a finite population of $n$ units, exactly $n_1$ units are selected uniformly at random to receive treatment ($Z_i = 1$), with $n_0 = n - n_1$ controls. Writing $Z = (Z_1, \\dots, Z_n)^\\top$ for the random assignment vector and $z = (z_1, \\dots, z_n)^\\top$ for a possible realization, the randomization distribution is\n\n$$\nP(Z = z) = \\binom{n}{n_1}^{-1}, \\qquad z \\in \\{0,1\\}^n \\text{ with } \\sum_{i=1}^{n} z_i = n_1.\n$$\n\n[2611.34057v1.pdf p.5]",
+   "tools": [
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 3,
+   "first_say_ms": 7173,
+   "first_audio_ms": 2841,
+   "total_ms": 7337,
+   "cost_usd": 0.001359,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34057v1.pdf p.5"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     2278,
+     2047,
+     2417
+    ],
+    "retrieve_ms": 563,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     2193,
+     2038,
+     1961
+    ],
+    "models": [
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash"
+    ],
+    "first_audio_ms": 2841,
+    "first_token_ms": 6881,
+    "first_say_ms": 7173,
+    "total_ms": 7337
+   }
+  },
+  {
+   "id": "m02",
+   "type": "math",
+   "question": "In the causal inference method for ROC curves, what do the wedge and the vee symbols between alpha and alpha prime mean in the conservative covariance kernel?",
+   "gold": "$\\alpha\\wedge\\alpha' = \\min(\\alpha,\\alpha')$ and $\\alpha\\vee\\alpha' = \\max(\\alpha,\\alpha')$: the wedge is the minimum and the vee is the maximum.",
+   "correct": true,
+   "why": "",
+   "say": "In the conservative covariance kernel for the ROC curve, the wedge symbol between alpha and alpha prime means the minimum of the two, and the vee symbol means the maximum of the two. Details are on the screen.",
+   "show": "In the design-based ROC paper, the conservative covariance kernel has the closed form\n\n$$\\bar{K}(\\alpha, \\alpha') = \\frac{R(\\alpha \\wedge \\alpha')\\{1 - R(\\alpha \\vee \\alpha')\\}}{p} + \\frac{r(\\alpha)r(\\alpha')(\\alpha \\wedge \\alpha')(1 - \\alpha \\vee \\alpha')}{1-p},$$\n\nwhere the paper states explicitly that $\\alpha \\wedge \\alpha' = \\min(\\alpha, \\alpha')$ and $\\alpha \\vee \\alpha' = \\max(\\alpha, \\alpha')$ [2611.34057v1.pdf p.18].\n\nSo the wedge is the minimum and the vee is the maximum of the two quantile levels. This gives the kernel a two-Brownian-bridge covariance structure, and it reduces to the conservative variance formula in Theorem 2(i) when the two arguments coincide, since $\\bar{K}(\\alpha, \\alpha) = \\bar{\\sigma}_R^2(\\alpha)$ [2611.34057v1.pdf p.18].",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 3500,
+   "first_audio_ms": 1958,
+   "total_ms": 3902,
+   "cost_usd": 0.001069,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34057v1.pdf p.18"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     1946,
+     1929
+    ],
+    "retrieve_ms": 11,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     1945,
+     1493
+    ],
+    "models": [
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash"
+    ],
+    "first_audio_ms": 1958,
+    "first_token_ms": 3466,
+    "first_say_ms": 3500,
+    "total_ms": 3902
+   }
+  },
+  {
+   "id": "m03",
+   "type": "math",
+   "question": "When reconstructing patient data from a published Kaplan-Meier curve, how is each risk-table interval cut into pieces in equation 4, and what is the lower end of a piece?",
+   "gold": "Each piece is $L_{kj} = [u_{k,j-1}, u_{kj})$ for $j = 1,\\dots,J_k+1$, so its lower end is $u_{k,j-1}$.",
+   "correct": true,
+   "why": "",
+   "say": "In equation 4, each risk-table interval is split into segments by the candidate Kaplan-Meier drop times: with the interval start set to the first drop time and the interval end to the last, the segments are written as L k j equals the half-open interval from the previous candidate drop time up to the current one, for j from 1 to J k plus 1. So the lower end of a piece is the preceding candidate drop time, and for the very first piece it is the left endpoint of the risk-table interval itself.",
+   "show": "Each risk-table interval $I_k$ is partitioned by the candidate Kaplan–Meier drop times $u_{kj}$. Setting $u_{k0} = t_k$ and $u_{k,J_k+1} = t_{k+1}$, these points partition $I_k$ into\n\n$$L_{kj} = [u_{k,j-1},\\, u_{kj}), \\quad j = 1, \\dots, J_k + 1 \\qquad (4)$$\n\n[2611.34326v1.pdf p.7]\n\n- **Lower end of a piece:** $u_{k,j-1}$, the preceding candidate drop time; for the first piece ($j=1$) it is $t_k$, the left endpoint of the risk-table interval. Each segment is left-closed and right-open, so the final segment is $L_{k,J_k+1} = [u_{kJ_k}, t_{k+1})$ [2611.34326v1.pdf p.7, p.8].\n- The censoring total $C_k$ is then distributed across these segments by the working profile, $\\Delta^*_{kj,m} = C_k\\{q_{k,m}(u_{kj}) - q_{k,m}(u_{k,j-1})\\}$, $j = 1, \\dots, J_k+1$ (Equation 6) [2611.34326v1.pdf p.8].\n- Censoring in the last segment occurs after the last candidate drop and does not enter the cumulative count $M_{kj,m}$ (Equation 7) [2611.34326v1.pdf p.8].",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 10335,
+   "first_audio_ms": 2420,
+   "total_ms": 11022,
+   "cost_usd": 0.00255,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34326v1.pdf p.7",
+    "2611.34326v1.pdf p.8"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     2402,
+     3034,
+     2170,
+     3353
+    ],
+    "retrieve_ms": 13,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     2379,
+     3021,
+     2169,
+     2411
+    ],
+    "models": [
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash"
+    ],
+    "first_audio_ms": 2420,
+    "first_token_ms": 10080,
+    "first_say_ms": 10335,
+    "total_ms": 11022
+   }
+  },
+  {
+   "id": "m04",
+   "type": "math",
+   "question": "In the work on the global burden of disease morbidity gap, how is the gap in years per birth computed from the survival curve and the disability rate at each age?",
+   "gold": "$G(S,y) = \\int_0^{\\omega} S(a)\\,y(a)\\,da$ (equation 7): the integral over age of survival times the disability (YLD) rate.",
+   "correct": true,
+   "why": "",
+   "say": "The morbidity gap in years per birth is the integral of the survival probability times the age-specific disability rate over all ages, that is, the sum over ages of life-table person-years per birth multiplied by the YLD rate at that age. Equivalently, it is the expected cumulative YLD rate evaluated at the age at death in the life table, so it equals life expectancy minus healthy life expectancy computed by Sullivan's method. For Singapore this gives 8.90 years in 1990 and 11.25 years in 2023, against GBD's published 8.9 and 11.2 years.",
+   "show": "**Morbidity gap (MG), years per birth** [2611.26365v1.pdf p.5, Def. 3 and (7)]:\n\n$$\\text{HALE} = \\int_0^\\omega S(a)\\bigl(1-y(a)\\bigr)\\,da, \\qquad G(S,y) = \\int_0^\\omega S(a)\\,y(a)\\,da \\quad (7)$$\n\nwhere $S(a)$ is the life table (probability of surviving to age $a$), $y(a)$ is the YLD rate at age $a$ (the YLD profile), and $\\omega$ is the last age [2611.26365v1.pdf p.6, Table 1].\n\n**Equivalent expectation form (Lemma 1):** MG is the expected cumulative YLD rate at the life-table age at death [2611.26365v1.pdf p.1, Summary]:\n\n$$G = \\mathbb{E}\\bigl[Y(X)\\bigr], \\qquad Y(a) = \\text{cumulative YLD rate up to age } a$$\n\nand, for any age $a$ with $S(a) > 0$, the gap from age $a$ onwards is [2611.26365v1.pdf p.6, (12)]:\n\n$$G_a = \\mathbb{E}\\bigl[Y(X) - Y(a) \\mid X > a\\bigr] = \\frac{1}{S(a)}\\int_a^\\omega S(v)\\,y(v)\\,dv \\quad (8)$$\n\n**Related quantities** [2611.26365v1.pdf p.5, (9)–(10)]:\n\n- Life-table YLD rate (LYR), MG per year of life expectancy: $\\bar{g} = G/e_0 = \\frac{1}{e_0}\\int_0^\\omega S(a)y(a)\\,da = (1-\\text{HALE})/e_0$\n- Crude YLD rate (CYR), the all-ages rate GBD reports: $\\bar{y} = \\int_0^\\omega c(a)y(a)\\,da$, where $c(a)$ is the population's age density\n\n**Illustration (Singapore, GBD 2023 estimates)** [2611.26365v1.pdf p.13]: MG computed by Sullivan's method from an abridged life table in 22 age groups rose from 8.90 years in 1990 to 11.25 years in 2023, while life expectancy rose from 75.6 to 85.4 years; GBD's published MG estimates are 8.9 and 11.2 years, the small difference arising because GBD builds life tables by single year of age with mortality rates interpolated within age groups.",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 11566,
+   "first_audio_ms": 3274,
+   "total_ms": 12719,
+   "cost_usd": 0.002861,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.26365v1.pdf p.13"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3259,
+     2688,
+     2381,
+     4334
+    ],
+    "retrieve_ms": 12,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3105,
+     2669,
+     2380,
+     3020
+    ],
+    "models": [
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash"
+    ],
+    "first_audio_ms": 3274,
+    "first_token_ms": 11405,
+    "first_say_ms": 11566,
+    "total_ms": 12719
+   }
+  },
+  {
+   "id": "m05",
+   "type": "math",
+   "question": "When the morbidity gap study looks at removing a risk factor, how is the morbidity component of the deletion effect calculated?",
+   "gold": "$\\Gamma_{mb} = \\int_0^{\\omega} S^O (y^O - y^R)$ (equation 14): the integral of the observed survival times the difference between the observed and the risk-factor YLD rates.",
+   "correct": false,
+   "why": "missing ['y^O', 'y^R']",
+   "say": "The morbidity component is the integral over all ages of the observed life table's person-years at each age multiplied by the difference between the observed YLD rate and the YLD rate that would remain if the risk factor were removed. In other words, it is the health loss accounted for by the risk factor's attributable YLD rates under the observed life table, and it is exactly what GBD reports as the risk factor's contribution to the morbidity gap. The deletion effect is this morbidity component plus a mortality component, which is the change in survival weighted by the risk-deleted YLD rates.",
+   "show": "**Morbidity component of the deletion effect** [2611.26365v1.pdf p.9]\n\n$$\\Gamma_{\\mathrm{mb}} = \\int_0^{\\omega} S_O\\,(y_O - y_R)\\, da, \\qquad \\Gamma_{\\mathrm{mt}} = \\int_0^{\\omega} (S_O - S_R)\\, y_R\\, da \\tag{14}$$\n\nso that\n\n$$G_O - G_R = \\Gamma_{\\mathrm{mb}} + \\Gamma_{\\mathrm{mt}} \\tag{15}$$\n\nwhere $S_O$ is the observed life table, $y_O$ the observed YLD profile, $S_R$ the risk-deleted life table and $y_R$ the YLD profile under the risk factor's removal [2611.26365v1.pdf p.9].\n\n- The morbidity component is \"the health loss that the attributable YLD rates account for under the observed life table\" [2611.26365v1.pdf p.9].\n- \"GBD's contribution of a risk factor to MG, which it computes by multiplying life-table person-years in each age group by the YLD rates attributable to the risk factor, is the morbidity component alone\" [2611.26365v1.pdf p.9].\n- Notation: $\\Gamma_{\\mathrm{mb}}$ = \"Morbidity component of a risk factor's deletion effect, which is GBD's contribution of the risk factor to MG\" [2611.26365v1.pdf p.6].\n\n**Worked example (high body-mass index, GBD 2023 global estimates):** $\\Gamma_{\\mathrm{mb}} = 0.67$ years, with most health loss at ages 45 to 85; the mortality component $\\Gamma_{\\mathrm{mt}} = -0.15$ years comes from added years of life mostly above age 80 [2611.26365v1.pdf p.25]. Recomputing with the lower and upper bounds of both attributable fractions gives $\\Gamma_{\\mathrm{mb}}$ between 0.22 and 1.14 years, with the mortality component offsetting between 22% and 36% of it [2611.26365v1.pdf p.25].\n\n**Interpretation:** GBD's contribution says how much of the observed MG the risk factor accounts for, while the deletion effect says how much MG would change if the risk factor were removed [2611.26365v1.pdf p.9].",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 7972,
+   "first_audio_ms": 2278,
+   "total_ms": 9054,
+   "cost_usd": 0.002116,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.26365v1.pdf p.9",
+    "2611.26365v1.pdf p.6",
+    "2611.26365v1.pdf p.25"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     2268,
+     1940,
+     1854,
+     2951
+    ],
+    "retrieve_ms": 10,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     2221,
+     1929,
+     1833,
+     1817
+    ],
+    "models": [
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash"
+    ],
+    "first_audio_ms": 2278,
+    "first_token_ms": 7920,
+    "first_say_ms": 7972,
+    "total_ms": 9054
+   }
+  },
+  {
+   "id": "m06",
+   "type": "math",
+   "question": "On the photonic chip programmed as a matrix block, how is the output fidelity calculated from the measured output powers and the target powers?",
+   "gold": "$F_{out} = \\left(\\sum_i \\sqrt{P_i Q_i}\\right)^2$: the square of the sum over outputs of the square root of measured power times target power.",
+   "correct": false,
+   "why": "missing ['P_i']",
+   "say": "The output fidelity is the mean squared Bhattacharyya coefficient between the normalized measured and target output-power distributions across the input states. Measured powers are background-subtracted, negative values are clipped to zero, calibrated output efficiencies are removed, and each output column is normalized before comparison. Details are on the screen.",
+   "show": "Let $A_{ik}$ be the processed measured output power and $B_{ik}$ the corresponding target power. Normalize each output column within the measured block:\n\n$$\nP_{ik}=\\frac{A_{ik}}{\\sum_{j=1}^{m}A_{jk}},\n\\qquad\nQ_{ik}=\\frac{B_{ik}}{\\sum_{j=1}^{m}B_{jk}}.\n$$\n\nThe target powers are\n\n$$\nB_{ik}=\\left|U^{\\mathrm{target}}_{ik}\\right|^2.\n$$\n\nThe reported intensity fidelity is the mean squared Bhattacharyya coefficient over the $m$ inputs:\n\n$$\nF_B=\\frac{1}{m}\\sum_{k=1}^{m}\n\\left(\\sum_{i=1}^{m}\\sqrt{P_{ik}Q_{ik}}\\right)^2.\n$$\n\nFor measured powers, the dark background is subtracted, negative values are clipped to zero, and calibrated output efficiencies are removed before normalization. Because the columns are normalized within the block, $F_B$ measures agreement of the output distributions and does not include loss or leakage outside the block. [2611.34384v1.pdf p.18]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 5126,
+   "first_audio_ms": 5126,
+   "total_ms": 5861,
+   "cost_usd": 0.000927,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34384v1.pdf p.18"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     5850
+    ],
+    "retrieve_ms": 9,
+    "images": 1,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     4949
+    ],
+    "models": [
+     "minimax/minimax-m3.1-flash"
+    ],
+    "first_token_ms": 4960,
+    "first_say_ms": 5126,
+    "first_audio_ms": 5126,
+    "total_ms": 5861
+   }
+  },
+  {
+   "id": "m07",
+   "type": "math",
+   "question": "For a plane wave hitting the four-element antenna array on the photonic chip, what is the phase step between neighbouring elements in terms of the arrival angle?",
+   "gold": "$\\Delta = \\pi\\sin\\vartheta$, from the element signals $v_k = e^{i(k-1)\\Delta}/2$.",
+   "correct": true,
+   "why": "",
+   "say": "The phase step between neighbouring elements is pi times the sine of the arrival angle.",
+   "show": "The phase step is\n\n$$\n\\Delta = \\pi \\sin \\vartheta\n$$\n\nwhere $\\vartheta$ is the arrival angle and the array elements have half-wavelength spacing. [2611.34384v1.pdf p.11]",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 3710,
+   "first_audio_ms": 3710,
+   "total_ms": 4000,
+   "cost_usd": 0.000101,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34384v1.pdf p.11"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3989
+    ],
+    "retrieve_ms": 9,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3635
+    ],
+    "models": [
+     "minimax/minimax-m3.1-flash"
+    ],
+    "first_token_ms": 3647,
+    "first_say_ms": 3710,
+    "first_audio_ms": 3710,
+    "total_ms": 4000
+   }
+  },
+  {
+   "id": "m08",
+   "type": "math",
+   "question": "In the brain-signal word decoding work, what are the two terms subtracted from twice the similarity score in the CSLS correction?",
+   "gold": "$2s_{ik} - r_i - r_k$: $r_i$ is the average of an event's $m$ largest candidate scores and $r_k$ is the average of a candidate's $m$ largest event scores.",
+   "correct": true,
+   "why": "",
+   "say": "The two terms are r sub i and r sub k. The r sub i term averages an event’s m largest candidate scores, while the r sub k term averages a candidate’s m largest event scores.",
+   "show": "The CSLS correction is:\n\n$$\n2s_{ik} - r_i - r_k\n$$\n\nwhere $r_i$ averages an event’s $m$ largest candidate scores, and $r_k$ averages a candidate’s $m$ largest event scores. [2611.34686v1.pdf p.13]",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 3552,
+   "first_audio_ms": 1981,
+   "total_ms": 3858,
+   "cost_usd": 0.000272,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34686v1.pdf p.13"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     1968,
+     1867
+    ],
+    "retrieve_ms": 12,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     1962,
+     1561
+    ],
+    "models": [
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash"
+    ],
+    "first_audio_ms": 1981,
+    "first_token_ms": 3552,
+    "first_say_ms": 3552,
+    "total_ms": 3858
+   }
+  },
+  {
+   "id": "m09",
+   "type": "math",
+   "question": "In the model of competing units for visual working memory, what must the activation of S equally active units exceed for the state to be stable?",
+   "gold": "$A_S > \\sqrt{\\lambda(\\alpha+\\beta)}$ (equation 9).",
+   "correct": true,
+   "why": "",
+   "say": "In the on-centre off-surround model of competing units, a state in which S units are equally active is stable only if the common activation lies above the firing threshold, that is, no unit sits at threshold, and the activation is the self-consistent value where self-excitation balances the shared inhibition, namely x equals alpha minus beta times S minus one, all divided by lambda, minus one, which must be positive. Details are on the screen.",
+   "show": "**Stability requirement for S equally active units (OCOS / on-centre off-surround model)**\n\n- A strictly linearly stable equilibrium must have **no unit at threshold**, and under uniform inhibition with $I = 0$ all its active units share the **same activation** [2611.28601v1.pdf p.9, Proposition 2].\n- The activation is fixed by the balance of self-excitation and shared inhibition. For two items at units $i$ and $j$ with no other units active, the equilibrium is\n  $$x_i = x_j = \\frac{\\alpha - \\beta_{ij}}{\\lambda} - 1$$\n  and it is stable if and only if\n  $$\\beta_{ij} < \\beta^{*} = \\frac{1}{2}\\left[(2\\alpha + \\lambda) - \\sqrt{\\lambda^{2} + 8\\alpha\\lambda}\\right]$$ [2611.28601v1.pdf p.10, Proposition 4].\n- Generalising to $S$ equally active units under uniform inhibition, the common activation is the same balance with the inhibition from the other $S-1$ active units, $x = \\frac{\\alpha - \\beta(S-1)}{\\lambda} - 1$, and it must be **strictly above the firing threshold** (and positive) for the state to be a stable memory state [2611.28601v1.pdf p.9, Proposition 2; p.10, Proposition 4].\n- Additional exact stability conditions in this model: the pairwise criterion $(\\alpha - \\beta)^{2} \\le \\alpha + \\beta$, and the winner-take-all window $\\lambda < \\alpha \\le \\alpha_{2}(\\beta",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 14081,
+   "first_audio_ms": 3024,
+   "total_ms": 15158,
+   "cost_usd": 0.002335,
+   "web_cost_usd": 0.0,
+   "citations": [],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3010,
+     3387,
+     2736,
+     5971
+    ],
+    "retrieve_ms": 11,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3009,
+     3273,
+     2725,
+     4479
+    ],
+    "models": [
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash"
+    ],
+    "first_audio_ms": 3024,
+    "first_token_ms": 13666,
+    "first_say_ms": 14081,
+    "total_ms": 15158
+   }
+  },
+  {
+   "id": "m10",
+   "type": "math",
+   "question": "For the metasurface susceptibility bound on polarization transformations, what condition on rho and delta makes the centered arc globally Pareto optimal?",
+   "gold": "$\\rho \\le (1+\\cos\\delta)/2$, equivalent to $m \\le 2$ (equation S6.5).",
+   "correct": true,
+   "why": "",
+   "say": "The centered arc is globally Pareto optimal when rho is no greater than one plus cosine delta divided by two.",
+   "show": "The entire centered arc is globally Pareto optimal provided\n\n$$\nm \\le 2 \\quad\\Longleftrightarrow\\quad \\rho \\le \\frac{1+\\cos\\delta}{2}.\n$$\n\n[2611.34146v1.pdf p.16]\n\nThis is a sufficient, not necessary, condition. The paper also notes that $s \\ge 3/5$ suffices uniformly in $\\delta$. [2611.34146v1.pdf p.16]",
+   "tools": [
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 2,
+   "first_say_ms": 3520,
+   "first_audio_ms": 1753,
+   "total_ms": 3795,
+   "cost_usd": 0.00048,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34146v1.pdf p.16"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     1741,
+     2032
+    ],
+    "retrieve_ms": 11,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     1728,
+     1709
+    ],
+    "models": [
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash"
+    ],
+    "first_audio_ms": 1753,
+    "first_token_ms": 3472,
+    "first_say_ms": 3520,
+    "total_ms": 3795
+   }
+  },
+  {
+   "id": "m11",
+   "type": "math",
+   "question": "In the Fourier-transform photothermal spectroscopy with a pair of delayed pump pulses, how is the delay-dependent correlation function defined?",
+   "gold": "$S(\\tau) = \\int_{-\\infty}^{\\infty} E^*(t-\\tau)\\,E(t)\\,dt$ (equation 2).",
+   "correct": true,
+   "why": "",
+   "say": "The delay-dependent correlation function is defined as the time integral of the complex-conjugated pump field delayed by the pulse separation, multiplied by the undelayed pump field, integrated from minus infinity to plus infinity.",
+   "show": "For two identical collinear pump pulses separated by delay $\\tau$, the delay-dependent correlation function is\n\n$$\nS(\\tau) = \\int_{-\\infty}^{\\infty} E^*(t-\\tau)E(t)\\,dt\n\\tag{2}\n$$\n\nwhere $E(t)$ is the pump electric field and $\\tau$ is the relative temporal delay. [2611.34361v1.pdf p.3]\n\nBy the Wiener–Khinchin theorem, it is also the Fourier transform of the pump power spectrum:\n\n$$\nS(\\tau) = \\frac{1}{2\\pi}\\int_{-\\infty}^{\\infty}|E(\\omega)|^2 e^{-i\\omega\\tau}\\,d\\omega\n\\tag{3}\n$$\n\n[2611.34361v1.pdf p.3]",
+   "tools": [
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 3,
+   "first_say_ms": 14487,
+   "first_audio_ms": 4302,
+   "total_ms": 15196,
+   "cost_usd": 0.00204,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34361v1.pdf p.3"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     4287,
+     4560,
+     6309
+    ],
+    "retrieve_ms": 12,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3890,
+     4271,
+     5331
+    ],
+    "models": [
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash"
+    ],
+    "first_audio_ms": 4302,
+    "first_token_ms": 14217,
+    "first_say_ms": 14487,
+    "total_ms": 15196
+   }
+  },
+  {
+   "id": "m12",
+   "type": "math",
+   "question": "In the transient-lens Fourier-transform spectroscopy, what does the function g of omega represent in the generalized correlation formula?",
+   "gold": "$g(\\omega)$ is a frequency-domain function describing the response of the system to the two electric field interactions, one from each pump pulse; it must be real.",
+   "correct": true,
+   "why": "",
+   "say": "In the transient-lens Fourier-transform spectroscopy paper, the function g of omega represents the sample's frequency-dependent absorptance spectrum, so the Fourier-transformed photothermal signal is the product of the pump spectrum and g of omega, and dividing by the measured pump spectrum recovers the absorptance spectrum.",
+   "show": "In the generalized correlation relation, $g(\\omega)$ is the sample absorptance spectrum as a function of angular frequency. The Fourier transform of the interferometric photothermal response yields a frequency-domain signal corresponding to the sample absorptance spectrum weighted by the pump spectrum, and after division by the measured pump spectrum the reconstructed photothermal spectrum is obtained [2611.34361v1.pdf p.1].\n\nThe photothermal excitation spectrum $S_{\\mathrm{PT}}(\\omega)$ is obtained by Fourier transforming the photothermal signal, and the absorptance spectrum is then determined from this photothermal excitation spectrum together with the measured reference (pump) spectrum [2611.34361v1.pdf p.8].",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 16693,
+   "first_audio_ms": 3260,
+   "total_ms": 16983,
+   "cost_usd": 0.001777,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34361v1.pdf p.1",
+    "2611.34361v1.pdf p.8"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     3247,
+     4514,
+     4044,
+     5127
+    ],
+    "retrieve_ms": 9,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     3186,
+     4513,
+     3828,
+     4679
+    ],
+    "models": [
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash"
+    ],
+    "first_audio_ms": 3260,
+    "first_token_ms": 16535,
+    "first_say_ms": 16693,
+    "total_ms": 16983
+   }
+  },
+  {
+   "id": "m13",
+   "type": "math",
+   "question": "In the nonparametric predictive inference for interval-censored data, what does n tilde sub c stand for in the probability mass assigned between a censoring time and the next event?",
+   "gold": "$\\tilde n_c$ is the size of the risk set just prior to $c$, the censored individual included.",
+   "correct": true,
+   "why": "",
+   "say": "In that mass assignment, n tilde sub c is the size of the risk set just prior to the censoring time c, with the censored individual itself included; empty products are taken to equal one.",
+   "show": "In the right-censored reduction, the mass on the interval from a censoring time $c_k$ to the next event is\n\n$$M(c_k, t_{(i+1)}) = \\frac{1}{(n+1)\\tilde{n}_{c_k}} \\prod_{r:\\,c_{(r)} < c_k} \\frac{\\tilde{n}_{c_r}+1}{\\tilde{n}_{c_r}}$$\n\nwhere $\\tilde{n}_c$ is **the size of the risk set just prior to $c$, the censored individual included**, and empty products equal one [2611.34045v1.pdf p.6].\n\nFor comparison, the mass on the interval between consecutive events is\n\n$$M(t_{(i)}, t_{(i+1)}) = \\frac{1}{n+1} \\prod_{r:\\,c_{(r)} < t_{(i)}} \\frac{\\tilde{n}_{c_r}+1}{\\tilde{n}_{c_r}}$$\n\n[2611.34045v1.pdf p.6",
+   "tools": [],
+   "used_web": false,
+   "rounds": 1,
+   "first_say_ms": 1924,
+   "first_audio_ms": 1924,
+   "total_ms": 2301,
+   "cost_usd": 0.000464,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34045v1.pdf p.6"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     2289
+    ],
+    "retrieve_ms": 12,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     1871
+    ],
+    "models": [
+     "minimax/minimax-m3.1-flash"
+    ],
+    "first_token_ms": 1883,
+    "first_say_ms": 1924,
+    "first_audio_ms": 1924,
+    "total_ms": 2301
+   }
+  },
+  {
+   "id": "m14",
+   "type": "math",
+   "question": "In the permutation tests for Poisson network regression, what sandwich form do the variance estimators have, and what are its two parts?",
+   "gold": "$A^{-1} B A^{-1}$ with $A = X^\\top W X$ and $B = X^\\top \\Omega X$, where $\\Omega$ is built from the fitted means, the residuals and the leverages.",
+   "correct": true,
+   "why": "",
+   "say": "Every variance estimator in the paper has the sandwich form A inverse times B times A inverse, where the bread A is the Poisson-weighted cross-product X transpose W X with W the diagonal matrix of fitted means, and the meat B is X transpose Omega X, with Omega an N by N matrix built from the fitted means, the residuals and the leverages. Setting Omega equal to W gives the model-based variance, a leverage-adjusted diagonal Omega gives HC3, and the actor-sharing pattern gives the dyadic cluster-robust estimator. Details are on the screen.",
+   "show": "Every variance estimator in the paper has the sandwich form\n\n$$\\hat V = A^{-1} B A^{-1}, \\qquad A = X^\\top W X, \\quad B = X^\\top \\Omega X$$\n\nwhere $\\Omega$ is an $N \\times N$ matrix built from $\\hat\\mu$, the residuals, and the leverages [2611.34219v1.pdf p.48].\n\nThe two parts:\n\n- **Bread** $A = X^\\top W X$, with $W = \\mathrm{diag}(\\hat\\mu)$ the Poisson Fisher information weights [2611.34219v1.pdf p.48] [2611.34219v1.pdf p.13].\n- **Meat** $B = X^\\top \\Omega X$ [2611.34219v1.pdf p.48].\n\nHow $\\Omega$ is chosen gives the three estimators [2611.34219v1.pdf p.48]:\n\n| Choice of $\\Omega$ | Variance estimator |\n|---|---|\n| $\\Omega = W$ | model-based variance |\n| leverage-adjusted diagonal $\\Omega$ | HC3 |\n| actor-sharing pattern of (4) | dyadic cluster-robust estimator |\n\nFor the dyadic estimator, the diagonal HC \"meat\" $\\sum_\\ell s_\\ell^2$, with $s_\\ell = (Y_\\ell - \\hat\\mu_\\ell) x^{\\perp}_{1,\\ell}$ the partialled focal score contribution, is replaced by the double sum\n\n$$M = \\sum_{\\ell=1}^{N} \\sum_{m=1}^{N} s_\\ell s_m\\, \\mathbf{1}\\{\\text{dyads } \\ell \\text{ and } m \\text{ share at least one actor}\\}$$\n\ncomputed as two-way clustering on senders and receivers with an overlap correction, giving $\\hat V_{\\text{dyad}} = I^{-1} M I^{-1}$ [2611.34219v1.pdf p.15].",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 8871,
+   "first_audio_ms": 1812,
+   "total_ms": 10072,
+   "cost_usd": 0.001911,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.34219v1.pdf p.48",
+    "2611.34219v1.pdf p.13",
+    "2611.34219v1.pdf p.15"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     1799,
+     2421,
+     2106,
+     3697
+    ],
+    "retrieve_ms": 12,
+    "images": 0,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     1606,
+     2420,
+     2105,
+     2192
+    ],
+    "models": [
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash"
+    ],
+    "first_audio_ms": 1812,
+    "first_token_ms": 8568,
+    "first_say_ms": 8871,
+    "total_ms": 10072
+   }
+  },
+  {
+   "id": "m15",
+   "type": "math",
+   "question": "In the model of neurons, astrocytes and blood vessels where arachidonic acid controls stability, what is the rate of change of calcium in the endoplasmic reticulum in equation 8?",
+   "gold": "$d[\\mathrm{Ca}^{2+}]_{ER}/dt = (1 - SVR)\\cdot \\upsilon_{ER}$ (equation 8).",
+   "correct": true,
+   "why": "",
+   "say": "In equation 8, the rate of change of calcium concentration in the endoplasmic reticulum is the quantity one minus the surface-to-volume ratio, multiplied by the ER calcium flux v subscript E R.",
+   "show": "$$\\frac{d[Ca^{2+}]_{ER}}{dt} = (1 - SVR) \\cdot v_{ER}, \\quad (8)$$\n\nThis is the ER calcium balance equation in the astroglial IP3-dependent calcium model, where $SVR$ is the surface-to-volume ratio and $v_{ER}$ is the ER calcium flux term. [2611.27888v1.pdf p.2]",
+   "tools": [
+    "search_docs",
+    "search_docs",
+    "search_docs"
+   ],
+   "used_web": false,
+   "rounds": 4,
+   "first_say_ms": 13478,
+   "first_audio_ms": 2450,
+   "total_ms": 13693,
+   "cost_usd": 0.001821,
+   "web_cost_usd": 0.0,
+   "citations": [
+    "2611.27888v1.pdf p.2"
+   ],
+   "error": null,
+   "timings": {
+    "rounds_ms": [
+     2434,
+     3779,
+     3832,
+     3594
+    ],
+    "retrieve_ms": 13,
+    "images": 2,
+    "max_rounds": 4,
+    "prefetch_k": 8,
+    "first_token_rounds_ms": [
+     2432,
+     3760,
+     3739,
+     3339
+    ],
+    "models": [
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash",
+     "minimax/minimax-m3.1-flash"
+    ],
+    "first_audio_ms": 2450,
+    "first_token_ms": 13438,
+    "first_say_ms": 13478,
+    "total_ms": 13693
+   }
+  }
+ ]
+}

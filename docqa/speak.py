@@ -9,6 +9,9 @@ synthesised while the current one plays.  Voice: env WATSON_PIPER_VOICE (a .onnx
 ~/docqa-bench/voices/en_US-joe-medium.onnx.  Playback: `aplay` on Linux, `afplay` on macOS.
 If piper-tts or the voice file is missing the Speaker logs once and stays silent (enabled == False).
 
+Leftover math (LaTeX, symbols, "x^2", "a = b") is turned into words by docqa.spoken just before synthesis;
+the text in the "speaking" events stays as it was said.
+
 synth and play can be replaced (tests do) : synth(text) -> (sample_rate, pcm_bytes), play(rate, pcm).
 """
 import logging
@@ -20,6 +23,8 @@ import tempfile
 import threading
 import time
 import wave
+
+from docqa.spoken import to_spoken
 
 log = logging.getLogger("docqa.speak")
 
@@ -165,7 +170,7 @@ class Speaker:
             if gen != self._gen:
                 continue
             try:
-                rate, pcm = self._synth(text)
+                rate, pcm = self._synth(to_spoken(text))   # safety net: any math left in the text becomes words
             except Exception:
                 log.exception("Piper failed on %r", text)
                 self._done_one(gen)

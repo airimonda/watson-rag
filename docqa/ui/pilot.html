@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Watson Pilot</title>
+<link rel="stylesheet" href="/katex/katex.min.css">
 <style>
 :root {
   --bg: #f6f6f3; --card: #ffffff; --ink: #1d2024; --muted: #636a73; --line: #dcdcd5;
@@ -64,6 +65,8 @@ th { color: var(--muted); font-weight: 500; }
 .show code { padding: 0 4px; }
 .show pre { padding: 8px; overflow-x: auto; }
 .show a { color: var(--accent); }
+.show .katex-display { margin: 8px 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+.show .katex { font-size: 1.05em; }
 .chip { font: inherit; font-size: 12.5px; background: var(--chip); color: var(--chip-ink); border: 0; border-radius: 10px; padding: 0 8px; margin: 0 2px; cursor: pointer; }
 .timings { font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 10px; }
 .timings b { color: var(--ink); font-weight: 600; }
@@ -122,6 +125,8 @@ th { color: var(--muted); font-weight: 500; }
 <div id="pop" class="hidden"></div>
 
 <script src="/marked.min.js"></script>
+<script src="/katex/katex.min.js"></script>
+<script src="/katex/auto-render.min.js"></script>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -250,13 +255,39 @@ function sanitize(html) {
   });
   return doc.body.innerHTML;
 }
+// Formulas ($$...$$, \[...\], \(...\) and $...$) are lifted out before marked sees the text, because marked
+// would read the underscores and asterisks in x_i or a*b as emphasis. They go back as escaped text and
+// KaTeX (vendored under /katex, no network) typesets them afterwards in renderMath().
+// Code spans are skipped. A single-$ formula needs a non-space after the opening $ and before the closing one, and no digit right
+// after the closing $, so "$5 and $10" stays a price; it is rewritten as \(...\) so KaTeX never has to guess.
+const MATH_SPAN = /(```[\s\S]*?```|`[^`\n]+`)|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|(^|[^\\$\w])\$(?=[^\s$])((?:[^$\\\n]|\\.)*[^\s$\\])\$(?!\d)/g;
+function protectMath(md, store) {
+  return md.replace(MATH_SPAN, (m, code, pre, inline) => {
+    if (code) return m;   // inside `code` a $ is just a character
+    store.push(inline === undefined ? m : "\\(" + inline + "\\)");
+    return (pre || "") + "MATHSLOT" + (store.length - 1) + "END";
+  });
+}
 function renderShow(text, cites) {
   let md = text || "";
+  const maths = [];
+  md = protectMath(md, maths);
   (cites || []).forEach((c, i) => {
     if (/^https?:/.test(c)) return;
     md = md.split("[" + c + "]").join('<button class="chip" data-i="' + i + '">' + esc(c) + "</button>");
   });
-  return sanitize(marked.parse(md, {gfm: true, breaks: false}));
+  const html = sanitize(marked.parse(md, {gfm: true, breaks: false}));
+  return html.replace(/MATHSLOT(\d+)END/g, (_, i) => esc(maths[+i]));
+}
+function renderMath(root) {
+  if (typeof renderMathInElement !== "function") return;   // KaTeX missing: the LaTeX stays readable as text
+  try {
+    renderMathInElement(root, {
+      delimiters: [{left: "$$", right: "$$", display: true}, {left: "\\[", right: "\\]", display: true},
+                   {left: "\\(", right: "\\)", display: false}],
+      throwOnError: false, strict: "ignore", trust: false,
+    });
+  } catch (e) { /* a half-streamed formula must never break the page */ }
 }
 
 // ------------------------------------------------------------ asking
@@ -374,6 +405,7 @@ function drawTurn(t) {
   const noteVal = focusNote ? document.activeElement.value : null;
   el.innerHTML = sum + body;
   el.open = wasOpen;
+  el.querySelectorAll(".show").forEach(renderMath);
   if (focusNote) { const inp = el.querySelector(".rate input"); if (inp) { inp.value = noteVal; inp.focus(); } }
   el.querySelectorAll(".chip").forEach((b) => { b.onclick = (e) => openCite(e, t.cites[+b.dataset.i], b); });
   el.querySelectorAll(".rate button").forEach((b) => { b.onclick = () => rate(t, b.dataset.r); });

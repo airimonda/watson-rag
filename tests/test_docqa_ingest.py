@@ -260,6 +260,219 @@ def test_max_images_limit():
     print("ok --max-images")
 
 
+# ---------------------------------------------------------------- equations
+
+def math_pdf(path, math_pages=1, figure_math=False):
+    """Page 1 plain text, then `math_pages` pages with displayed equations set in the Symbol font
+    (the second one also a big picture when figure_math), then another plain page."""
+    import pymupdf
+
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "A long enough line of plain prose on the first page, no equations. " * 2)
+    for k in range(math_pages):
+        page = doc.new_page()
+        page.insert_text((72, 72), "The model is defined by the following equations, with n = %d." % k)
+        for j in range(3 + k):          # later pages carry more math, so they rank first when capped
+            page.insert_text((100, 110 + 30 * j), "abcdefgh = ijklmn", fontname="symb", fontsize=14)
+        if figure_math and k == 1:
+            page.insert_image(pymupdf.Rect(50, 300, 500, 700), stream=png_bytes(300, 300, 40 + k))
+    page = doc.new_page()
+    page.insert_text((72, 72), "Closing remarks of the paper, plain prose again and again. " * 2)
+    doc.save(path)
+
+
+def test_pdf_math_pages_are_transcribed():
+    d = tempfile.mkdtemp()
+    src = os.path.join(d, "c")
+    os.makedirs(src)
+    math_pdf(os.path.join(src, "paper.pdf"), math_pages=2, figure_math=True)
+    db = os.path.join(d, "out", "docs.sqlite")
+    seen = []
+
+    async def fake_caption_many(items, on_done, model=None, concurrency=16, client=None, sleep=None):
+        for item in items:
+            seen.append(item)
+            kind = item[2] if len(item) > 2 else "caption"
+            on_done(item[0], ("$$a^2 + b^2 = c^2 \\quad (3)$$\n- $c$: the hypotenuse" if kind == "math"
+                              else "a caption"), 0.01, None)
+
+    real = vision.caption_many
+    vision.caption_many = fake_caption_many
+    try:
+        result, _ = quiet_run(src, db, vision=True)
+    finally:
+        vision.caption_many = real
+    conn = sqlite3.connect(db)
+    imgs = conn.execute("SELECT loc, kind, status FROM images ORDER BY id").fetchall()
+    assert imgs == [("p.2", "math", "done"), ("p.3", "math", "done")], imgs   # plain pages not rendered; the figure page is read once, as math
+    assert all(len(i) == 3 and i[2] == "math" for i in seen)
+    assert result["math_pages"] == 2 and abs(result["math_cost_usd"] - 0.02) < 1e-9, result
+    hit = store.search(db, ["hypotenuse c squared"], k=3)
+    assert hit and hit[0]["kind"] == "math" and "(math)" in hit[0]["text"] and "\\quad (3)" in hit[0]["text"], hit
+    # the page's ordinary text is still there as well
+    assert any(h["kind"] == "text" and h["loc"] == "p.2" for h in store.search(db, ["model defined equations"], k=8))
+    print("ok pdf math pages become math chunks")
+
+
+def test_pdf_math_detection_and_cap():
+    import pymupdf
+
+    d = tempfile.mkdtemp()
+    path = os.path.join(d, "paper.pdf")
+    math_pdf(path, math_pages=4)
+    doc = pymupdf.open(path)
+    shares = [ingest.pdf_math_share(p) for p in doc]
+    assert shares[0] == 0 and shares[-1] == 0 and all(s > ingest.MATH_MIN_SHARE for s in shares[1:5]), shares
+    assert shares[4] > shares[1]                                  # more math, higher share
+    doc.close()
+    src = os.path.join(d, "c")
+    os.makedirs(src)
+    os.replace(path, os.path.join(src, "paper.pdf"))
+    old = ingest.MAX_MATH_PAGES
+    ingest.MAX_MATH_PAGES = 2
+    try:
+        result, _ = quiet_run(src, os.path.join(d, "out", "docs.sqlite"), vision=False)
+    finally:
+        ingest.MAX_MATH_PAGES = old
+    conn = sqlite3.connect(os.path.join(d, "out", "docs.sqlite"))
+    assert [r[0] for r in conn.execute("SELECT loc FROM images WHERE kind='math' ORDER BY id")] == ["p.4", "p.5"]
+    assert result["math_pages"] == 2
+    # a page that merely mentions a symbol or two is not queued
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "The value of x is one and the sum is fine. " * 3)
+    page.insert_text((72, 200), "ab", fontname="symb")
+    assert ingest.pdf_math_share(page) == 0
+    print("ok pdf math detection and per-file cap")
+
+
+def test_vision_math_prompt():
+    seen = []
+
+    def handler(request):
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json=ok_body("$$x$$"))
+
+    async def go():
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        got = []
+        d = tempfile.mkdtemp()
+        path = os.path.join(d, "x.png")
+        open(path, "wb").write(png_bytes(130, 130, 5))
+        await vision.caption_many([(7, path, "math")], lambda *a: got.append(a), model="m/x", client=client)
+        await client.aclose()
+        return got
+
+    got = asyncio.run(go())
+    assert got == [(7, "$$x$$", 0.0005, None)], got
+    prompt = seen[0]["messages"][0]["content"][0]["text"]
+    assert "LaTeX" in prompt and "equation number" in prompt and "symbol" in prompt and seen[0]["max_tokens"] > 600
+    print("ok vision math prompt")
+
+
+OMML = ('<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">%s</m:oMath>')
+
+
+def omml(inner):
+    from xml.etree import ElementTree as ET
+    from docqa import mathconv
+    return mathconv.omml_to_latex(ET.fromstring(OMML % inner))
+
+
+def mr(t):
+    return "<m:r><m:t>%s</m:t></m:r>" % t
+
+
+def test_omml_to_latex():
+    assert omml("<m:f><m:num>%s</m:num><m:den>%s</m:den></m:f>" % (mr("a+1"), mr("b"))) == r"\frac{a+1}{b}"
+    assert omml("<m:sSup><m:e>%s</m:e><m:sup>%s</m:sup></m:sSup>" % (mr("x"), mr("2"))) == "x^2"
+    assert omml("<m:sSub><m:e>%s</m:e><m:sub>%s</m:sub></m:sSub>" % (mr("x"), mr("ij"))) == "x_{ij}"
+    assert omml('<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>%s</m:e></m:rad>' % mr("x+1")) == r"\sqrt{x+1}"
+    assert omml("<m:rad><m:deg>%s</m:deg><m:e>%s</m:e></m:rad>" % (mr("3"), mr("x"))) == r"\sqrt[3]{x}"
+    assert omml('<m:nary><m:naryPr><m:chr m:val="\u2211"/></m:naryPr><m:sub>%s</m:sub><m:sup>%s</m:sup><m:e>%s</m:e></m:nary>'
+                % (mr("i=1"), mr("n"), mr("x"))) == r"\sum_{i=1}^n x"
+    assert omml('<m:nary><m:naryPr><m:supHide m:val="1"/></m:naryPr><m:sub>%s</m:sub><m:sup/><m:e>%s</m:e></m:nary>'
+                % (mr("0"), mr("f"))) == r"\int_0 f"
+    assert omml('<m:d><m:dPr><m:begChr m:val="["/><m:endChr m:val="]"/></m:dPr><m:e>%s</m:e></m:d>' % mr("a+b")) == r"\left[ a+b \right]"
+    assert omml("<m:func><m:fName>%s</m:fName><m:e>%s</m:e></m:func>" % (mr("sin"), mr("x"))) == r"\sin x"
+    assert omml(mr("α≤β·2")) == r"\alpha \leq \beta \cdot 2"
+    assert omml('<m:acc><m:accPr><m:chr m:val="\u0302"/></m:accPr><m:e>%s</m:e></m:acc>' % mr("y")) == r"\hat{y}"
+    assert omml("<m:m><m:mr><m:e>%s</m:e><m:e>%s</m:e></m:mr><m:mr><m:e>%s</m:e><m:e>%s</m:e></m:mr></m:m>"
+                % (mr("1"), mr("2"), mr("3"), mr("4"))) == r"\begin{matrix} 1 & 2 \\ 3 & 4 \end{matrix}"
+    assert omml("<m:weirdNewElement><m:e>%s</m:e></m:weirdNewElement>" % mr("kept")) == "kept"   # unknown: its text survives
+    print("ok omml to latex")
+
+
+def make_docx(path, body_xml):
+    ct = ('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+          '<Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" '
+          'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+    rels = ('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+            'Target="word/document.xml"/></Relationships>')
+    doc = ('<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+           'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>%s</w:body></w:document>' % body_xml)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("[Content_Types].xml", ct)
+        z.writestr("_rels/.rels", rels)
+        z.writestr("word/document.xml", doc)
+
+
+def test_docx_equations():
+    d = tempfile.mkdtemp()
+    # no m:fPr / m:sSupPr, as pandoc and python-docx write them: MarkItDown 0.1.9 drops EVERY equation of such a file
+    frac = "<m:f><m:num>%s</m:num><m:den>%s</m:den></m:f>" % (mr("a"), mr("b"))
+    sup = "<m:sSup><m:e>%s</m:e><m:sup>%s</m:sup></m:sSup>" % (mr("c"), mr("2"))
+    sub = "<m:sSub><m:e>%s</m:e><m:sub>%s</m:sub></m:sSub>" % (mr("x"), mr("i"))
+    body = ('<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Energy</w:t></w:r></w:p>'
+            '<w:p><m:oMathPara><m:oMath>%s%s%s</m:oMath></m:oMathPara></w:p>'
+            '<w:p><w:r><w:t>The ratio </w:t></w:r><m:oMath>%s</m:oMath><w:r><w:t> matters, as does </w:t></w:r><m:oMath>%s</m:oMath>'
+            '<w:r><w:t>. Plain $y_1$ text stays.</w:t></w:r></w:p>' % (mr("E=m"), sup, "", frac, sub))
+    path = os.path.join(d, "eq.docx")
+    make_docx(path, body)
+    md = ingest.to_markdown(path, d)
+    assert "$$E=mc^2$$" in md, md                          # display equation, own paragraph
+    assert r"The ratio $\frac{a}{b}$ matters" in md, md   # inline equation keeps its place in the sentence
+    assert "$x_i$" in md and "\\_" not in md, md            # subscript not backslash-escaped
+    assert "$y_1$" in md, md                               # typed latex survives markdownify's escaping
+    # chunking and search keep the formulas whole
+    conn = store.open_db(os.path.join(d, "t.sqlite"))
+    conn.execute("INSERT INTO files(id, name, status) VALUES (1, 'eq.docx', 'ingested')")
+    ctx = ingest.Ctx(conn, os.path.join(d, "t.sqlite"), d, 10)
+    ingest.add_text(ctx, 1, "eq.docx", md)
+    conn.commit()
+    hit = store.search(os.path.join(d, "t.sqlite"), ["ratio matters"], k=3)
+    assert hit and r"$\frac{a}{b}$" in hit[0]["text"] and "$$E=mc^2$$" in hit[0]["text"], hit
+    # a docx without equations is passed through untouched
+    plain = os.path.join(d, "plain.docx")
+    make_docx(plain, '<w:p><w:r><w:t>Just text.</w:t></w:r></w:p>')
+    assert ingest.to_markdown(plain, d).strip() == "Just text."
+    print("ok docx equations")
+
+
+def test_html_mathml_and_underscores():
+    d = tempfile.mkdtemp()
+    path = os.path.join(d, "m.html")
+    open(path, "w").write(
+        "<html><body><h1>Physics</h1><p>Energy is <math><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></math> always.</p>"
+        "<p>Ratio: <math display='block'><mfrac><mi>a</mi><mi>b</mi></mfrac></math></p>"
+        "<p>Sum: <math><munderover><mo>\u2211</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover>"
+        "<msub><mi>x</mi><mi>i</mi></msub></math></p>"
+        "<p>Annotated: <span class='katex'><span class='katex-mathml'><math><semantics><mrow><mi>y</mi></mrow>"
+        "<annotation encoding='application/x-tex'>y_i^2</annotation></semantics></math></span>"
+        "<span class='katex-html' aria-hidden='true'>yi2</span></span></p>"
+        "<p>Typed $x_1$ and \\(y_2\\) stay.</p></body></html>")
+    md = ingest.to_markdown(path, d)
+    assert "Energy is $E=mc^2$ always" in md, md
+    assert r"$$\frac{a}{b}$$" in md, md
+    assert r"$\sum_{i=1}^{n}x_i$" in md, md
+    assert "Annotated: $y_i^2$" in md and "yi2" not in md, md
+    assert "$x_1$" in md and "\\(y_2\\)" in md, md
+    print("ok html mathml")
+
+
 # ---------------------------------------------------------------- vision retries (mock HTTP)
 
 def run_caption(handler, tries_ok=True):
@@ -367,6 +580,12 @@ if __name__ == "__main__":
     test_demo_no_vision()
     test_synthetic_with_fake_captioner()
     test_max_images_limit()
+    test_pdf_math_pages_are_transcribed()
+    test_pdf_math_detection_and_cap()
+    test_vision_math_prompt()
+    test_omml_to_latex()
+    test_docx_equations()
+    test_html_mathml_and_underscores()
     test_vision_retries()
     test_api_key_never_leaks()
     print("ALL OK")

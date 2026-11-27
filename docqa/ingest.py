@@ -23,12 +23,15 @@ import tempfile
 import time
 import zipfile
 
-from docqa import embed, store
+from docqa import embed, mathconv, store
 
 TARGET = 1600            # characters per chunk (about 400 tokens)
 MIN_IMAGE_SIDE = 120     # skip images smaller than this on either side
 MAX_IMAGE_SIDE = 2048    # larger images are shrunk before captioning
 PDF_DPI = 110
+MATH_MIN_SHARE = 0.03      # a page is math-heavy when this share of its characters is math ...
+MATH_MIN_LINES = 2         # ... and at least this many lines are mostly math (displayed equations)
+MAX_MATH_PAGES = 30        # per file: the pages with the most math are read by the vision model
 MAX_TABLE_ROWS = 200_000   # rows loaded into a real SQL table per sheet
 MAX_TEXT_ROWS = 1000       # rows of a table that are also written out as searchable text
 MAX_ZIP_DEPTH = 5
@@ -37,6 +40,13 @@ IMAGE_EXT = {"png", "jpg", "jpeg", "gif", "bmp", "tif", "tiff", "webp"}
 OLD_OFFICE = {"doc": "docx", "ppt": "pptx", "xls": "xlsx"}
 MARKITDOWN_EXT = {"docx", "pptx", "html", "htm"}
 PLAIN_EXT = {"md", "markdown", "txt"}
+
+# fonts that TeX, Word and LibreOffice use for mathematics (Computer Modern math italic/symbols/extension,
+# Latin Modern Math, txfonts/newtx, AMS symbols, STIX, Cambria Math, Symbol, MathType, ...)
+MATH_FONT = re.compile(
+    r"cmmi|cmsy|cmex|cmmib|cmbsy|msam|msbm|math|symbol|stix|txmi|txsy|txex|mtmi|mtsy|mtex|newtxmi|eufm|rsfs|euler",
+    re.I)
+MATH_CHAR = re.compile("[∑∏∫∬∮√∂∇∞∈∉⊂⊆∪∩≤≥≠≈≡∼≪≫±×÷∝⇒⇔∀∃∧∨αβγδεζηθικλμνξπρστυφχψωΓΔΘΛΞΠΣΦΨΩϵϕϑ]")
 
 SQL_WORDS = set(
     "select from where group order by index table key limit values default check primary references "
@@ -215,7 +225,7 @@ class Ctx:
         self.seen_sha = {}   # sha1 -> id of the images row that first held it (None if that was skipped)
         self.queued = 0
         self.p = dict(files_done=0, files_total=0, chunks=0, images_pending=0, images_done=0,
-                      images_skipped=0, images_failed=0, cost_usd=0.0)
+                      images_skipped=0, images_failed=0, math_pages=0, math_cost_usd=0.0, cost_usd=0.0)
         self.t0 = time.time()
         self.last_emit = 0.0
         self.table_names = set()
@@ -240,6 +250,7 @@ class Ctx:
         self.last_emit = now
         event = dict(phase=phase, **self.p, **extra)
         event["cost_usd"] = round(event["cost_usd"], 6)
+        event["math_cost_usd"] = round(event["math_cost_usd"], 6)
         event["elapsed_s"] = round(now - self.t0, 1)
         store.set_progress(self.conn, event)
         print(json.dumps(event), file=out or sys.stdout, flush=True)
@@ -284,9 +295,10 @@ def add_text(ctx, file_id, name, md, loc=""):
 
 # ---------------------------------------------------------------- images
 
-def queue_image(ctx, file_id, loc, data):
+def queue_image(ctx, file_id, loc, data, kind="caption"):
     """Check an image and, if it is worth captioning, save it under media/ and queue it.
 
+    kind is "caption" (describe the picture) or "math" (transcribe the page's equations).
     Returns "pending" or "skipped".
     """
     from PIL import Image
@@ -317,13 +329,15 @@ def queue_image(ctx, file_id, loc, data):
                 status = "pending"
                 ctx.queued += 1
     cur = ctx.conn.execute(
-        "INSERT INTO images(file_id, loc, path, sha1, status, reason, dup_of) VALUES (?,?,?,?,?,?,?)",
-        (file_id, loc, rel, sha, status, reason, dup_of),
+        "INSERT INTO images(file_id, loc, path, sha1, status, reason, dup_of, kind) VALUES (?,?,?,?,?,?,?,?)",
+        (file_id, loc, rel, sha, status, reason, dup_of, kind),
     )
     if status == "pending":
         ctx.seen_sha[sha] = cur.lastrowid
     ctx.conn.execute("UPDATE files SET n_images = n_images + 1 WHERE id=?", (file_id,))
     ctx.p["images_pending" if status == "pending" else "images_skipped"] += 1
+    if status == "pending" and kind == "math":
+        ctx.p["math_pages"] += 1
     return status
 
 
@@ -570,12 +584,24 @@ def ingest_xlsx(ctx, file_id, name, path):
 _markitdown = None
 
 
-def to_markdown(path):
+def to_markdown(path, work=None):
+    """docx/pptx/html -> markdown.  Equations are lifted out first (docqa.mathconv) and put back as LaTeX."""
     global _markitdown
     if _markitdown is None:
         from markitdown import MarkItDown
         _markitdown = MarkItDown()
-    text = _markitdown.convert(path).text_content
+    ext = os.path.splitext(path)[1].lower()
+    if ext in (".docx", ".html", ".htm"):
+        protect = mathconv.protect_docx if ext == ".docx" else mathconv.protect_html
+        scratch = tempfile.mkdtemp(dir=work)
+        try:
+            path, eqs = protect(path, scratch)
+            text = _markitdown.convert(path).text_content
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+        text = mathconv.restore(text, eqs)
+    else:
+        text = mathconv.unescape_math(_markitdown.convert(path).text_content)
     return re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)  # picture links: the pictures are handled separately
 
 
@@ -617,21 +643,62 @@ def ingest_pdf(ctx, file_id, name, path):
     try:
         if doc.needs_pass:
             raise ValueError("PDF is password protected")
+        figure_pages, math_pages = [], []
         for page in doc:
             loc = "p.%d" % (page.number + 1)
             text = pdf_page_text(page)
             n += add_text(ctx, file_id, name, text, loc)
-            plain = len(page.get_text().strip())
+            plain_text = page.get_text()
+            plain = len(plain_text.strip())
             area = abs(page.rect.width * page.rect.height) or 1.0
             covered = 0.0
             for info in page.get_image_info():
                 covered += pymupdf.Rect(info["bbox"]).intersect(page.rect).get_area()
             if plain < 50 or covered / area > 0.15:  # scanned page, or a page with figures
-                png = page.get_pixmap(dpi=PDF_DPI).tobytes("png")
-                queue_image(ctx, file_id, loc, png)
+                figure_pages.append(page.number)
+            share = pdf_math_share(page, plain_text)
+            if share:
+                math_pages.append((share, page.number))
+        # the pages with the most math come first when there are more than the cap
+        math_keep = {num for _, num in sorted(math_pages, reverse=True)[:MAX_MATH_PAGES]}
+        for num in sorted(math_keep | set(figure_pages)):
+            png = doc[num].get_pixmap(dpi=PDF_DPI).tobytes("png")
+            queue_image(ctx, file_id, "p.%d" % (num + 1), png, "math" if num in math_keep else "caption")
     finally:
         doc.close()
     return n
+
+
+def pdf_math_share(page, plain_text=None):
+    """0 for an ordinary page; else the share of the page's characters that are mathematics.
+
+    Math = characters set in a math font, or math symbols / Greek letters in any font.  A page counts
+    when that share reaches MATH_MIN_SHARE and at least MATH_MIN_LINES lines are mostly math, so a
+    page that only mentions a variable or two is not sent to the vision model.
+    A page with no math font and almost no math symbols is rejected before the slower span scan.
+    """
+    import pymupdf
+
+    if not any(MATH_FONT.search(f[3]) for f in page.get_fonts()):
+        if len(MATH_CHAR.findall(page.get_text() if plain_text is None else plain_text)) < 4:
+            return 0
+    total = math = lines = 0
+    for block in page.get_text("dict", flags=pymupdf.TEXTFLAGS_TEXT)["blocks"]:   # no image bytes: 30% faster
+        for line in block.get("lines", ()):
+            line_total = line_math = 0
+            for span in line["spans"]:
+                text = span["text"].strip()
+                if not text:
+                    continue
+                line_total += len(text)
+                line_math += len(text) if MATH_FONT.search(span["font"]) else len(MATH_CHAR.findall(text))
+            total += line_total
+            math += line_math
+            if line_total >= 3 and line_math * 2 >= line_total:
+                lines += 1
+    if total and lines >= MATH_MIN_LINES and math / total >= MATH_MIN_SHARE:
+        return math / total
+    return 0
 
 
 def pdf_page_text(page):
@@ -690,7 +757,7 @@ def parse_file(ctx, file_id, name, path):
         for loc, data in embedded_images(path, ext):
             queue_image(ctx, file_id, loc, data)
     elif ext in MARKITDOWN_EXT:
-        add_text(ctx, file_id, name, to_markdown(path))
+        add_text(ctx, file_id, name, to_markdown(path, ctx.work))
         if ext in ("docx", "pptx"):
             for loc, data in embedded_images(path, ext):
                 queue_image(ctx, file_id, loc, data)
@@ -778,14 +845,19 @@ def phase_a(ctx, entries, out):
     ctx.emit("A", out, file=None)
 
 
-def copy_to_duplicates(ctx, image_id, file_id, text, rel):
+def chunk_body(name, loc, kind, text):
+    """Searchable text of a caption or math chunk: '<file> › <loc> (image)' or '(math)', then the model's text."""
+    tag = "math" if kind == "math" else "image"
+    return "%s › %s (%s)\n%s" % (name, loc, tag, text) if loc else "%s (%s)\n%s" % (name, tag, text)
+
+
+def copy_to_duplicates(ctx, image_id, file_id, text, rel, kind="caption"):
     """The same picture in another file gets the same caption (no second API call)."""
     dups = ctx.conn.execute(
         "SELECT i.id, i.file_id, i.loc, f.name FROM images i JOIN files f ON f.id=i.file_id "
         "WHERE i.dup_of=? AND i.file_id != ?", (image_id, file_id)).fetchall()
     for dup_id, dup_file, loc, name in dups:
-        body = "%s › %s (image)\n%s" % (name, loc, text) if loc else "%s (image)\n%s" % (name, text)
-        cid = store.add_chunk(ctx.conn, dup_file, loc, loc, "caption", body, rel)
+        cid = store.add_chunk(ctx.conn, dup_file, loc, loc, kind, chunk_body(name, loc, kind, text), rel)
         ctx.conn.execute("UPDATE images SET chunk_id=?, reason='duplicate image, caption shared' WHERE id=?",
                          (cid, dup_id))
         ctx.conn.execute("UPDATE files SET n_chunks = n_chunks + 1 WHERE id=?", (dup_file,))
@@ -796,33 +868,35 @@ def phase_b(ctx, model, concurrency, out):
     from docqa import vision
 
     rows = ctx.conn.execute(
-        "SELECT i.id, i.file_id, i.loc, i.path, f.name FROM images i JOIN files f ON f.id=i.file_id "
+        "SELECT i.id, i.file_id, i.loc, i.path, f.name, i.kind FROM images i JOIN files f ON f.id=i.file_id "
         "WHERE i.status='pending' ORDER BY i.id").fetchall()
     info = {r[0]: r for r in rows}
     base = os.path.dirname(ctx.media)
     ctx.emit("B", out)
 
     def on_done(image_id, text, cost, error):
-        _, file_id, loc, rel, name = info[image_id]
+        _, file_id, loc, rel, name, kind = info[image_id]
         ctx.p["images_pending"] -= 1
         ctx.p["cost_usd"] += cost
+        if kind == "math":
+            ctx.p["math_cost_usd"] += cost
         if error:
             ctx.p["images_failed"] += 1
             ctx.conn.execute("UPDATE images SET status='error', reason=? WHERE id=?", (error, image_id))
         else:
             ctx.p["images_done"] += 1
-            body = "%s › %s (image)\n%s" % (name, loc, text) if loc else "%s (image)\n%s" % (name, text)
-            cid = store.add_chunk(ctx.conn, file_id, loc, loc, "caption", body, rel)
+            body = chunk_body(name, loc, kind, text)
+            cid = store.add_chunk(ctx.conn, file_id, loc, loc, kind, body, rel)
             ctx.p["chunks"] += 1
             ctx.conn.execute("UPDATE images SET status='done', cost_usd=?, chunk_id=? WHERE id=?",
                              (cost, cid, image_id))
             ctx.conn.execute("UPDATE files SET n_chunks = n_chunks + 1 WHERE id=?", (file_id,))
-            copy_to_duplicates(ctx, image_id, file_id, text, rel)
+            copy_to_duplicates(ctx, image_id, file_id, text, rel, kind)
         ctx.conn.commit()
         ctx.embed(1)  # captions are few and searchable as soon as they land
         ctx.emit("B", out, force=False)
 
-    items = [(r[0], os.path.join(base, r[3])) for r in rows]
+    items = [(r[0], os.path.join(base, r[3])) + ((r[5],) if r[5] == "math" else ()) for r in rows]
     asyncio.run(vision.caption_many(items, on_done, model=model, concurrency=concurrency))
 
 

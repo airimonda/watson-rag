@@ -18,7 +18,8 @@ Built for an AI 231 machine exercise. It started inside the ME3 full-duplex voic
    `file › document title › heading` in front of every chunk, load spreadsheets as real SQL
    tables with a searchable card listing column values, index chunks in SQLite FTS5 and embed
    them with Model2Vec `potion-base-8M`. Images, figures and scanned pages are captioned by a
-   cloud vision model. Everything goes into one file: `data/<collection>/docs.sqlite`.
+   cloud vision model. Pages with a lot of mathematics are rendered too and transcribed as
+   LaTeX (see Equations below). Everything goes into one file: `data/<collection>/docs.sqlite`.
 2. **Search** (`docqa/store.py`): keyword (BM25, top 50) and meaning (vectors, top 20) merged
    by reciprocal rank fusion, at most 3 chunks per file, top 8.
 3. **Answer** (`docqa/harness.py`, `docqa/llm.py`): our own agent loop. Pre-search with the
@@ -31,6 +32,24 @@ Built for an AI 231 machine exercise. It started inside the ME3 full-duplex voic
 
 The full explanation, measurements and decisions are in `docs/plan_docqa.html`
 (also published as a private claude.ai artifact).
+
+## Equations
+
+- **PDF**: a page is math-heavy when at least 3% of its characters are set in a math font (CMMI,
+  CMSY, CMEX, Latin Modern Math, newtx, STIX, Cambria Math, Symbol, ...) or are math symbols and
+  Greek letters, and at least two lines are mostly math (`ingest.pdf_math_share`). Those pages
+  (at most 30 per file, and `--max-images` still applies) go to the vision model with a MATH
+  prompt: every displayed and important inline equation as LaTeX with its equation number, then
+  what each symbol means. The result is a searchable chunk of kind `math` labelled `file p.N`,
+  next to the page's normal text. The count and cost are in the progress events (`math_pages`,
+  `math_cost_usd`).
+- **docx / html**: equations are lifted out before MarkItDown reads the file and put back as
+  `$...$` / `$$...$$` (`docqa/mathconv.py`): Word OMML and html MathML (or KaTeX annotations) are
+  converted to LaTeX. md and txt pass through as written.
+- **Answers**: SHOW writes formulas as LaTeX; the page typesets them with KaTeX, vendored in
+  `docqa/ui/katex/` (no network). SAY never holds symbols: it speaks formulas in words, and
+  `docqa/spoken.py` turns anything that slipped through (LaTeX, Unicode symbols, `x^2`, `a = b`)
+  into words just before Piper reads it.
 
 ## Quick start
 
@@ -93,12 +112,13 @@ transcribing, ignored) and what it heard; a question asked by voice shows up as 
 ## Tests and evaluation
 
 ```bash
-for t in store vectors ingest harness server voice; do python tests/test_docqa_$t.py; done
+for t in store vectors ingest harness server voice spoken; do python tests/test_docqa_$t.py; done
 ```
 
 - `eval/` — test sets: a 25-file fictional company with 60 questions (`make_corpus.py`), a
   480-file per-type scale corpus (`scale/`), and a held-out set of 60 natural questions over
-  20 real arXiv papers (`heldout/`, never used for tuning).
+  20 real arXiv papers (`heldout/`, never used for tuning), and 15 questions about equations on
+  those papers (`math/`).
 - `bench/` — measurement scripts: LLM judge, paraphrase and answer-chunk recall, latency
   breakdown, Pi speech benchmarks.
 - `results/` — recorded measurements.

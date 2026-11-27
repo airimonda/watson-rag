@@ -36,9 +36,9 @@ CREATE TABLE IF NOT EXISTS chunks(
     file_id INTEGER,
     loc TEXT,                  -- "p.3", "slide 7", "sheet Sales", or a section heading
     heading TEXT,
-    kind TEXT,                 -- text | table | caption | schema
+    kind TEXT,                 -- text | table | caption | math | schema
     text TEXT,                 -- starts with "<file> > <heading path>" for retrieval
-    image_path TEXT            -- captions only: path relative to the db folder
+    image_path TEXT            -- captions and math pages only: path relative to the db folder
 );
 CREATE INDEX IF NOT EXISTS chunks_file ON chunks(file_id);
 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
@@ -62,7 +62,8 @@ CREATE TABLE IF NOT EXISTS images(
     reason TEXT,
     cost_usd REAL DEFAULT 0,
     chunk_id INTEGER,
-    dup_of INTEGER             -- same bytes as this earlier images row
+    dup_of INTEGER,            -- same bytes as this earlier images row
+    kind TEXT DEFAULT 'caption' -- caption | math (a page whose equations are transcribed)
 );
 CREATE TABLE IF NOT EXISTS tables(
     name TEXT PRIMARY KEY,

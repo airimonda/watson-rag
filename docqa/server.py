@@ -416,6 +416,18 @@ def create_app(data_dir="data", speak=True, speaker=None, voice=None):
     def marked_js():
         return read_page("marked.min.js", "text/javascript")
 
+    @app.get("/katex/{path:path}")
+    def katex_file(path: str):
+        """KaTeX (css, js, auto-render, woff2 fonts), vendored in docqa/ui/katex so the page works offline."""
+        root = os.path.realpath(os.path.join(UI_DIR, "katex"))
+        full = os.path.realpath(os.path.join(root, path))
+        if not full.startswith(root + os.sep) or not os.path.isfile(full):
+            raise HTTPException(404, "no such file")
+        kind = {".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2"}.get(os.path.splitext(full)[1])
+        if kind is None:
+            raise HTTPException(404, "no such file")
+        return FileResponse(full, media_type=kind, headers={"Cache-Control": "public, max-age=86400"})
+
     @app.get("/api/dbs")
     def list_dbs():
         pilot.select_default()

@@ -118,6 +118,34 @@ def test_page_and_marked_served():
         assert m.status_code == 200 and "marked" in m.text[:200]
 
 
+def test_katex_served_locally():
+    import re
+    with Env() as e:
+        page = e.client.get("/").text
+        for want in ('href="/katex/katex.min.css"', 'src="/katex/katex.min.js"', 'src="/katex/auto-render.min.js"'):
+            assert want in page, want
+        # everything the page loads comes from this server (it must work without internet)
+        assert not re.findall(r'(?:src|href)="(?:https?:)?//', page)
+        js = e.client.get("/katex/katex.min.js")
+        assert js.status_code == 200 and "javascript" in js.headers["content-type"] and "katex" in js.text[:3000].lower()
+        ar = e.client.get("/katex/auto-render.min.js")
+        assert ar.status_code == 200 and "renderMathInElement" in ar.text
+        css = e.client.get("/katex/katex.min.css")
+        assert css.status_code == 200 and css.headers["content-type"].startswith("text/css")
+        assert not re.findall(r"url\(\s*['\"]?(?:https?:)?//", css.text)       # no remote fonts
+        fonts = re.findall(r"url\((fonts/[^)]+)\)", css.text)
+        assert fonts and all(f.endswith(".woff2") for f in fonts)
+        for f in fonts:                                                       # every font the css names exists
+            r = e.client.get("/katex/" + f)
+            assert r.status_code == 200 and r.headers["content-type"] == "font/woff2" and len(r.content) > 1000, f
+        # only files inside docqa/ui/katex are served
+        for bad in ("/katex/../pilot.html", "/katex/%2e%2e/pilot.html", "/katex/fonts/../../server.py", "/katex/nothing.js",
+                    "/katex/LICENSE"):
+            assert e.client.get(bad).status_code == 404, bad
+        # the page keeps formulas away from marked and hands them to KaTeX
+        assert "renderMathInElement" in page and "protectMath" in page
+
+
 def test_dbs_list_and_select():
     with Env() as e:
         os.makedirs(os.path.join(e.data, "empty"))                # no docs.sqlite: not a collection
@@ -391,7 +419,7 @@ def test_ingest_failure_reports_error():
         server.spawn_ingest = orig
 
 
-TESTS = [test_page_and_marked_served, test_dbs_list_and_select, test_ask_sse_event_order_and_log,
+TESTS = [test_page_and_marked_served, test_katex_served_locally, test_dbs_list_and_select, test_ask_sse_event_order_and_log,
          test_history_keeps_last_four_per_session, test_speaking_events_and_first_audio,
          test_stop_cancels_answer_and_speech, test_new_question_cancels_previous, test_rate_appends_to_log,
          test_media_serves_and_rejects_traversal, test_chunk_and_cite,
