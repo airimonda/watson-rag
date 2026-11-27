@@ -87,7 +87,7 @@ details.archive h3{color:var(--muted)}
     <span class="pill">branch worktree-docqa · local commits</span>
   </div>
   <nav class="toc" aria-label="Sections">
-    <a href="#glance">At a glance</a><a href="#how">How it works</a><a href="#ingest">Ingest</a><a href="#search">Search</a><a href="#answer">Answer</a><a href="#speak">Speak vs show</a><a href="#pilot">Use the pilot</a><a href="#settings">Settings</a><a href="#code">Code map</a><a href="#results">Results</a><a href="#next">Next</a><a href="#decisions">Decisions</a><a href="#archive">Archive</a>
+    <a href="#glance">At a glance</a><a href="#how">How it works</a><a href="#ingest">Ingest</a><a href="#search">Search</a><a href="#answer">Answer</a><a href="#speak">Speak vs show</a><a href="#life">One question, ms by ms</a><a href="#inside">Inside the harness</a><a href="#parts">Every moving part</a><a href="#checks">Health checks</a><a href="#issues">Known issues</a><a href="#pilot">Use the pilot</a><a href="#settings">Settings</a><a href="#code">Code map</a><a href="#results">Results</a><a href="#next">Next</a><a href="#decisions">Decisions</a><a href="#archive">Archive</a>
   </nav>
 </header>
 
@@ -226,6 +226,134 @@ details.archive h3{color:var(--muted)}
   <div class="say">Short:  SAY: The weight on the shipping label is 18.6 kg.
 Long:   SAY: Iloilo City had the highest 2025 sales at PHP 354.7 million, followed by Cebu… Details are on the screen.</div>
   <p>Your rule, enforced in code: the sentence “Details are on the screen.” is held back until SHOW is complete and is spoken only if SHOW is long (a table, a list of 3 or more, or more than two sentences without the citations).</p>
+</section>
+
+<section id="life">
+  <span class="eyebrow">Inspection guide · 1 of 5</span>
+  <h2>One question, ms by ms</h2>
+  <p>What happens on the Pi after you press Ask, in order. Times are typical for a question answered in one model call (measured medians); a question that needs tools repeats steps 6–9 up to 3 more times.</p>
+  <div class="scroll"><table>
+    <tr><th>#</th><th>Time</th><th>Where</th><th>What happens</th></tr>
+    <tr><td class="num">1</td><td class="num">0 ms</td><td><code>server.py</code> <code>POST /api/ask</code></td><td><code>Pilot.ask()</code> cancels any running answer and stops speech, makes a <code>Turn</code> (id, question, collection), takes this browser session’s last 4 turns as history, starts <code>_run()</code> as an asyncio task. The browser gets a Server-Sent Events stream.</td></tr>
+    <tr><td class="num">2</td><td class="num">~5–15 ms</td><td><code>store.search()</code></td><td>Search with the question itself: keyword top 50 + vector top 20, merged by RRF, at most 3 per file, top 8 chunks. Runs in a worker thread so the event loop stays free.</td></tr>
+    <tr><td class="num">3</td><td class="num">+few ms</td><td><code>harness.pick_images()</code></td><td>Looks at the top 4 hits: a caption hit brings its picture; a hit from a file whose pictures are still waiting for captions brings those pages. At most 2 pictures.</td></tr>
+    <tr><td class="num">4</td><td class="num">+few ms</td><td><code>harness.build_messages()</code></td><td>Builds the prompt: the system rules + the list of SQL tables + the 8 excerpts with their citation labels; then the history turns; then the question with the pictures attached (base64).</td></tr>
+    <tr><td class="num">5</td><td class="num">~0.2 s</td><td><code>llm.stream()</code></td><td>Sends one streaming request to OpenRouter over a kept-alive HTTPS connection (temperature 0, max 1,200 tokens, reasoning effort medium, the 3 tool definitions).</td></tr>
+    <tr><td class="num">6</td><td class="num">~2.3 s</td><td>OpenRouter / minimax</td><td>The model thinks and starts streaming. This wait is ~88% of a one-call answer.</td></tr>
+    <tr><td class="num">7</td><td class="num">~2.4 s</td><td><code>ReplyParser</code></td><td>Text arrives in pieces; as soon as a SAY sentence ends it is emitted. Everything after <code>SHOW:</code> streams to the page.</td></tr>
+    <tr><td class="num">8</td><td class="num">+0.4–1 s</td><td><code>speak.py</code></td><td>The sentence goes to Piper (synthesis thread), then to <code>aplay</code> (playback thread). The page shows “speaking”.</td></tr>
+    <tr><td class="num">9</td><td class="num">~2.6 s</td><td><code>harness.answer()</code> end</td><td>The “Details are on the screen” sentence is released only if SHOW is long; citations are kept only if they match labels the search really returned; a <code>done</code> event with timings and cost is sent.</td></tr>
+    <tr><td class="num">10</td><td class="num">after speech</td><td><code>Pilot._run()</code></td><td>Waits until speech finishes (max 120 s), logs the turn to <code>pilot_log.jsonl</code>, saves it to the session history, sends <code>final</code> with all timings.</td></tr>
+  </table></div>
+</section>
+
+<section id="inside">
+  <span class="eyebrow">Inspection guide · 2 of 5</span>
+  <h2>Inside the custom harness</h2>
+  <p>The harness is our own code (<code>docqa/harness.py</code>, 514 lines, plus <code>llm.py</code>, 279 lines). No agent framework: one async function, <code>answer(db, question, history, on_event)</code>, that returns a <code>done</code> event and reports everything else through <code>on_event</code>. It is built for the Pi: one process, one event loop, blocking work (SQLite, numpy) pushed to threads, one shared HTTP connection, no extra services.</p>
+
+  <h3>The loop</h3>
+  <pre>pre-retrieve (search + pictures)  →  messages
+round = 1
+loop:
+    final = round == 4  or  30 s passed
+    if final and round > 1: add "Answer now with what you have"
+    stream the model  (tools allowed unless final)
+        text pieces → ReplyParser → say / show events
+    no tool calls, or final  →  stop
+    first time tools are called → say "Let me check." (once)
+    run all tool calls of this round in parallel, each with its own time limit
+    append the model's call + every result to messages
+    round += 1
+wrap up: fallback sentences if nothing was said, citations, done event</pre>
+
+  <h3>The three tools</h3>
+  <div class="scroll"><table>
+    <tr><th>Tool</th><th>Input from the model</th><th>What runs</th><th>Time limit</th><th>Returned to the model</th></tr>
+    <tr><td><code>search_docs</code></td><td>1–3 short keyword queries</td><td><code>store.search(queries, k=8)</code>: all queries are fused into one ranked list</td><td class="num">2 s</td><td>Excerpts with labels, or “No matches. Try other keywords.”</td></tr>
+    <tr><td><code>sql</code></td><td>One SELECT/WITH</td><td><code>store.sql()</code>: read-only file, an authorizer that denies anything but reads, single statement, 5 s SQLite limit, 50 rows</td><td class="num">2 s</td><td>Rows as text, “(no rows)”, or “SQL error: … Check table and column names”</td></tr>
+    <tr><td><code>web</code></td><td>One query</td><td>A second, non-streaming call to the same model with OpenRouter’s web plugin (5 results, ~$0.007)</td><td class="num">15 s</td><td>A 4-sentence summary with source URLs</td></tr>
+  </table></div>
+  <p>Every result is cut to 6,000 characters (~1,500 tokens). A broken tool, bad arguments or a timeout never kills the answer: the model gets an error line (“timed out; answer with what you have”) and carries on.</p>
+
+  <h3>The model client (<code>llm.py</code>)</h3>
+  <div class="scroll"><table>
+    <tr><th>Situation</th><th>What the client does</th></tr>
+    <tr><td>Every request</td><td>One shared <code>httpx</code> client, kept-alive connections (up to 4, 120 s), 30 s read and 10 s connect timeouts; the key is loaded once and scrubbed from any error text</td></tr>
+    <tr><td>Streaming</td><td>Reads server-sent lines, passes text pieces out at once, and assembles tool calls from their fragments; records the time to the first token</td></tr>
+    <tr><td>HTTP 429, 5xx, “cannot be relayed”, network error, empty reply</td><td>Retry the same model, up to 3 tries, with a short random backoff (0.15–0.9 s)</td></tr>
+    <tr><td>HTTP 400 about “reasoning”</td><td>Retry without the reasoning field and remember that for this model</td></tr>
+    <tr><td>Other 4xx (model refuses the request)</td><td>Skip to the fallback model at once</td></tr>
+    <tr><td>3 failures on minimax</td><td>Same steps on <code>claude-haiku-5.5</code></td></tr>
+    <tr><td>Connection lost after part of the answer was streamed</td><td>Give up (it can’t restart halfway); the harness says “Sorry, I could not get an answer just now.”</td></tr>
+    <tr><td>Both models fail</td><td>Same spoken apology; the error is logged in the turn record</td></tr>
+  </table></div>
+
+  <h3>The reply parser</h3>
+  <ul>
+    <li>Waits for 12 characters to see whether the reply starts with <code>SAY:</code>. If the model forgets the labels, the first sentence becomes SAY and the rest SHOW.</li>
+    <li>Emits each SAY sentence the moment it ends (<code>.</code> <code>!</code> <code>?</code>), so Piper can start while the model is still writing.</li>
+    <li>Holds back any “… on the screen” sentence until SHOW is complete; speaks it only if SHOW is long.</li>
+    <li>Text written before a tool call is dropped if nothing was spoken yet.</li>
+  </ul>
+
+  <h3>Cancelling (Stop, a new question, later barge-in)</h3>
+  <p>The answer is an asyncio task. Cancelling it closes the HTTP stream and cancels tool waits at the next <code>await</code>. The speaker’s <code>stop()</code> bumps a generation number (older sentences are dropped), empties both queues and kills the running <code>aplay</code>. The browser receives <code>stopped</code> then <code>final</code>.</p>
+</section>
+
+<section id="parts">
+  <span class="eyebrow">Inspection guide · 3 of 5</span>
+  <h2>Every moving part</h2>
+  <div class="scroll"><table>
+    <tr><th>Part</th><th>Runs as</th><th>State it keeps</th><th>If it breaks</th></tr>
+    <tr><td>Pilot server (<code>server.py</code>)</td><td>One Python process on the Pi, port 8301, started by hand</td><td>Selected collection; current turn; per-session history (last 4, in memory); last 300 turns for ratings</td><td>Page unreachable. History is lost on restart; the log file is not</td></tr>
+    <tr><td>Harness + model client</td><td>Inside the server process, one asyncio task per question</td><td>Nothing between questions except the HTTP connection</td><td>Spoken apology, error in the log</td></tr>
+    <tr><td>Search index (<code>docs.sqlite</code>)</td><td>A file per collection in <code>~/docqa-dev/data/&lt;name&gt;/</code></td><td>Tables: <code>files</code>, <code>chunks</code>, <code>chunks_fts</code>, <code>vectors</code>, <code>meta</code>, <code>images</code>, <code>tables</code> + one SQL table per sheet, <code>progress</code></td><td>Keyword search still works if vectors are missing or from another model (logged once)</td></tr>
+    <tr><td>Vector index in memory</td><td>numpy matrix per collection inside the server</td><td>Loaded on the first search; extended when new vectors appear (during captioning)</td><td>Falls back to keyword search</td></tr>
+    <tr><td>Embedding model</td><td><code>~/docqa-dev/models/potion-base-8M</code>, loaded once (~0.1 s)</td><td>None</td><td>Keyword search only, logged once</td></tr>
+    <tr><td>Speaker (<code>speak.py</code>)</td><td>Two threads in the server: Piper synthesis, <code>aplay</code> playback</td><td>Two queues, a generation number, a pending count</td><td>Runs silent if Piper or the voice file is missing; one failed sentence is skipped</td></tr>
+    <tr><td>Ingest job</td><td>A separate process (<code>python -m docqa.ingest</code>) started by the server; one at a time</td><td>Its own db folder, <code>ingest.log</code>, progress row</td><td>Error shown on the ingest card; other collections unaffected</td></tr>
+    <tr><td>Captioning</td><td>Inside the ingest process, 16 parallel calls</td><td>Image status: pending / done / skipped / failed</td><td>A failed image stays uncaptioned; questions can still send its page to the model</td></tr>
+    <tr><td>Cloud</td><td>OpenRouter: minimax (answers), haiku (fallback), gemini flash-lite (captions), web plugin</td><td>None</td><td>Retries, then the fallback model, then an apology</td></tr>
+    <tr><td>Browser page (<code>pilot.html</code>)</td><td>Mac browser via the SSH tunnel</td><td>The turns shown (lost on reload)</td><td>Reload; the server keeps working</td></tr>
+  </table></div>
+  <p>Not part of the running system yet: the microphone path (voice detection, Whisper, barge-in). The old ME3 files in the repo root (<code>pipecat_assistant.py</code>, <code>brain.py</code>, <code>ui_server.py</code>, …) are not used by the pilot; they will be reused or removed when spoken questions are built.</p>
+</section>
+
+<section id="checks">
+  <span class="eyebrow">Inspection guide · 4 of 5</span>
+  <h2>Health checks you can run</h2>
+  <p>On the Pi (<code>ssh abnunez@192.168.1.80</code>, then <code>cd ~/docqa-dev</code>; <code>py</code> = <code>~/docqa-bench/venv/bin/python</code>):</p>
+  <div class="scroll"><table>
+    <tr><th>Check</th><th>Command</th><th>Healthy result</th></tr>
+    <tr><td>Server alive</td><td><code>curl -s localhost:8301/api/dbs</code></td><td>JSON with your collections and <code>"speaking": true</code></td></tr>
+    <tr><td>Server log</td><td><code>tail -20 server.log</code></td><td>OpenRouter lines with <code>200 OK</code>; no tracebacks</td></tr>
+    <tr><td>One answer end to end</td><td><code>py -m docqa.ask --db data/demo/docs.sqlite "How heavy is the parcel?"</code></td><td>SAY, SHOW, tool steps and timings; 18.6 kg</td></tr>
+    <tr><td>Keyword vs hybrid</td><td>prefix the same command with <code>WATSON_SEARCH=bm25</code></td><td>Same or worse answer on reworded questions</td></tr>
+    <tr><td>What a collection holds</td><td><code>py -m docqa.type_report --db data/scale/docs.sqlite --ingest-log /dev/null --questions scale_questions.jsonl</code></td><td>Every file ok, none skipped or error; chunks and captions per type</td></tr>
+    <tr><td>Vectors present</td><td><code>py -c "import sqlite3; c=sqlite3.connect('data/demo/docs.sqlite'); print([c.execute('select count(*) from '+t).fetchone()[0] for t in ('chunks','vectors')])"</code></td><td>Equal counts</td></tr>
+    <tr><td>Captions finished</td><td><code>py -c "import sqlite3; print(sqlite3.connect('data/demo/docs.sqlite').execute('select status, count(*) from images group by status').fetchall())"</code></td><td>No <code>pending</code> or <code>failed</code></td></tr>
+    <tr><td>Speech</td><td><code>py -c "from docqa.speak import Speaker; import time; s=Speaker(); s.say('Testing one two.'); time.sleep(4)"</code></td><td>You hear it from the Pi speaker</td></tr>
+    <tr><td>Pilot log</td><td><code>tail -1 data/pilot_log.jsonl</code></td><td>Your last question with timings and cost</td></tr>
+    <tr><td>Heat</td><td><code>vcgencmd measure_temp; vcgencmd get_throttled</code></td><td>Below ~75 °C; <code>throttled=0x0</code></td></tr>
+  </table></div>
+  <p>On the Mac, the full measurement suite (needs the test databases): <code>python -m docqa.run_eval</code> on <code>eval/heldout/questions.jsonl</code>, then <code>python bench/judge.py</code> on its output.</p>
+</section>
+
+<section id="issues">
+  <span class="eyebrow">Inspection guide · 5 of 5</span>
+  <h2>Known issues found while inspecting</h2>
+  <div class="scroll"><table>
+    <tr><th>Issue</th><th>Effect</th><th>Fix</th></tr>
+    <tr><td>Server is started by hand</td><td>A Pi reboot takes the pilot down (happened on 2026-11-26)</td><td>systemd user service “watson-pilot” (waiting for your yes)</td></tr>
+    <tr><td>No login on port 8301</td><td>Anyone on the same network can ask questions and spend API credit</td><td>Bind to localhost only (the tunnel still works) — one flag</td></tr>
+    <tr><td>SQL tool: the harness stops waiting at 2 s but SQLite may run to 5 s in its thread</td><td>Wasted CPU on a runaway query; the answer is not blocked</td><td>Make the SQLite limit 2 s too</td></tr>
+    <tr><td>One question at a time for everyone</td><td>A second browser asking cancels the first person’s answer</td><td>Fine for a single-user demo; leave</td></tr>
+    <tr><td>History lives in server memory</td><td>Follow-up questions lose context after a restart</td><td>Acceptable for the demo; leave</td></tr>
+    <tr><td>Questions that need 3–4 model calls</td><td>~11 s for 30% of hard questions</td><td>Prompt and tool design (planned)</td></tr>
+    <tr><td>Microphone path not built</td><td>Questions must be typed</td><td>Spoken-question stage (on hold)</td></tr>
+    <tr><td>Old ME3 files in the repo root</td><td>Confusing when reading the repo</td><td>Archive or reuse during the voice stage</td></tr>
+  </table></div>
 </section>
 
 <section id="pilot">
