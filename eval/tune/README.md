@@ -34,8 +34,16 @@ CRB_DATA=~/crb-tune crb run --sample tune-validation --adapter http://127.0.0.1:
 CRB_DATA=~/crb-tune crb run --sample tune-train      --adapter http://127.0.0.1:8001
 ```
 
-Use `--smoke` for a 10-per-axis check. Answer axes call the judge, so each full validation run
-costs judge money, the same as an official run on 600 answer questions.
+Use `--smoke` for a 10-per-axis check. Answer axes call Watson's LLM and the judge, so the full
+samples are expensive (600 answer calls for validation). For the tuning loop use the small samples:
+
+| Sample | Retrieval (no LLM) | Gold + e2e answers | CRAG |
+|---|---|---|---|
+| `tune-validation-small` | 364 (all) | 30 | 60 |
+| `tune-train-small` | 1,202 (all) | 10 per domain (40) | 40 |
+
+Small samples give wide error bars (about +/-17 points at 30 answers), so use them to spot clear
+gains, and confirm a finished candidate on the full `tune-validation` once.
 
 ## Rules
 

@@ -41,6 +41,10 @@ VIDORE = {
 CRAG_PACK = "crag_tune"
 CRAG_VALIDATION = 400
 VIDORE_ANSWER_SAMPLE = 100  # answer axes on validation: same size as the benchmark sample
+# Small samples for the tuning loop: answer axes call the LLM and the judge, so they are cut;
+# retrieval (axis 1) uses no LLM and stays complete.
+SMALL = {"tune-validation-small": {"vidore": 30, "crag": 60},
+         "tune-train-small": {"vidore": 10, "crag": 40}}  # vidore: per pack
 
 
 def stratified(items: list[tuple[str, str]], n: int, seed: int = SEED) -> list[str]:
@@ -109,8 +113,17 @@ def write_samples(data: Path, drop: dict[str, list[str]]) -> None:
     vset = set(v)
     val["packs"][CRAG_PACK] = {"answer": v}
     train["packs"][CRAG_PACK] = {"answer": sorted(q["qid"] for q in qs if q["qid"] not in vset)}
+    qtype = {q["qid"]: q.get("qtype") or "unknown"
+             for pack in [*VIDORE, CRAG_PACK] for q in load_questions(data, pack)}
+    out = [("tune-train", train), ("tune-validation", val)]
+    for name, big in (("tune-train-small", train), ("tune-validation-small", val)):
+        small: dict = {"seed": SEED, "packs": {}}
+        for pack, e in big["packs"].items():
+            n = SMALL[name]["crag" if pack == CRAG_PACK else "vidore"]
+            small["packs"][pack] = dict(e, answer=stratified([(q, qtype[q]) for q in e["answer"]], n))
+        out.append((name, small))
     (data / "samples").mkdir(parents=True, exist_ok=True)
-    for name, obj in (("tune-train", train), ("tune-validation", val)):
+    for name, obj in out:
         (data / "samples" / f"{name}.json").write_text(json.dumps(obj, indent=1) + "\n")
         sizes = {p: {k: len(v) for k, v in e.items()} for p, e in obj["packs"].items()}
         print(f"{name}: {json.dumps(sizes)}")
