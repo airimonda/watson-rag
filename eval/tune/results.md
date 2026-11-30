@@ -88,6 +88,33 @@ C, and on CRAG against C; it matches the earlier held-out comparison noted in `d
 
 All three planned looks are used. Spend on judged runs so far: about $2.00 (5 runs).
 
+## Confirmation on the full tune-validation set (`20261130-205639`, tag `tuned-candidate-1`)
+
+Kept configuration, 100 pharmaceuticals answer questions, 400 CRAG questions, 364 retrieval.
+18 judge calls failed (HTTP 429 rate limits and HTTP 402: the OpenRouter account ran low on credit)
+and are left out, so end to end has 86 scored answers. No markup leaks; 8 of 1,249 model calls went
+to the fallback model.
+
+| Axis | All (n) | The 30 / 60 small-sample questions | The 70 / 340 unseen questions |
+|---|---|---|---|
+| nDCG@10 | 58.4 (364) | | |
+| Gold pages | 61.0 ± 7.7 (100) | 63.3 (30) | 60.0 (70) |
+| End to end | 54.6 ± 9.2 (86) | 51.9 (27) | 55.9 (59) |
+| CRAG truthfulness | 21.5 ± 7.0 (400) | 35.0 (60) | 19.1 (340) |
+
+Speed: first token p50 4.5 s, p90 10.5 s. Spend $0.67 Watson + $0.86 judges.
+
+**What the confirmation says.**
+
+*   Retrieval gain is real: nDCG@10 49.4 -> 58.4 on all 364 questions.
+*   Latency gain is real: first token p50 17.4 s -> 4.5 s.
+*   The answer-accuracy gains seen on the small sample did not hold. End to end on the full set
+    (54.6 ± 9.2) is level with the old small-sample baseline (56.7), and CRAG (21.5 ± 7.0) is
+    level with the 2026-11-28 benchmark run (20.5). The higher small-sample numbers were mostly
+    noise, as the CRAG swing in look 2 already suggested.
+*   There is no full-set run of the old configuration, so the accuracy comparison above is against
+    small-sample and benchmark numbers, not paired.
+
 ## Kept configuration after looks 1-3
 
 `WATSON_SEARCH=bm25 WATSON_PREFETCH_K=12`, model minimax-m3.1-flash (fallback claude-haiku-5.5),
