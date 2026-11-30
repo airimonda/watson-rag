@@ -243,3 +243,65 @@ steps. No judge is needed. All probes must pass after any change to prompts or m
     settings against the baseline.
 3.  One official benchmark run on 2026-12-04 with the frozen settings; 2026-12-05 is the buffer for
     `crb run --resume`.
+
+## Alternatives Considered
+
+### Alternative A: Automated search over every setting, judged by the LLM
+
+*   **Pros**: Finds combinations of prompt, model and search settings a person would not try; needs
+    no judgement about which changes are promising.
+*   **Cons**: Each judged check of 30 questions costs about $0.40 and has error bars of about
+    +/-16 points. With 8-10 candidates on the same 30 questions, the best one looks about 10 points
+    better from luck alone, and repeated looks use up the validation set.
+*   **Reason for Rejection**: Rejected by author: a $1-per-run budget buys about two judged checks,
+    so automatic search is limited to retrieval, which is free.
+
+### Alternative B: Tune retrieval first
+
+*   **Pros**: Free to measure, large question count, and plain BM25 already beat Watson's hybrid
+    search in run 1, so a gain is likely.
+*   **Cons**: In the tuning baseline only 3 of 13 whole-system misses were retrieval misses; 10 were
+    generation or integration misses.
+*   **Reason for Rejection**: Rejected by author as the main lever: retrieval is still swept
+    (section 5) because it is free, but judged effort goes first to answer completeness, page
+    images and refusal behaviour, and the priority is whole-system accuracy.
+
+### Alternative C: Search chunk sizes on the tuning data
+
+*   **Pros**: Chunk size is a known lever in document search.
+*   **Cons**: Tuning and benchmark packs store one page per file, so most pages fit in one chunk and
+    chunk size barely changes anything there. Demo-day PDF, DOCX and XLSX files go through a
+    different path (multi-page files, vision captions, tables).
+*   **Reason for Rejection**: Rejected by author: a chunk size picked on one-page files would not
+    carry over to unseen demo-day documents.
+
+### Alternative D: A cheap judge model for every comparison
+
+*   **Pros**: Cuts judge cost, the larger half of each run's spend, so more checks fit in $1.
+*   **Cons**: Its verdicts may disagree with the official judges (gpt-5.2 for ViDoRe; gpt-3.5 plus
+    llama-3.1-70b for CRAG), so a change it prefers may not help the official score.
+*   **Reason for Rejection**: Rejected by author as the deciding judge. Allowed only for screening,
+    after its agreement with the official judges is measured on about 60 cached verdicts.
+
+### Alternative E: Answer CRAG false premises with "invalid question"
+
+*   **Pros**: CRAG gives full credit for this phrase on false-premise questions, which score 0 in the
+    baseline.
+*   **Cons**: It teaches Watson a phrase tied to one benchmark; on demo day nobody expects it.
+*   **Reason for Rejection**: Rejected by author: Watson should say it does not know when nothing in
+    the documents answers the question.
+
+### Alternative F: Run the whole sweep on the Pi through crb
+
+*   **Pros**: One environment; latency and memory are measured on every trial.
+*   **Cons**: Each trial needs an adapter restart and a re-ingest of 5 packs (about 2 minutes), so
+    about 4 times fewer trials before 2026-12-03; crb also has no retrieval-only mode.
+*   **Reason for Rejection**: Rejected by author in favour of a Mac sweep with a separate Pi check
+    (section 7).
+
+### Alternative G: Mac sweep plus crb confirmation of the top 3 on the Pi
+
+*   **Pros**: Keeps most of the Mac's speed and checks each finalist on the real hardware.
+*   **Cons**: Two measurement paths that must agree; about 30 minutes more Pi time.
+*   **Reason for Rejection**: Rejected by author: one Pi check of the chosen setting (memory, p90
+    search time, p90 first spoken word) is enough, since search runs the same code on both machines.
