@@ -76,8 +76,8 @@ tuning validation set before one official benchmark run.
     question, Watson says it does not know, and failure messages are reported as "I don't know"
     instead of being scored as wrong answers.
 *   **G9. Latency is checked, not optimised.** p90 time to the first spoken word (the filler "Let me
-    check." counts) is measured on the Pi and reported. Accuracy wins when the two conflict; the
-    design target is about 5 s.
+    check." counts) is measured on the Pi. The design target is about 5 s; a change is blocked only
+    if p90 goes above a hard cap of 10 s. Below the cap, accuracy wins.
 
 ## Non-Goals
 
@@ -214,18 +214,28 @@ off-the-shelf reranker is tried, and only after it passes the Pi check (section 
     is not listed, so validation is looked at no more than planned (2-3 times beyond the baseline
     rerun).
 
-Planned judged changes, in order: complete SHOW (short spoken answer, full screen answer), page
-images for chart and infographic pages, the "is the evidence enough?" refusal rule, and one model
-swap to a vision-capable model at a fixed reasoning effort. If several cost less than $1 together,
-they may share one check, but then they are kept or dropped together.
+Planned judged changes are bundled into at most 3 looks at validation after the baseline rerun.
+The changes in one look are kept or dropped together:
+
+1.  **Look 1:** the best retrieval settings from the sweep + complete SHOW (short spoken answer,
+    full screen answer).
+2.  **Look 2:** page images for chart and infographic pages + the "is the evidence enough?" refusal
+    rule, on top of whatever look 1 kept.
+3.  **Look 3 (optional):** one model swap to a vision-capable model at a fixed reasoning effort, on
+    top of the kept settings. Skipped if looks 1-2 already put every validation score above the
+    benchmark medians, or if there is no time before 2026-12-03.
+
+Each look must fit in $1 on `tune-validation-small`.
 
 ### 7. Pi check
 
-`bench/pi_check.py` runs on the Pi with the candidate settings. It ingests one pack, runs 50 search
-calls and a 10-question crb smoke run, and reports: RAM available during the run (must stay at or
+`bench/pi_check.py` runs on the Pi with the candidate settings and the full demo process loaded: it
+starts `docqa.server --voice` (Whisper, Piper, UI) with the same settings file next to the adapter,
+then ingests one pack, runs 50 search calls and a 10-question crb smoke run, and reports: RAM
+available during the run (must stay at or
 above 1 GB with no swap use, read from `/proc/meminfo`), p90 search time, and p90 `first_audio_ms`
-from the trace. Accuracy wins over latency, so latency is reported, not a blocker; memory is a
-blocker.
+from the trace. Blockers: RAM below 1 GB, any swap use, or p90 first spoken word above 10 s.
+Between 5 s and 10 s the latency is reported, and accuracy wins.
 
 ### 8. Tool-choice probes
 
@@ -314,13 +324,16 @@ steps. No judge is needed. All probes must pass after any change to prompts or m
     env files; no new secret is added. The trace file stores a hash of the question text, not the
     text, and lives in the adapter's data folder, which is not committed.
 *   **Performance & Latency:** Memory is a blocker: at least 1 GB RAM available and no swap use on
-    the Pi during a smoke run with the candidate settings. Latency is reported at p90 for search time
-    and first spoken word; it does not block a change.
+    the Pi with the candidate settings. Latency is measured at p90 for search time and first spoken
+    word; a change is blocked only if p90 first spoken word goes above 10 s (target 5 s).
 *   **Cost:** At most $1 per judged check, enforced by `bench/tune_run.py`. Exempt: one full
     `tune-validation` confirmation and one official benchmark run.
 *   **Rollout & Rollback:** Defaults reproduce today's behaviour, so a missing settings file changes
     nothing. Each kept change is one commit that edits the settings file or one prompt file; rollback
-    is `git revert`. The frozen configuration is tagged `tuned-2026-12-03`.
+    is `git revert`. The frozen configuration is tagged `tuned-2026-12-03`. Before the first run, the
+Pi's `watson-pilot` service and any shell profile must drop `WATSON_LLM_MODEL`,
+`WATSON_REASONING_EFFORT`, `WATSON_EMBED_MODEL`, `WATSON_SEARCH` and `CRB_PAGE_IMAGES`, because a
+conflicting value stops Watson at startup.
 
 --------------------------------------------------------------------------------
 
@@ -530,8 +543,9 @@ baseline rerun, then sections 5-7, then 9. Paths are relative to the watson-rag 
 
 *   **Type / Scope**: Check plan.
 *   **Proposed Changes**:
-    *   Ordered list of planned checks: `baseline-rerun`, `retrieval-best`, `complete-show`,
-        `page-images`, `evidence-check`, `model-swap`, `confirm-full`.
+    *   Ordered list of planned checks: `baseline-rerun`, `look-1` (retrieval-best +
+        complete-show), `look-2` (page-images + evidence-check), `look-3` (model-swap, optional),
+        `confirm-full`. No other check names are accepted.
     *   Each check lists its sample, margin, the baseline check it compares against, and a spend
         limit.
     *   The spend limit is $1, except `confirm-full`, which is marked `exempt: true`.
@@ -541,12 +555,16 @@ baseline rerun, then sections 5-7, then 9. Paths are relative to the watson-rag 
 *   **Type / Scope**: Command-line tool, runs on the Pi.
 *   **Proposed Changes**:
     *   With the given settings, it:
+        *   stops the `watson-pilot` user service, then starts `docqa.server --data data --port 8301
+            --voice` with `WATSON_SETTINGS=<file>` so speech-to-text, text-to-speech and the UI
+            are loaded; it restarts the service when done;
         *   ingests `vidore_v3_pharmaceuticals`;
         *   runs 50 `store.search` calls;
         *   runs a 10-question crb smoke run on `tune-validation-small`;
         *   reads `/proc/meminfo` every second.
     *   It prints the lowest `MemAvailable`, swap used, p90 search ms and p90 `first_audio_ms`.
-    *   It exits non-zero if `MemAvailable` drops below 1 GB or any swap is used.
+    *   It exits non-zero if `MemAvailable` drops below 1 GB, any swap is used, or p90
+        `first_audio_ms` is above 10,000.
 
 #### 20. `eval/tool_probes/corpus/` (Create)
 
