@@ -51,8 +51,9 @@ from docqa import llm as llm_mod  # noqa: E402
 
 NAME = "watson-rag"
 # crb stores this in run.json, so every run records which answer style and search settings ran
-VERSION = "crb-1+%s+%s+k%d" % (harness.ANSWER_STYLE, (os.environ.get("WATSON_SEARCH") or "hybrid").lower(),
-                               harness.PREFETCH_K)
+VERSION = "crb-1+%s+%s+k%d%s" % (harness.ANSWER_STYLE, (os.environ.get("WATSON_SEARCH") or "hybrid").lower(),
+                                 harness.PREFETCH_K,
+                                 "+img" if os.environ.get("CRB_PAGE_IMAGES", "") not in ("", "0", "false") else "")
 DATA = Path(os.environ.get("CRB_WATSON_DATA", ROOT / "data" / "crb")).expanduser()
 PAGE_IMAGES = os.environ.get("CRB_PAGE_IMAGES", "") not in ("", "0", "false")
 TOOLS = [t for t in harness.TOOLS if t["function"]["name"] != "web"]   # no internet in crb
