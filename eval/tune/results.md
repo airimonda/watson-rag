@@ -69,8 +69,28 @@ changed (web mode has tools, so neither images nor the markup fix apply). With 3
 swings of 10-15 points happen by chance. Looks on `tune-validation-small` can only detect large
 effects; smaller ones need the full `tune-validation` set.
 
-## Kept configuration after looks 1-2
+## Look 3: model swap to claude-haiku-5.5 (run D, `20261130-203042`)
 
-`WATSON_SEARCH=bm25 WATSON_PREFETCH_K=12`, default answer style, no page images, plus the code fixes
+Settings: kept configuration + `WATSON_LLM_MODEL=anthropic/claude-haiku-5.5`,
+`WATSON_LLM_FALLBACK=minimax/minimax-m3.1-flash`, reasoning effort medium (unchanged). `proxy.jsonl`
+shows every call went to haiku; no errors, no markup leaks.
+
+| Run | nDCG@10 | Gold pages | End to end | CRAG truth. | First token p50 / p90 | Spend |
+|---|---|---|---|---|---|---|
+| `20261130-203042` (D) | 58.4 | 60.0 | 56.7 | 21.7 | 5.5 / 8.4 s | $0.15 + $0.22 |
+
+Paired, C -> D: gold pages -3.3 (2 / 3, P 0.25), end to end -6.7 (1 / 3, P 0.09), CRAG -21.7
+(4 / 11, P 0.02). Paired, A -> D: gold +0.0, end to end -6.7 (1 / 3), CRAG -6.7 (7 / 9).
+
+**Look 3 decision: drop the model swap.** Haiku is worse on whole-system accuracy against both A and
+C, and on CRAG against C; it matches the earlier held-out comparison noted in `docqa/llm.py`
+(haiku 46/60 vs minimax 50/60).
+
+All three planned looks are used. Spend on judged runs so far: about $2.00 (5 runs).
+
+## Kept configuration after looks 1-3
+
+`WATSON_SEARCH=bm25 WATSON_PREFETCH_K=12`, model minimax-m3.1-flash (fallback claude-haiku-5.5),
+default answer style, no page images, plus the code fixes
 (filler first, failure replies as "I don't know", strict index in the adapter, markup retry without
 tools).
