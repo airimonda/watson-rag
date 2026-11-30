@@ -121,3 +121,33 @@ Speed: first token p50 4.5 s, p90 10.5 s. Spend $0.67 Watson + $0.86 judges.
 default answer style, no page images, plus the code fixes
 (filler first, failure replies as "I don't know", strict index in the adapter, markup retry without
 tools).
+
+## Fix 1: chart reading at ingest (`20261130-235132`, branch `chart-vision`)
+
+Kept configuration + `CRB_CHART_VISION=1` (adapter version `crb-1+default+bm25+k12+chart`): pages with a line of
+3+ bare numbers, or a transcript under 250 characters, get their page image read by the vision model into a
+(chart) chunk; gold mode adds that reading to its pages. Full tune-validation. Ingest: 442 pharmaceuticals pages
+read, 0 errors, $0.34, 160 s (was 20 s). No judge failures this time (the base run had 18).
+
+| Axis | Base `20261130-205639` | Chart run | Paired change (wins / losses, P new ahead) |
+|---|---|---|---|
+| nDCG@10 | 58.4 | 58.3 | |
+| Gold pages | 61.0 | 56.0 | -5.0 (7 / 12, P 0.10) |
+| End to end | 54.7 | 48.8 | -5.8 (6 / 11, P 0.09) |
+| CRAG truthfulness | 21.5 | 23.2 | +1.8 (40 / 35, P 0.71) |
+
+First token p50 4.2 s, p90 10.5 s. Spend $1.01 Watson + $0.92 judges.
+
+By content type (paired questions, % correct base -> chart run):
+
+| Group | Gold pages | End to end |
+|---|---|---|
+| Chart / infographic / image | 58 -> 61 (46) | 49 -> 58 (39) |
+| Table | 83 -> 77 (15) | 86 -> 79 (14) |
+| Text | 87 -> 83 (39) | 85 -> 77 (33) |
+
+**Reading.** The gain lands where the fix aims: visual questions +9 end to end. The drop is on text and table
+questions, and mostly on questions the fix cannot touch: in gold mode, text questions whose gold pages have no
+chart reading fell 86 -> 81 (n 48) although their input differs only by one prompt line. Most losses are
+full -> partial credit on long answers. This looks like run-to-run noise of the size seen in looks 1-3, but one
+run cannot prove it. Decision pending.
