@@ -1,7 +1,10 @@
 # Watson tuning loop
 
 *   **Author:** Ailene Nunez
-*   **Status:** Draft
+*   **Status:** Proposed. EGM review concluded 2026-11-30 with findings open: see
+    `zoom_out_report.md`, `comprehension_report.md`, `critic_report.md`,
+    `intermediate_zoom_out_report.md` and `implementation_readiness_report.md` (4 implementation
+    Blockers not yet resolved).
 *   **Date:** 2026-11-30
 
 --------------------------------------------------------------------------------
