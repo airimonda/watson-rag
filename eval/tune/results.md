@@ -45,5 +45,32 @@ text became the answer. Share of gold-pages answers affected: 3/30 (old baseline
 (B), 12/200 (official run 2026-11-28). Every one is scored wrong.
 
 Fix (harness): without tools, a system note says no tools are available; the reply is held until it
-is checked, and a reply containing tool-call markup is discarded and asked again once. Not yet
-measured on the Pi.
+is checked, and a reply containing tool-call markup is discarded and asked again once. Measured in
+run C: 0 of 30 gold-pages answers leaked markup (before: 2-4 of 30).
+
+## Look 2: page images (run C, `20261130-193737`)
+
+Settings: A + `CRB_PAGE_IMAGES=1` (top 2 page images in end to end, first 2 gold pages in gold mode;
+minimax-m3.1-flash accepts images) + the markup fix. Adapter version `crb-1+default+bm25+k12+img`.
+
+| Run | nDCG@10 | Gold pages | End to end | CRAG truth. | First token p50 / p90 | Spend |
+|---|---|---|---|---|---|---|
+| `20261130-193737` (C) | 58.4 | 63.3 | 63.3 | 43.3 | 4.5 / 9.9 s | $0.15 + $0.24 |
+
+Paired, A -> C: gold pages +3.3 (1 / 0, P 0.64), end to end +0.0 (3 / 3, P 0.42), CRAG +15.0
+(10 / 3, P 0.94). End to end by content type (correct / n), A -> C: Chart 5/9 -> 4/9,
+Infographic 2/9 -> 3/9, Image 5/8 -> 6/8, Table 4/7 -> 4/7, Text 18/29 -> 18/29.
+
+**Look 2 decision: drop page images, keep the markup fix.** Images gave no whole-system gain and no
+clear gain on chart or infographic questions, and add about 0.4 s to the first token.
+
+**Noise warning.** CRAG truthfulness rose 15 points from A to C although nothing on the CRAG path
+changed (web mode has tools, so neither images nor the markup fix apply). With 30 and 60 questions,
+swings of 10-15 points happen by chance. Looks on `tune-validation-small` can only detect large
+effects; smaller ones need the full `tune-validation` set.
+
+## Kept configuration after looks 1-2
+
+`WATSON_SEARCH=bm25 WATSON_PREFETCH_K=12`, default answer style, no page images, plus the code fixes
+(filler first, failure replies as "I don't know", strict index in the adapter, markup retry without
+tools).
