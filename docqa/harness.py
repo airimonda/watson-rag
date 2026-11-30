@@ -35,6 +35,10 @@ IMAGE_HITS = 4            # only the top few hits may bring a picture along
 FILLER = "Let me check."
 REFUSAL_SENTENCE = "That is not in the documents."
 FAILURE_SENTENCES = ("Sorry, I could not get an answer just now.", "I could not work out an answer in time.")
+NO_TOOLS_NOTE = ("No tools are available for this question: do not call or write any tool calls. Answer only from "
+                 "the excerpts above, in the SAY / SHOW format.")
+# Tool calls some models (minimax) write as plain text when no tools are offered.
+TOOL_MARKUP = re.compile(r"\]<\]minimax\[>\[|</?tool_call>|</?invoke\b|<parameter name=", re.I)
 
 # How long SHOW may be. WATSON_ANSWER_STYLE picks one (read once at import; the default keeps
 # today's behaviour). "complete_show" keeps SAY short but makes SHOW give every part of the answer.
@@ -478,29 +482,46 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
         filler_sent = True
         timings.setdefault("first_audio_ms", ms())
         await _emit(on_event, {"type": "say", "text": FILLER, "filler": True})
+    else:      # the RULES mention tools; without this note some models write tool calls as text
+        messages.append({"role": "system", "content": NO_TOOLS_NOTE})
+    retried_markup = False
     try:
         while True:
             rounds += 1
             final = rounds >= round_limit or time.monotonic() - t0 > WALL_SECONDS
-            if final and rounds > 1:
+            if final and rounds > 1 and tools:
                 messages.append({"role": "system", "content": "Answer now with what you have, in the SAY / SHOW format. Do not call tools."})
             t_round = time.monotonic()
             done = None
+            held = []   # without tools the reply is held back until it is checked for tool-call markup
             async with llm_mod.aclosing(llm.stream(messages, tools=tools or None,
                                                 tool_choice=None if not tools else ("none" if final else "auto"))) as gen:
                 async for item in gen:
                     if item["type"] == "text":
                         if "first_token_ms" not in timings:
                             timings["first_token_ms"] = ms()
-                        await push(parser.feed(item["delta"]))
+                        if tools:
+                            await push(parser.feed(item["delta"]))
+                        else:
+                            held.append(item["delta"])
                     else:
                         done = item
-            await push(parser.finish() if not (done["tool_calls"] and not final) else [])
             state["cost"] += done.get("cost") or 0.0
             timings["rounds_ms"].append(round((time.monotonic() - t_round) * 1000))
             if done.get("first_token_s") is not None:  # model wait (send -> first token) of this round
                 timings["first_token_rounds_ms"].append(round(done["first_token_s"] * 1000))
             timings["models"].append(done.get("model"))
+            if not tools:
+                if TOOL_MARKUP.search("".join(held)) and not retried_markup:
+                    retried_markup = True   # one retry: the model wrote a tool call as text
+                    timings["markup_retries"] = 1
+                    messages.append({"role": "system", "content": NO_TOOLS_NOTE + " Your last reply was a tool "
+                                     "call written as text; it was discarded. Reply only in the SAY / SHOW format."})
+                    rounds -= 1
+                    continue
+                for delta in held:
+                    await push(parser.feed(TOOL_MARKUP.sub("", delta)))
+            await push(parser.finish() if not (done["tool_calls"] and not final) else [])
             calls = done["tool_calls"]
             if not calls or final:
                 break

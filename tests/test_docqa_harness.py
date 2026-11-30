@@ -167,6 +167,24 @@ def test_parser_without_labels_and_variants():
 
 # ---------------------------------------------------------------- the loop
 
+async def t_no_tools_markup_retry(tmp):
+    """Without tools, a reply that is a tool call written as text is discarded and asked again once."""
+    db = make_db(tmp)
+    leak = "I'll look it up.]<]minimax[>[<tool_call> <invoke name=\"search_docs\"> ]<]minimax[>["
+    fake = FakeLLM([[leak], ["SAY: There are 18 trucks.\nSHOW:\n18 reefer trucks [fleet.json summary]"]])
+    events, done = await run(db, "How many reefer trucks?", fake, tools=[])
+    assert len(fake.calls) == 2, len(fake.calls)
+    assert any(m["content"] == harness.NO_TOOLS_NOTE for m in fake.calls[0][0] if m["role"] == "system")
+    assert done["say"] == "There are 18 trucks." and "minimax" not in done["show"], done
+    assert not any("minimax" in (e.get("text") or e.get("delta") or "") for e in events)
+    assert not any(e.get("filler") for e in events), "no filler without tools"
+    assert done["timings"]["markup_retries"] == 1
+    # a clean reply is not retried
+    fake = FakeLLM([["SAY: Fine.\nSHOW:\nfine"]])
+    events, done = await run(db, "q", fake, tools=[])
+    assert len(fake.calls) == 1 and done["say"] == "Fine." and "markup_retries" not in done["timings"]
+
+
 async def t_basic(tmp):
     db = make_db(tmp)
     fake = FakeLLM([["SAY: The fleet has 18 reefer trucks. ", "Details are on the screen.\n", "SHOW:\n",
@@ -550,7 +568,7 @@ def without_tmp(fn):
 
 TESTS = [test_scoring_rules, test_parser_labeled_and_split_everywhere, test_parser_emits_sentence_as_soon_as_it_ends,
          test_parser_without_labels_and_variants, test_screen_pointer_only_for_long_show]
-TESTS += [with_tmp(f) for f in (t_basic, t_say_streams_before_show_finishes, t_tools_parallel_and_filler_once,
+TESTS += [with_tmp(f) for f in (t_basic, t_no_tools_markup_retry, t_say_streams_before_show_finishes, t_tools_parallel_and_filler_once,
                                 t_round_cap, t_reasoning_effort, t_wall_clock_cap, t_tool_timeout_and_errors, t_result_truncated,
                                 t_cancel_mid_stream, t_cancel_during_tools, t_llm_error_gives_spoken_fallback,
                                 t_images, t_history_keeps_last_four)]

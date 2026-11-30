@@ -1,0 +1,49 @@
+# Tuning log
+
+All runs: `crb run --sample tune-validation-small` on the Pi 4 (30 gold-pages, 30 end-to-end,
+60 CRAG answer questions; retrieval on all 364 pharmaceuticals questions). Run folders are in
+`~/crb-runs/202521746-tune/`. Paired numbers come from `bench/compare_runs.py BASE NEW`
+(wins and losses are questions that changed verdict; P = share of 10,000 paired bootstrap
+resamples with the new run ahead).
+
+## Free retrieval sweep (Mac, 2026-11-30)
+
+`bench/sweep_retrieval.py`, results in `eval/tune/sweeps/retrieval_20261130-1847.csv` and
+`eval/tune/candidates/retrieval_winner.json`.
+
+*   Winner: BM25 only (`WATSON_SEARCH=bm25`, `vec_weight` 0) with `prefetch_k` 12
+    (`WATSON_PREFETCH_K=12`). Embedders (potion-base-8M, potion-base-32M, potion-retrieval-32M)
+    lowered gold-in-context on these packs.
+*   Pharmaceuticals (looked at twice: defaults and winner): nDCG@10 49.44 -> 58.35, gold in context
+    0.827 -> 0.907. Better on all 4 training packs.
+*   Adopted as the new baseline without a judged look (review finding M5).
+
+## Judged runs
+
+| Run | What changed | nDCG@10 | Gold pages | End to end | CRAG truth. | First token p50 / p90 | Spend (Watson + judges) |
+|---|---|---|---|---|---|---|---|
+| `20261129-160657` | old baseline (hybrid, k 8) | 49.4 | 73.3 | 56.7 | 28.3 | 17.4 / 32.6 s | $0.17 + $0.25 |
+| `20261130-185126` (A) | BM25, k 12, filler first, failure replies -> "I don't know" | 58.4 | 60.0 | 63.3 | 28.3 | 4.1 / 9.5 s | $0.14 + $0.25 |
+| `20261130-190741` (B) | A + complete SHOW (`WATSON_ANSWER_STYLE=complete_show`) | 58.4 | 50.0 | 53.3 | 40.0 | 4.0 / 9.5 s | $0.14 + $0.24 |
+
+Paired, old baseline -> A: gold pages -13.3 (1 win, 5 losses, P 0.02), end to end +6.7 (4 / 2,
+P 0.73), CRAG +0.0 (5 / 5). Run A had 5 judge calls fail with HTTP 429; those answers are left out.
+
+Paired, A -> B (look 1, complete SHOW): gold pages -10.0 (2 / 5, P 0.09), end to end -10.0 (1 / 4,
+P 0.05), CRAG +11.7 (8 / 2, P 0.94).
+
+**Look 1 decision: drop complete SHOW.** Whole-system accuracy, the first priority, fell by 10 points
+with 4 losses against 1 win. It raised CRAG truthfulness, which is already above the benchmark
+median.
+
+## Bug found: tool calls written as text when no tools are offered
+
+The gold-pages drop from the old baseline to A could not come from the search change (gold mode is
+handed the pages). Reading the changed answers showed that in gold mode, where Watson offers no
+tools, minimax sometimes writes a tool call as plain text (`]<]minimax[>[<tool_call> ...`), and that
+text became the answer. Share of gold-pages answers affected: 3/30 (old baseline), 2/30 (A), 4/30
+(B), 12/200 (official run 2026-11-28). Every one is scored wrong.
+
+Fix (harness): without tools, a system note says no tools are available; the reply is held until it
+is checked, and a reply containing tool-call markup is discarded and asked again once. Not yet
+measured on the Pi.
