@@ -148,15 +148,33 @@ Decided by the author:
 * Publishing will happen without a confirmation step (risk noted for that design: private documents
   can become public).
 
-Still open, to settle before `/egm-draft`:
+Decided on 2026-11-30:
 
-1. Primary metric and guard metrics, and the rule that combines them (for example: end-to-end
-   accuracy up; CRAG truthfulness and tool probes must not drop).
-2. What counts as a win: minimum paired margin, and how many looks at validation are allowed.
-3. Do the full `tune-validation` confirmation (about $2) and the official run (about $2.7) sit
-   outside the $1-per-run rule?
-4. Memory ceiling on the Pi and the latency percentile (p50 or p90) for the pass/fail check.
-5. The "invalid question" false-premise reply: allowed or not?
+* **Target:** above the published median on every benchmark test (retrieval HR/CS, gold pages
+  HR/CS, end to end HR/CS, CRAG truthfulness). Gaps from run 1: retrieval CS -14.4, HR -7.0; gold
+  pages CS -11.0, HR -18.1; end to end CS -10.8, HR -9.5; CRAG already above (+34.4).
+* **Win rule:** a minimum paired margin fixed before each check, on the same question ids;
+  2-3 planned looks at validation in total.
+* **Budget:** the full `tune-validation` confirmation (about $2) and the official run (about $2.7)
+  sit outside the $1-per-run rule.
+* **Pi limits:** at least 1 GB RAM free with no swap, measured on the full demo process; latency
+  checked at p90.
+* **Not-answerable questions:** Watson says "I don't know" when nothing in the files (or, for CRAG,
+  the given pages) answers the question. No CRAG-specific "invalid question" phrase.
+
+Feasibility risks of the target (reviewer stress test):
+
+* Gold-pages medians come from 4 frontier systems reading page images. Closing 18 points on HR
+  likely needs a stronger model and page images, which raises cost per run and latency.
+* Retrieval medians come from 22 retrievers, mostly large visual embedders that cannot run on a
+  Pi 4. Plain BM25 beat Watson's hybrid search in run 1 (CS 63 / HR 49), so fixing the hybrid is
+  free, but CS 70.9 is far.
+* The official sample's error bars are +/-6 to 8 points, so a real gain can still land below a
+  median by chance.
+
+* **Priority if all seven cannot be reached by 2026-12-05:** whole-system (end to end) HR and CS
+  first, because that is what demo day sees. Retrieval and gold-pages work counts as far as it
+  raises end-to-end accuracy. CRAG truthfulness must stay above its median.
 
 Proposed order:
 
