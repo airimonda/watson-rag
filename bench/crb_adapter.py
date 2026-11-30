@@ -7,8 +7,8 @@ ingest, hybrid search and agent loop. Nothing here is tuned to the benchmark que
     cd ~/watson-rag && .venv/bin/python bench/crb_adapter.py --port 8000
 
     GET  /health    {"ok": true, "name": "watson-rag", "version": ...}
-    POST /ingest    docqa.ingest.run over the pack's <page_id>.md files (no vision: the pack's
-                    markdown already holds the page text) -> data/crb/<collection>/docs.sqlite
+    POST /ingest    docqa.ingest.run over the pack's <page_id>.md files; chart-like pages also get
+                    their .png read by the vision model -> data/crb/<collection>/docs.sqlite
     POST /retrieve  docqa.store.search (BM25 + Model2Vec, RRF), one chunk per page -> page ids
     POST /answer    e2e:  harness.answer on the collection db (tools: search_docs, sql)
                     gold: harness.answer with the given pages as the excerpts, no tools
@@ -26,6 +26,9 @@ Environment
                           set to https://openrouter.ai/api/v1 to bypass it
     CRB_WATSON_DATA       where the collection dbs go, default data/crb
     CRB_PAGE_IMAGES=1     also attach the top 2 page images (needs a vision-capable model)
+    CRB_CHART_VISION=0    turn off the ingest-time chart reading (default on): chart-like pages
+                          (lines of bare numbers) and near-empty pages get their .png read by the
+                          vision model into a (chart) chunk; gold mode adds that reading to its page
     WATSON_LLM_MODEL, WATSON_REASONING_EFFORT, OPENROUTER_API_KEY as for Watson itself
 """
 from __future__ import annotations
@@ -46,14 +49,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from docqa import harness, ingest, store  # noqa: E402
+from docqa import harness, ingest, store, vision  # noqa: E402
 from docqa import llm as llm_mod  # noqa: E402
 
 NAME = "watson-rag"
+CHART_VISION = os.environ.get("CRB_CHART_VISION", "1") not in ("", "0", "false")
 # crb stores this in run.json, so every run records which answer style and search settings ran
 VERSION = "crb-1+%s+%s+k%d%s" % (harness.ANSWER_STYLE, (os.environ.get("WATSON_SEARCH") or "hybrid").lower(),
                                  harness.PREFETCH_K,
-                                 "+img" if os.environ.get("CRB_PAGE_IMAGES", "") not in ("", "0", "false") else "")
+                                 ("+img" if os.environ.get("CRB_PAGE_IMAGES", "") not in ("", "0", "false") else "")
+                                 + ("+chart" if CHART_VISION else ""))
 DATA = Path(os.environ.get("CRB_WATSON_DATA", ROOT / "data" / "crb")).expanduser()
 PAGE_IMAGES = os.environ.get("CRB_PAGE_IMAGES", "") not in ("", "0", "false")
 TOOLS = [t for t in harness.TOOLS if t["function"]["name"] != "web"]   # no internet in crb
@@ -85,6 +90,7 @@ ANSWER_TIMEOUT = 110          # crb gives up at 120 s
 def use_proxy(base: str) -> None:
     """Send every Watson model call through `base` (an OpenAI-compatible /v1 root)."""
     llm_mod.URL = base.rstrip("/") + "/chat/completions"
+    vision.URL = llm_mod.URL   # ingest-time chart reading is counted too
 
 
 # ------------------------------------------------------------------ one event loop for Watson
@@ -117,15 +123,18 @@ def page_id(file_name: str) -> str:
     return m.group(1) if m else file_name.split(" ")[0]
 
 
-def build_db(src_files: list[Path], db: Path) -> dict:
-    """Run Watson's ingest over exactly these files (linked into a temp folder), no vision."""
+def build_db(src_files: list[Path], db: Path, vision: bool = False) -> dict:
+    """Run Watson's ingest over exactly these files (linked into a temp folder).
+
+    With vision, chart-like pages whose .md has a .png beside it get a (chart) chunk: the links
+    point at the pack's real files, so ingest finds the page image next to the original."""
     db.parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(dir=db.parent, prefix=".src_"))
     try:
         for f in src_files:
             os.symlink(f.resolve(), tmp / f.name)
         with open(os.devnull, "w") as quiet:
-            return ingest.run(str(tmp), str(db), vision=False, out=quiet)
+            return ingest.run(str(tmp), str(db), vision=vision, out=quiet)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -168,8 +177,23 @@ def do_ingest(collection: str, directory: Path) -> int:
     if not pages:
         raise ValueError(f"no .md pages found in {directory}")
     with LOCK:
-        build_db(pages, db_of(collection))
+        build_db(pages, db_of(collection), vision=CHART_VISION)
     return len(pages)
+
+
+def chart_readings(collection: str, page_ids: list) -> dict:
+    """page id -> Watson's ingest-time chart reading of that page, for the pages that have one."""
+    db = db_of(collection)
+    if not (CHART_VISION and collection and db.exists()):
+        return {}
+    want = {f"{p}.md" for p in page_ids if p}
+    conn = store.connect_ro(str(db))
+    try:
+        rows = conn.execute("SELECT f.name, c.text FROM chunks c JOIN files f ON f.id=c.file_id "
+                            "WHERE c.kind='chart'").fetchall()
+    finally:
+        conn.close()
+    return {page_id(name): text for name, text in rows if name in want}
 
 
 def do_retrieve(collection: str, question: str, k: int) -> list[str]:
@@ -203,9 +227,15 @@ def answer_stream(req: dict, out: "queue.Queue"):
         db = None
         ctx = req.get("context") or []
         kwargs["tools"] = []
-        kwargs["hits"] = [{"chunk_id": i, "file": f"{c.get('page_id')}.md", "loc": "", "kind": "text",
-                           "text": c.get("markdown") or "", "score": 1.0, "image_path": None}
-                          for i, c in enumerate(ctx)]
+        charts = chart_readings(req.get("collection", ""), [c.get("page_id") for c in ctx])
+        hits = []
+        for c in ctx:
+            hits.append({"chunk_id": len(hits), "file": f"{c.get('page_id')}.md", "loc": "", "kind": "text",
+                         "text": c.get("markdown") or "", "score": 1.0, "image_path": None})
+            if c.get("page_id") in charts:    # Watson's own reading of this page's charts
+                hits.append({"chunk_id": len(hits), "file": f"{c.get('page_id')}.md", "loc": "", "kind": "chart",
+                             "text": charts[c["page_id"]], "score": 1.0, "image_path": None})
+        kwargs["hits"] = hits
         kwargs["images"] = ([(f"{c.get('page_id')}.md", c["image_path"]) for c in ctx[:2]
                              if c.get("image_path") and os.path.exists(c["image_path"])]
                             if PAGE_IMAGES else [])

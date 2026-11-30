@@ -116,6 +116,9 @@ reading excerpts; table excerpts may show only some of the rows.
 the final reply in the format above.
 - Excerpts marked (math) are LaTeX transcriptions of a page's equations, with equation numbers and what each symbol \
 stands for. Take formulas, equation numbers and symbol meanings from them; do not rewrite or re-derive a formula.
+- Excerpts marked (chart) are a reading of a page's charts and tables, with each value matched to its bar, year \
+or series. The same page's text excerpt may list those numbers as loose runs in the wrong order: take chart values \
+from the (chart) excerpt, never by pairing loose numbers with labels yourself.
 - Pictures (charts, scans, diagrams, labels) may be attached to the question; read values from them carefully and \
 cite the file in SHOW.
 """.replace("@@ANSWER_STYLE@@", ANSWER_STYLES[ANSWER_STYLE])
