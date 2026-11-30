@@ -50,7 +50,8 @@ def test_non_answers_become_idk():
 
 def test_strict_index_in_adapter():
     assert store.STRICT is True
-    assert crb_adapter.VERSION == "crb-1+default"
+    assert crb_adapter.VERSION == "crb-1+default+%s+k%d" % (
+        (os.environ.get("WATSON_SEARCH") or "hybrid").lower(), harness.PREFETCH_K), crb_adapter.VERSION
     print("ok adapter runs search in strict mode and reports the answer style")
 
 

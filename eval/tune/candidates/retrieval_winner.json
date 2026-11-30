@@ -1,0 +1,189 @@
+{
+  "winner": {
+    "embed_model": "minishlab/potion-base-8M",
+    "vec_weight": 0,
+    "rrf_k": 60,
+    "pool": 50,
+    "vec_pool": 20,
+    "prefetch_k": 12,
+    "per_file": 3
+  },
+  "winner_train": {
+    "vidore_v3_energy": {
+      "n": 308,
+      "ndcg10": 21.509,
+      "gold_in_context": 0.4545
+    },
+    "vidore_v3_finance_en": {
+      "n": 309,
+      "ndcg10": 50.0482,
+      "gold_in_context": 0.8479
+    },
+    "vidore_v3_industrial": {
+      "n": 283,
+      "ndcg10": 44.9699,
+      "gold_in_context": 0.788
+    },
+    "vidore_v3_physics": {
+      "n": 302,
+      "ndcg10": 21.5523,
+      "gold_in_context": 0.543
+    }
+  },
+  "winner_validation": {
+    "vidore_v3_pharmaceuticals": {
+      "n": 364,
+      "ndcg10": 58.3534,
+      "gold_in_context": 0.9066
+    }
+  },
+  "defaults": {
+    "embed_model": "minishlab/potion-base-8M",
+    "vec_weight": 1.0,
+    "rrf_k": 60,
+    "pool": 50,
+    "vec_pool": 20,
+    "prefetch_k": 8,
+    "per_file": 3
+  },
+  "defaults_train": {
+    "vidore_v3_energy": {
+      "n": 308,
+      "ndcg10": 14.4314,
+      "gold_in_context": 0.3279
+    },
+    "vidore_v3_finance_en": {
+      "n": 309,
+      "ndcg10": 44.0536,
+      "gold_in_context": 0.8058
+    },
+    "vidore_v3_industrial": {
+      "n": 283,
+      "ndcg10": 38.058,
+      "gold_in_context": 0.6749
+    },
+    "vidore_v3_physics": {
+      "n": 302,
+      "ndcg10": 18.4943,
+      "gold_in_context": 0.4503
+    }
+  },
+  "defaults_validation": {
+    "vidore_v3_pharmaceuticals": {
+      "n": 364,
+      "ndcg10": 49.4402,
+      "gold_in_context": 0.8269
+    }
+  },
+  "rule": {
+    "min_gain": 0.01,
+    "max_ndcg_drop": 0.5,
+    "min_packs_ok": 3
+  },
+  "per_embedder_winners": [
+    {
+      "settings": {
+        "embed_model": "minishlab/potion-base-8M",
+        "vec_weight": 0,
+        "rrf_k": 60,
+        "pool": 50,
+        "vec_pool": 20,
+        "prefetch_k": 12,
+        "per_file": 3
+      },
+      "train": {
+        "vidore_v3_energy": {
+          "n": 308,
+          "ndcg10": 21.509,
+          "gold_in_context": 0.4545
+        },
+        "vidore_v3_finance_en": {
+          "n": 309,
+          "ndcg10": 50.0482,
+          "gold_in_context": 0.8479
+        },
+        "vidore_v3_industrial": {
+          "n": 283,
+          "ndcg10": 44.9699,
+          "gold_in_context": 0.788
+        },
+        "vidore_v3_physics": {
+          "n": 302,
+          "ndcg10": 21.5523,
+          "gold_in_context": 0.543
+        }
+      }
+    },
+    {
+      "settings": {
+        "embed_model": "minishlab/potion-base-32M",
+        "vec_weight": 0,
+        "rrf_k": 60,
+        "pool": 50,
+        "vec_pool": 20,
+        "prefetch_k": 12,
+        "per_file": 3
+      },
+      "train": {
+        "vidore_v3_energy": {
+          "n": 308,
+          "ndcg10": 21.509,
+          "gold_in_context": 0.4545
+        },
+        "vidore_v3_finance_en": {
+          "n": 309,
+          "ndcg10": 50.0482,
+          "gold_in_context": 0.8479
+        },
+        "vidore_v3_industrial": {
+          "n": 283,
+          "ndcg10": 44.9699,
+          "gold_in_context": 0.788
+        },
+        "vidore_v3_physics": {
+          "n": 302,
+          "ndcg10": 21.5523,
+          "gold_in_context": 0.543
+        }
+      }
+    },
+    {
+      "settings": {
+        "embed_model": "minishlab/potion-retrieval-32M",
+        "vec_weight": 1.0,
+        "rrf_k": 60,
+        "pool": 50,
+        "vec_pool": 20,
+        "prefetch_k": 12,
+        "per_file": 3
+      },
+      "train": {
+        "vidore_v3_energy": {
+          "n": 308,
+          "ndcg10": 17.4089,
+          "gold_in_context": 0.4253
+        },
+        "vidore_v3_finance_en": {
+          "n": 309,
+          "ndcg10": 46.6773,
+          "gold_in_context": 0.8544
+        },
+        "vidore_v3_industrial": {
+          "n": 283,
+          "ndcg10": 39.4144,
+          "gold_in_context": 0.7527
+        },
+        "vidore_v3_physics": {
+          "n": 302,
+          "ndcg10": 20.5192,
+          "gold_in_context": 0.5728
+        }
+      }
+    }
+  ],
+  "embedders_failed": [],
+  "packs_limit": null,
+  "self_check_ndcg10": 49.44,
+  "runtime_s": 137.3,
+  "csv": "/Users/ailenemondares/Code/watson-rag/.claude/worktrees/crb-finetune-split/eval/tune/sweeps/retrieval_20261130-1847.csv"
+}

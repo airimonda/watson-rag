@@ -25,7 +25,7 @@ from docqa import llm as llm_mod
 from docqa import store
 
 MAX_ROUNDS = 4            # model calls in one answer; the last one has the tools switched off
-PREFETCH_K = 8            # chunks found with the question itself and put in the first prompt
+PREFETCH_K = int(os.environ.get("WATSON_PREFETCH_K", "8"))  # chunks found with the question itself, put in the first prompt
 WALL_SECONDS = 30         # after this the next model call must answer with what it has
 TOOL_TIMEOUT = {"search_docs": 2.0, "sql": 2.0, "web": 15.0}
 RESULT_CHARS = 6000       # about 1,500 tokens per tool result

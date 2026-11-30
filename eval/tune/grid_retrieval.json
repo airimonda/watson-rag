@@ -1,0 +1,25 @@
+{
+  "train_packs": ["vidore_v3_energy", "vidore_v3_finance_en", "vidore_v3_industrial", "vidore_v3_physics"],
+  "validation_pack": "vidore_v3_pharmaceuticals",
+  "defaults": {
+    "embed_model": "minishlab/potion-base-8M",
+    "vec_weight": 1.0,
+    "rrf_k": 60,
+    "pool": 50,
+    "vec_pool": 20,
+    "prefetch_k": 8,
+    "per_file": 3
+  },
+  "embed_models": ["minishlab/potion-base-8M", "minishlab/potion-base-32M", "minishlab/potion-retrieval-32M"],
+  "sweep_order": ["vec_weight", "rrf_k", "pool", "vec_pool", "prefetch_k", "per_file"],
+  "values": {
+    "vec_weight": [0, 0.5, 1.0, 1.5],
+    "rrf_k": [20, 60],
+    "pool": [50, 100],
+    "vec_pool": [20, 50],
+    "prefetch_k": [6, 8, 12],
+    "per_file": [2, 3]
+  },
+  "min_gain": 0.01,
+  "max_ndcg_drop": 0.5
+}
