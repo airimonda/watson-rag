@@ -33,6 +33,21 @@ HISTORY_TURNS = 4
 MAX_IMAGES = 2
 IMAGE_HITS = 4            # only the top few hits may bring a picture along
 FILLER = "Let me check."
+REFUSAL_SENTENCE = "That is not in the documents."
+FAILURE_SENTENCES = ("Sorry, I could not get an answer just now.", "I could not work out an answer in time.")
+
+# How long SHOW may be. WATSON_ANSWER_STYLE picks one (read once at import; the default keeps
+# today's behaviour). "complete_show" keeps SAY short but makes SHOW give every part of the answer.
+ANSWER_STYLES = {
+    "default": "- Keep SHOW short: the answer, the evidence that supports it, and nothing else.",
+    "complete_show": (
+        "- SHOW gives the complete answer: every item of a list, every part of a multi-part question and every "
+        "figure asked for, each with its citation. Keep SAY short, never SHOW: do not leave out a part of the "
+        "answer to save space, and add nothing the question did not ask for."),
+}
+ANSWER_STYLE = os.environ.get("WATSON_ANSWER_STYLE", "default").strip() or "default"
+if ANSWER_STYLE not in ANSWER_STYLES:
+    raise ValueError("WATSON_ANSWER_STYLE=%r is not one of %s" % (ANSWER_STYLE, ", ".join(ANSWER_STYLES)))
 
 TOOLS = [
     {"type": "function", "function": {
@@ -86,7 +101,7 @@ the documents, then look up its province on the web). Facts from the web must be
 - Never use the web to look up the user's own company, people, prices, contacts or plans: if those are not in the \
 documents, they are not available. Then reply with SAY: "That is not in the documents." and a one-line SHOW saying \
 what you looked for. Never guess or fill in from outside knowledge.
-- Keep SHOW short: the answer, the evidence that supports it, and nothing else.
+@@ANSWER_STYLE@@
 - Copy numbers exactly as written in the sources. Quote units. Do not round.
 - When documents conflict (for example a draft and a final version), use the final or newest one and say which.
 - For anything about rows of a table (counts, totals, highest, lowest, a person's row) use the sql tool instead of \
@@ -99,7 +114,7 @@ the final reply in the format above.
 stands for. Take formulas, equation numbers and symbol meanings from them; do not rewrite or re-derive a formula.
 - Pictures (charts, scans, diagrams, labels) may be attached to the question; read values from them carefully and \
 cite the file in SHOW.
-"""
+""".replace("@@ANSWER_STYLE@@", ANSWER_STYLES[ANSWER_STYLE])
 
 
 # ---------------------------------------------------------------- reply parser
@@ -459,6 +474,10 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
     round_limit = MAX_ROUNDS if tools else 1
     timings["max_rounds"], timings["prefetch_k"] = round_limit, PREFETCH_K
     timings["first_token_rounds_ms"], timings["models"] = [], []
+    if tools:  # speak the filler at once, so the user hears something before the first model call
+        filler_sent = True
+        timings.setdefault("first_audio_ms", ms())
+        await _emit(on_event, {"type": "say", "text": FILLER, "filler": True})
     try:
         while True:
             rounds += 1
@@ -485,11 +504,7 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
             calls = done["tool_calls"]
             if not calls or final:
                 break
-            # the model wants tools: say a short filler once, then run the whole round in parallel
-            if not filler_sent:
-                filler_sent = True
-                timings.setdefault("first_audio_ms", ms())
-                await _emit(on_event, {"type": "say", "text": FILLER, "filler": True})
+            # the model wants tools: run the whole round in parallel
             messages.append({
                 "role": "assistant",
                 "content": done["text"] or None,
@@ -505,12 +520,12 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
     except llm_mod.LLMError as e:
         state["error"] = str(e)
         if not parser.say_parts:
-            await push([("say", "Sorry, I could not get an answer just now.")])
-            parser.say_parts.append("Sorry, I could not get an answer just now.")
+            await push([("say", FAILURE_SENTENCES[0])])
+            parser.say_parts.append(FAILURE_SENTENCES[0])
     # 4. wrap up
     if not parser.say_parts:  # e.g. the model kept asking for tools after they were switched off
-        await push([("say", "I could not work out an answer in time.")])
-        parser.say_parts.append("I could not work out an answer in time.")
+        await push([("say", FAILURE_SENTENCES[1])])
+        parser.say_parts.append(FAILURE_SENTENCES[1])
     say, show = parser.say, parser.show
     if say and not show:  # the model gave no SHOW part: the screen shows the spoken answer
         show = say

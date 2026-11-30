@@ -172,8 +172,12 @@ async def t_basic(tmp):
     fake = FakeLLM([["SAY: The fleet has 18 reefer trucks. ", "Details are on the screen.\n", "SHOW:\n",
                      "18 reefer trucks [fleet.json summary]\n", "See https://example.org/x."]])
     events, done = await run(db, "How many reefer trucks?", fake, history=[{"question": "hi", "say": "hello"}])
-    assert kinds(events) == ["say", "show", "show", "done"], kinds(events)
-    assert [e["text"] for e in events if e["type"] == "say"] == ["The fleet has 18 reefer trucks."]
+    # the filler is spoken first, before the model call; then the answer
+    assert kinds(events) == ["say", "say", "show", "show", "done"], kinds(events)
+    assert events[0].get("filler") and events[0]["text"] == "Let me check."
+    assert [e["text"] for e in events if e["type"] == "say" and not e.get("filler")] == \
+        ["The fleet has 18 reefer trucks."]
+    assert done["timings"]["first_audio_ms"] <= done["timings"]["first_say_ms"]
     assert "".join(e["delta"] for e in events if e["type"] == "show") == done["show"]
     assert done["say"].startswith("The fleet has 18") and done["rounds"] == 1 and not done["used_web"]
     assert done["citations"] == ["fleet.json summary", "https://example.org/x"], done["citations"]

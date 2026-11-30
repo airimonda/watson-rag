@@ -20,6 +20,19 @@ from docqa import embed
 
 log = logging.getLogger("docqa.store")
 
+
+class IndexMismatch(RuntimeError):
+    """The database holds vectors that the loaded embedder cannot search (other model or none).
+
+    Raised only in strict mode (STRICT, env WATSON_STRICT_INDEX=1; the benchmark adapter turns
+    it on), so a tuning or benchmark run can never score BM25-only while believing it uses
+    hybrid search. Outside strict mode Watson warns once and uses keyword search, so a live
+    demo keeps answering if the embedder fails to load.
+    """
+
+
+STRICT = os.environ.get("WATSON_STRICT_INDEX", "") == "1"
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS files(
     id INTEGER PRIMARY KEY,
@@ -208,16 +221,26 @@ def vector_index(conn, dim):
 def vector_hits(conn, queries, pool=20):
     """For each query (same order) the ids of its `pool` nearest chunks, best first.
 
-    Returns None when semantic search is unavailable (switched off, no embedder, no vectors
-    or vectors from another model) so the caller falls back to keyword search alone.
+    Returns None when semantic search is unavailable (switched off, no vectors in the database,
+    no embedder, or vectors from another model) so the caller uses keyword search alone. In
+    strict mode the last two cases raise IndexMismatch instead: the database has vectors
+    that cannot be searched. A database without vectors (empty, or keyword-only) never raises.
     """
     if os.environ.get("WATSON_SEARCH", "").lower() == "bm25":
         return None
+    recorded = _meta(conn, "embed_model")
     emb = embed.get()
     if emb is None:
+        if STRICT and recorded is not None:
+            raise IndexMismatch("database %s has %s vectors but no embedder could be loaded"
+                                % (db_path_of(conn), recorded))
+        return None
+    if recorded is None:            # no vectors in this database: keyword search is all there is
         return None
     bad = meta_mismatch(conn, emb)
     if bad:
+        if STRICT:
+            raise IndexMismatch("database %s: %s" % (db_path_of(conn), bad))
         _warn_once((db_path_of(conn), bad), "semantic search off for this database: %s", bad)
         return None
     ix = vector_index(conn, emb.dim)
@@ -285,12 +308,14 @@ def fts_query(text, max_terms=40):
     return " OR ".join(out[:max_terms])
 
 
-def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=20):
+def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=20, vec_weight=1.0):
     """Hybrid search: BM25 plus (when available) embedding similarity.
 
     Every query phrasing contributes up to two ranked lists, the BM25 top `pool` and the
-    vector top `vec_pool`; all lists are fused by reciprocal rank fusion with equal weights.
-    Without an embedder or vectors this is BM25 alone (env WATSON_SEARCH=bm25 forces that).
+    vector top `vec_pool`; all lists are fused by reciprocal rank fusion, the vector lists
+    scaled by `vec_weight` (BM25 weight 1). vec_weight 0, a database without vectors, or env
+    WATSON_SEARCH=bm25 give BM25 alone. In strict mode, vectors that cannot be searched raise
+    IndexMismatch instead of falling back to BM25.
 
     db: path or an open sqlite3 connection.  Returns a list of dicts
     {chunk_id, file, loc, kind, text, score, image_path}, best first, with at most
@@ -303,7 +328,10 @@ def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=20):
     try:
         vec = None
         try:
-            vec = vector_hits(conn, queries, vec_pool)
+            if vec_weight > 0:
+                vec = vector_hits(conn, queries, vec_pool)
+        except IndexMismatch:
+            raise
         except Exception as e:  # never let semantic search break keyword search
             _warn_once(("vec", type(e).__name__), "semantic search failed (%s: %s), keyword only",
                        type(e).__name__, str(e)[:200])
@@ -318,7 +346,7 @@ def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=20):
             for rank, row in enumerate(rows):
                 kw_scores[row[0]] = kw_scores.get(row[0], 0.0) + 1.0 / (rrf_k + rank + 1)
             for rank, cid in enumerate(vec[qi] if vec else ()):
-                vec_scores[cid] = vec_scores.get(cid, 0.0) + 1.0 / (rrf_k + rank + 1)
+                vec_scores[cid] = vec_scores.get(cid, 0.0) + vec_weight / (rrf_k + rank + 1)
         scores = dict(kw_scores)
         for cid, v in vec_scores.items():
             scores[cid] = scores.get(cid, 0.0) + v

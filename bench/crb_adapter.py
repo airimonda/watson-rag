@@ -50,12 +50,32 @@ from docqa import harness, ingest, store  # noqa: E402
 from docqa import llm as llm_mod  # noqa: E402
 
 NAME = "watson-rag"
-VERSION = "crb-1"
+VERSION = "crb-1+" + harness.ANSWER_STYLE   # crb stores this in run.json: which answer style ran
 DATA = Path(os.environ.get("CRB_WATSON_DATA", ROOT / "data" / "crb")).expanduser()
 PAGE_IMAGES = os.environ.get("CRB_PAGE_IMAGES", "") not in ("", "0", "false")
 TOOLS = [t for t in harness.TOOLS if t["function"]["name"] != "web"]   # no internet in crb
 REFUSAL = re.compile(r"\bnot in the (documents|pages|sources)\b", re.I)
 IDK = "I don't know."
+# The class benchmark is a frozen test set: Watson is tuned on ~/crb-tune only. These packs are
+# refused unless the run is the official one (WATSON_OFFICIAL_RUN=1), so a plain `crb run` with
+# the wrong CRB_DATA cannot score or leak the benchmark by accident.
+BENCHMARK_PACKS = frozenset({"vidore_v3_hr", "vidore_v3_computer_science", "crag_task1"})
+OFFICIAL_RUN = os.environ.get("WATSON_OFFICIAL_RUN", "") == "1"
+store.STRICT = True   # a benchmark run must never score keyword-only search by accident
+
+
+def check_allowed(collection: str) -> None:
+    if collection in BENCHMARK_PACKS and not OFFICIAL_RUN:
+        raise PermissionError(
+            f"'{collection}' is a frozen benchmark pack; set WATSON_OFFICIAL_RUN=1 only for the official run "
+            "(tuning runs use CRB_DATA=~/crb-tune)")
+
+
+def is_non_answer(say: str) -> bool:
+    """Watson's refusal or one of its failure replies: sent to crb as "I don't know." (scored 0,
+    not as a wrong answer)."""
+    text = (say or "").strip()
+    return bool(REFUSAL.search(text)) or text in harness.FAILURE_SENTENCES
 ANSWER_TIMEOUT = 110          # crb gives up at 120 s
 
 
@@ -140,6 +160,7 @@ class CiteFilter:
 # ------------------------------------------------------------------ the four calls
 
 def do_ingest(collection: str, directory: Path) -> int:
+    check_allowed(collection)
     pages = sorted(Path(directory).glob("*.md"))
     if not pages:
         raise ValueError(f"no .md pages found in {directory}")
@@ -149,6 +170,7 @@ def do_ingest(collection: str, directory: Path) -> int:
 
 
 def do_retrieve(collection: str, question: str, k: int) -> list[str]:
+    check_allowed(collection)
     db = db_of(collection)
     if not db.exists():
         raise LookupError(f"collection '{collection}' is not ingested yet: call /ingest first")
@@ -162,6 +184,7 @@ def answer_stream(req: dict, out: "queue.Queue"):
     if not question:
         raise ValueError("missing 'question'")
     mode = req.get("mode", "e2e")
+    check_allowed(req.get("collection", ""))
     tmp = None
     kwargs: dict = {"tools": TOOLS}
     if mode == "e2e":
@@ -212,7 +235,7 @@ def answer_stream(req: dict, out: "queue.Queue"):
         elif ev["type"] == "show":
             if not state["show_started"]:
                 state["show_started"] = True
-                if REFUSAL.search(" ".join(state["say"])):
+                if is_non_answer(" ".join(state["say"])):
                     state["refused"] = True
                     out.put(("delta", IDK))
             if not state["refused"]:
@@ -229,7 +252,7 @@ def answer_stream(req: dict, out: "queue.Queue"):
                 out.put(("delta", rest))
         if not state["show_started"]:          # no SHOW at all: send the spoken answer
             say = done.get("say") or ""
-            out.put(("delta", IDK if REFUSAL.search(say) else say))
+            out.put(("delta", IDK if is_non_answer(say) else say))
         cited = [] if mode == "web" else list(dict.fromkeys(
             page_id(c) for c in done.get("citations") or [] if not c.startswith("http")))
         if mode == "gold" and not cited:
@@ -309,7 +332,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"error": "not found"}, 404)
         except (BrokenPipeError, ConnectionResetError):
             pass
-        except (ValueError, LookupError) as e:
+        except (ValueError, LookupError, PermissionError) as e:
             self._safe_error(400, str(e))
         except Exception as e:
             print(f"error on {path}: {e!r}", file=sys.stderr)
@@ -337,7 +360,7 @@ class Handler(BaseHTTPRequestHandler):
         first = q.get()
         if first[0] == "error":                  # failed before any text: a clean HTTP error
             e = errors[0] if errors else None
-            self._safe_error(400 if isinstance(e, (ValueError, LookupError)) else 502, first[1])
+            self._safe_error(400 if isinstance(e, (ValueError, LookupError, PermissionError)) else 502, first[1])
             return
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")

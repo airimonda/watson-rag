@@ -281,9 +281,61 @@ def test_search_speed_12k():
     embed.set_embedder(None)
 
 
+def test_vec_weight():
+    path = build([("garage.txt", "vehicle garage", "text"), ("cat.txt", "parked cat", "text")])
+    q = "parked automobile"
+    # weight 0 is BM25 alone, the same as WATSON_SEARCH=bm25
+    assert [h["file"] for h in store.search(path, [q], k=8, vec_weight=0)] == ["cat.txt"]
+    # a vector-only hit scores weight / (rrf_k + rank + 1): doubling the weight doubles its score
+    one = store.search(path, ["automobile"], k=1, vec_weight=1.0)[0]
+    two = store.search(path, ["automobile"], k=1, vec_weight=2.0)[0]
+    assert one["file"] == two["file"] == "garage.txt"
+    assert abs(two["score"] / one["score"] - 2.0) < 1e-3, (one["score"], two["score"])  # scores are rounded
+    embed.set_embedder(None)
+    print("ok vec_weight")
+
+
+def test_strict_mode():
+    path = build([("garage.txt", "vehicle garage", "text"), ("cat.txt", "parked cat", "text")])
+    store.STRICT = True
+    try:
+        # vectors from another model: raises, and the error escapes search (no silent BM25)
+        embed.set_embedder(fake("other-model"))
+        try:
+            store.search(path, ["parked"])
+            raise AssertionError("expected IndexMismatch")
+        except store.IndexMismatch as e:
+            assert "fake-4" in str(e)
+        # vectors but no embedder: raises
+        embed.set_embedder(None)
+        try:
+            store.search(path, ["parked"])
+            raise AssertionError("expected IndexMismatch")
+        except store.IndexMismatch:
+            pass
+        # vec_weight 0 never touches the vectors, so it cannot mismatch
+        assert [x["file"] for x in store.search(path, ["parked"], vec_weight=0)] == ["cat.txt"]
+        # a database without vectors (empty, e.g. a CRAG question with no pages) never raises
+        empty = os.path.join(tempfile.mkdtemp(), "docs.sqlite")
+        store.open_db(empty).close()
+        embed.set_embedder(fake())
+        assert store.search(empty, ["anything"]) == []
+        embed.set_embedder(None)
+        assert store.search(empty, ["anything"]) == []
+        # same model: works as usual
+        embed.set_embedder(fake("fake-4"))
+        assert store.search(path, ["automobile"])[0]["file"] == "garage.txt"
+    finally:
+        store.STRICT = False
+        embed.set_embedder(None)
+    print("ok strict mode")
+
+
 if __name__ == "__main__":
     test_vectors_for_every_chunk()
     test_hybrid_fusion_order()
+    test_vec_weight()
+    test_strict_mode()
     test_index_refresh_on_growth()
     test_fallback_without_embedder()
     test_meta_mismatch()
