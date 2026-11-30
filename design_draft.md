@@ -95,9 +95,8 @@ tuning validation set before one official benchmark run.
 
 ## Open Questions
 
-*   **Question 1: Fallback if search tuning finds no gain (affects section 5).** In run 1, plain BM25 beat Watson's
-    hybrid search (BM25 + Model2Vec). If no hybrid setting beats BM25-only on the training domains,
-    should Watson switch to BM25-only for every document type, including demo day?
+*   None open. Resolved on 2026-11-30: BM25-only (vector weight 0) is a normal sweep candidate under
+    the same selection rule as every other setting (Technical Plan section 5).
 
 ## Technical Plan (Architecture)
 
@@ -304,4 +303,350 @@ steps. No judge is needed. All probes must pass after any change to prompts or m
 *   **Pros**: Keeps most of the Mac's speed and checks each finalist on the real hardware.
 *   **Cons**: Two measurement paths that must agree; about 30 minutes more Pi time.
 *   **Reason for Rejection**: Rejected by author: one Pi check of the chosen setting (memory, p90
-    search time, p90 first spoken word) is enough, since search runs the same code on both machines.
+    search time, p90 first spoken word) is enough, since search runs the same code on both machines
+    (with `model2vec` and `numpy` versions pinned, see Detailed Implementation item 12).
+
+--------------------------------------------------------------------------------
+
+## Non-Functional Requirements
+
+*   **Security & Privacy:** The OpenRouter key stays in `~/.config/crb/env` and Watson's existing
+    env files; no new secret is added. The trace file stores a hash of the question text, not the
+    text, and lives in the adapter's data folder, which is not committed.
+*   **Performance & Latency:** Memory is a blocker: at least 1 GB RAM available and no swap use on
+    the Pi during a smoke run with the candidate settings. Latency is reported at p90 for search time
+    and first spoken word; it does not block a change.
+*   **Cost:** At most $1 per judged check, enforced by `bench/tune_run.py`. Exempt: one full
+    `tune-validation` confirmation and one official benchmark run.
+*   **Rollout & Rollback:** Defaults reproduce today's behaviour, so a missing settings file changes
+    nothing. Each kept change is one commit that edits the settings file or one prompt file; rollback
+    is `git revert`. The frozen configuration is tagged `tuned-2026-12-03`.
+
+--------------------------------------------------------------------------------
+
+## Detailed Implementation Plan
+
+Work order follows the Technical Plan: sections 1-4 and 8 first (preconditions, no tuning), then a
+baseline rerun, then sections 5-7, then 9. Paths are relative to the watson-rag repo root.
+
+### Target Files to Create/Modify
+
+#### 1. `docqa/settings.py` (Create)
+
+*   **Type / Scope**: Python module, loaded once at import.
+*   **Proposed Changes**:
+    *   `load(path=None) -> Settings`:
+        *   reads `WATSON_SETTINGS` or `docqa/settings_default.json`;
+        *   merges the file over built-in defaults;
+        *   rejects unknown keys with an error naming the key.
+    *   `Settings` is a frozen dataclass with these fields: `embed_model`, `search_mode`,
+        `prefetch_k`, `search_k`, `per_file`, `pool`, `vec_pool`, `rrf_k`, `bm25_weight`,
+        `vec_weight`, `model`, `fallback_model`, `reasoning_effort`, `max_rounds`, `wall_seconds`,
+        `result_chars`, `page_images`, `prompt_variant`.
+    *   `fingerprint(s)` and `index_fingerprint(s)`: first 12 hex characters of SHA-256 over
+        canonical JSON (sorted keys, no whitespace); the index fingerprint covers `embed_model` only.
+    *   Constants shared by Watson and the adapter:
+        *   `REFUSAL_SENTENCE = "That is not in the documents."`;
+        *   `REFUSAL_PATTERN`, the regex now at `bench/crb_adapter.py:57`;
+        *   `FAILURE_SENTENCES`, the two failure replies at `docqa/harness.py:508-513`.
+    *   Old environment variables (`WATSON_LLM_MODEL`, `WATSON_REASONING_EFFORT`,
+        `WATSON_EMBED_MODEL`, `WATSON_SEARCH`, `CRB_PAGE_IMAGES`): if one is set and differs from the
+        settings file, `load` raises an error that names both values.
+
+#### 2. `docqa/settings_default.json` (Create)
+
+*   **Type / Scope**: Configuration.
+*   **Proposed Changes**: Today's values:
+
+    | Setting | Value |
+    |---|---|
+    | `embed_model` | current default in `docqa/embed.py` |
+    | `search_mode` | `hybrid` |
+    | `prefetch_k` / `search_k` / `per_file` | 8 / 8 / 3 |
+    | `pool` / `vec_pool` / `rrf_k` | 50 / 20 / 60 |
+    | `bm25_weight` / `vec_weight` | 1.0 / 1.0 |
+    | `model` | `minimax/minimax-m3.1-flash` |
+    | `fallback_model` | `anthropic/claude-haiku-5.5` |
+    | `reasoning_effort` | current default in `docqa/llm.py` |
+    | `max_rounds` / `wall_seconds` / `result_chars` | 4 / 30 / 6000 |
+    | `page_images` | false |
+    | `prompt_variant` | `default` |
+
+#### 3. `docqa/prompts/answer_style_default.txt` (Create)
+
+*   **Type / Scope**: Prompt text.
+*   **Proposed Changes**: The output-format and answer-style part of `SYSTEM` in
+    `docqa/harness.py`, moved word for word, including "Keep SHOW short". Tool rules stay in
+    `docqa/harness.py`.
+
+#### 4. `docqa/prompts/answer_style_complete_show.txt` (Create)
+
+*   **Type / Scope**: Prompt text, judged change 1.
+*   **Proposed Changes**: Same as default, except SAY stays one or two sentences and SHOW must give
+    the complete answer: every item of a list and every part of a multi-part question, with
+    citations. Replaces "Keep SHOW short".
+
+#### 5. `docqa/prompts/answer_style_evidence_check.txt` (Create)
+
+*   **Type / Scope**: Prompt text, judged change 3.
+*   **Proposed Changes**: Built on whichever of the two variants above is kept. Adds:
+    *   before answering, check that the excerpts state the fact asked for;
+    *   if they do not, reply with the refusal sentence;
+    *   never fill a gap from general knowledge;
+    *   if the question's premise contradicts the excerpts, say so and give what the excerpts state.
+
+#### 6. `docqa/harness.py` (Modify)
+
+*   **Type / Scope**: Agent loop.
+*   **Proposed Changes**:
+    *   `MAX_ROUNDS`, `PREFETCH_K`, `WALL_SECONDS`, `RESULT_CHARS` and the `search_docs` k come from
+        `settings`.
+    *   `SYSTEM` = fixed tool-rules block + the file named by `prompt_variant`.
+    *   Filler first: emit "Let me check." and set `timings["first_audio_ms"]` before the first
+        model call, once per answer; remove the later emit at lines 489-492.
+    *   Refusal and failure sentences come from `docqa/settings.py`.
+    *   The `done` event adds:
+        *   `settings_fingerprint`;
+        *   `models_used`, the model that answered each round;
+        *   `fallback_used`;
+        *   `seen_labels`, every label the model saw.
+
+#### 7. `docqa/store.py` (Modify)
+
+*   **Type / Scope**: Search.
+*   **Proposed Changes**:
+    *   `search()` takes its defaults from `settings`.
+    *   New `bm25_weight` and `vec_weight` multiply each list's RRF contribution.
+    *   `search_mode == "bm25"` or `vec_weight == 0` skips the vector lookup.
+    *   `meta_mismatch` (line 125) raises `IndexMismatch` instead of warning and switching to
+        keyword search, unless `search_mode` is `bm25`.
+    *   New `forget(db_path)` removes one database from the `_index` cache; it is called when a
+        throwaway database is deleted.
+
+#### 8. `docqa/embed.py` (Modify)
+
+*   **Type / Scope**: Embedder loading.
+*   **Proposed Changes**: The model id comes from `settings.embed_model`; the
+    `WATSON_EMBED_MODEL` check moves to `docqa/settings.py`.
+
+#### 9. `docqa/llm.py` (Modify)
+
+*   **Type / Scope**: LLM client.
+*   **Proposed Changes**: `DEFAULT_MODEL`, `FALLBACK_MODEL` and reasoning effort come from
+    `settings`; each call returns which model answered so the harness can fill `models_used`.
+
+#### 10. `docqa/ingest.py` (Modify)
+
+*   **Type / Scope**: Ingest.
+*   **Proposed Changes**: Writes `index_fingerprint` and `embed_model` into the database meta table
+    so `meta_mismatch` can compare exactly.
+
+#### 11. `docqa/server.py` (Modify)
+
+*   **Type / Scope**: Demo server.
+*   **Proposed Changes**: Logs the settings fingerprint at startup and fails at startup on an index
+    mismatch, so the demo uses the same settings and guards as the benchmark.
+
+#### 12. `docqa/requirements.txt` (Modify)
+
+*   **Type / Scope**: Dependencies.
+*   **Proposed Changes**: Pin exact versions of `model2vec` and `numpy` (the versions installed on
+    the Pi today), so the Mac sweep and the Pi compute the same search results.
+
+#### 13. `bench/crb_adapter.py` (Modify)
+
+*   **Type / Scope**: Benchmark adapter.
+*   **Proposed Changes**:
+    *   `/health` returns `version: "crb-1+<fingerprint>"`.
+    *   Collection databases go under `<data>/<collection>/<index fingerprint>/`.
+    *   `REFUSAL` (line 57) is replaced by `settings.REFUSAL_PATTERN`.
+    *   Answers that are a failure sentence are sent as "I don't know." and marked `failure: true`
+        in the trace.
+    *   `CRB_PAGE_IMAGES` is replaced by `settings.page_images`.
+    *   After each `/answer`, it appends one row to `<data>/watson_trace.jsonl`, with the fields in
+        Technical Plan section 3 taken from the harness `done` event.
+    *   It calls `store.forget` when a CRAG throwaway database is deleted.
+
+#### 14. `bench/build_tune_packs.py` (Modify)
+
+*   **Type / Scope**: Tuning data build.
+*   **Proposed Changes**: `benchmark_overlap` exits with an error if any of the three benchmark
+    `questions.jsonl` files is missing, instead of skipping it.
+
+#### 15. `bench/sweep_retrieval.py` (Create)
+
+*   **Type / Scope**: Command-line tool, runs on the Mac.
+*   **Proposed Changes**:
+    *   Usage: `python bench/sweep_retrieval.py --data ~/crb-tune --grid
+        eval/tune/grid_retrieval.json --out eval/tune/sweeps/<date>.csv`.
+    *   For each distinct index fingerprint in the grid, it ingests the 5 ViDoRe packs with the
+        adapter's ingest function into `~/crb-tune-index/<pack>/<index fingerprint>/`.
+    *   For each search setting it scores, per pack:
+        *   nDCG@10 with `crb.score.retrieval` on the `/retrieve` list (k 10, per_file 1);
+        *   gold-in-context on the prefetch list (`prefetch_k`, `per_file`).
+    *   Self-check first: default settings must give pharmaceuticals nDCG@10 = 49.4 +/- 0.5, else
+        it exits with an error.
+    *   It prints the candidates that pass the selection rule in Technical Plan section 5, best
+        gold-in-context first.
+    *   It writes the winning settings to `eval/tune/candidates/<name>.json`.
+
+#### 16. `eval/tune/grid_retrieval.json` (Create)
+
+*   **Type / Scope**: Sweep grid.
+*   **Proposed Changes**:
+
+    | Setting | Values |
+    |---|---|
+    | `embed_model` | current default, plus 2 larger Model2Vec models that keep 1 GB free on the Pi |
+    | `vec_weight` (with `bm25_weight` 1.0) | 0, 0.5, 1.0, 1.5 |
+    | `rrf_k` | 20, 60 |
+    | `pool` | 50, 100 |
+    | `vec_pool` | 20, 50 |
+    | `prefetch_k` | 6, 8, 12 |
+    | `per_file` | 2, 3 |
+
+    Search settings are swept one at a time around the current best, not as a full grid. That
+    keeps the count under about 30 per embedder.
+
+#### 17. `bench/tune_run.py` (Create)
+
+*   **Type / Scope**: Command-line tool, runs on the Pi.
+*   **Proposed Changes**:
+    *   Usage: `python bench/tune_run.py --check <name> --settings <file>`. The check name must
+        appear in `eval/tune/plan.json`.
+    *   Guards, the answer step with its budget stop, the judge step, the paired comparison and the
+        look limit work exactly as in Technical Plan section 6.
+    *   Restarts the adapter with `WATSON_SETTINGS=<file>` and waits until `/health` shows the
+        expected fingerprint.
+    *   Writes `eval/tune/results/<check>.json` with:
+        *   fingerprint and git commit;
+        *   spend (Watson, judges, total);
+        *   per-axis scores;
+        *   paired result against the baseline;
+        *   decision (keep or drop);
+        *   share of answers from the fallback model.
+
+#### 18. `eval/tune/plan.json` (Create)
+
+*   **Type / Scope**: Check plan.
+*   **Proposed Changes**:
+    *   Ordered list of planned checks: `baseline-rerun`, `retrieval-best`, `complete-show`,
+        `page-images`, `evidence-check`, `model-swap`, `confirm-full`.
+    *   Each check lists its sample, margin, the baseline check it compares against, and a spend
+        limit.
+    *   The spend limit is $1, except `confirm-full`, which is marked `exempt: true`.
+
+#### 19. `bench/pi_check.py` (Create)
+
+*   **Type / Scope**: Command-line tool, runs on the Pi.
+*   **Proposed Changes**:
+    *   With the given settings, it:
+        *   ingests `vidore_v3_pharmaceuticals`;
+        *   runs 50 `store.search` calls;
+        *   runs a 10-question crb smoke run on `tune-validation-small`;
+        *   reads `/proc/meminfo` every second.
+    *   It prints the lowest `MemAvailable`, swap used, p90 search ms and p90 `first_audio_ms`.
+    *   It exits non-zero if `MemAvailable` drops below 1 GB or any swap is used.
+
+#### 20. `eval/tool_probes/corpus/` (Create)
+
+*   **Type / Scope**: Test data.
+*   **Proposed Changes**: Three small files written for this purpose:
+    *   a made-up company policy, `policy.md`;
+    *   a made-up product guide, `guide.md`;
+    *   a sales table, `sales.csv`, about 40 rows.
+
+#### 21. `eval/tool_probes/probes.jsonl` (Create)
+
+*   **Type / Scope**: Test data.
+*   **Proposed Changes**: About 25 rows `{question, must_use: [...], must_not_use: [...]}`:
+    *   sums, counts and rankings over `sales.csv` must use `sql`;
+    *   facts about the made-up company must not use `web`;
+    *   general-knowledge questions may use `web`;
+    *   questions answered in the first excerpts must use no tool;
+    *   not-in-documents questions must end with the refusal sentence.
+
+#### 22. `bench/tool_probes.py` (Create)
+
+*   **Type / Scope**: Command-line tool, runs on the Mac or the Pi.
+*   **Proposed Changes**:
+    *   Ingests the probe corpus once.
+    *   Runs each probe through `docqa.harness.answer` with the given settings.
+    *   Checks each probe's rules against the tools named in `done["steps"]` and against the
+        refusal sentence.
+    *   Prints a pass/fail table and exits non-zero on any failure.
+    *   Costs only Watson's own LLM calls, about $0.05.
+
+#### 23. `eval/tune/README.md` (Modify)
+
+*   **Type / Scope**: Documentation.
+*   **Proposed Changes**:
+    *   Adds the tuning workflow, in order:
+        1.  Sweep on the Mac.
+        2.  Pi check.
+        3.  Tool probes.
+        4.  `tune_run.py` checks from `plan.json`.
+        5.  Freeze.
+        6.  Confirmation run.
+        7.  Official run.
+    *   Adds the rules for keeping a change.
+
+#### 24. `tests/test_settings.py` (Create)
+
+*   **Type / Scope**: Unit tests.
+*   **Proposed Changes**:
+    *   Defaults equal today's constants.
+    *   An unknown key is rejected.
+    *   The fingerprint does not change with key order.
+    *   The index fingerprint changes only with `embed_model`.
+    *   A conflicting environment variable raises an error.
+
+#### 25. `tests/test_docqa_store.py` (Modify)
+
+*   **Type / Scope**: Unit tests.
+*   **Proposed Changes**:
+    *   `vec_weight` 0 gives the same results as BM25-only.
+    *   Weights change the fusion order as expected on a 3-document fixture.
+    *   An embedder mismatch raises `IndexMismatch`.
+    *   `forget` empties the cache entry.
+
+#### 26. `tests/test_docqa_harness.py` (Modify)
+
+*   **Type / Scope**: Unit tests.
+*   **Proposed Changes**:
+    *   The filler is the first event, before any model call.
+    *   Failure sentences come from settings.
+    *   The `done` event carries `settings_fingerprint`, `models_used`, `fallback_used` and
+        `seen_labels`.
+
+#### 27. `tests/test_tune_guards.py` (Create)
+
+*   **Type / Scope**: Unit tests.
+*   **Proposed Changes**:
+    *   `tune_run.py` refuses to start when:
+        *   `CRB_DATA` is not `~/crb-tune`;
+        *   the sample name has no `tune-` prefix;
+        *   the check is not in the plan;
+        *   the fingerprint does not match;
+        *   a benchmark pack is missing.
+    *   The budget projection stops a fake run when spend would pass $1.
+    *   The paired comparison keeps a +3/30 change and drops a +1/30 change.
+
+### Verification Plan
+
+*   **Compilation/Build**: `python -m compileall docqa bench`.
+*   **Unit Tests**: `pytest -q tests` on the Mac and on the Pi (`~/docqa-bench/venv`).
+*   **Static Analysis & Linting**: `ruff check docqa bench` if installed; otherwise none.
+*   **Behaviour unchanged with defaults**:
+    *   The `bench/sweep_retrieval.py` self-check reproduces pharmaceuticals nDCG@10 49.4 +/- 0.5.
+    *   A `baseline-rerun` check on `tune-validation-small` lands within the noise of the 2026-11-29
+        baseline (whole-system 56.7, CRAG 28.3).
+*   **E2E/Integration**:
+    *   `bench/tool_probes.py`: all probes pass.
+    *   `bench/pi_check.py` passes for the final settings.
+    *   `confirm-full` on `tune-validation` beats the baseline on whole-system accuracy.
+    *   Then one official benchmark run.
+
+--------------------------------------------------------------------------------
+
+*Drafted with EGM*
