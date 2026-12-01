@@ -88,7 +88,8 @@ class LLM:
     def _scrub(self, text):
         return text.replace(self._key, "***") if self._key else text
 
-    def _payload(self, model, messages, stream, tools=None, tool_choice=None, plugins=None, max_tokens=1200):
+    def _payload(self, model, messages, stream, tools=None, tool_choice=None, plugins=None, max_tokens=1200,
+                 effort=None):
         payload = {
             "model": model,
             "messages": messages,
@@ -97,7 +98,8 @@ class LLM:
             "usage": {"include": True},
         }
         if model not in self._no_reasoning_flag:
-            payload["reasoning"] = {"effort": reasoning_effort()} if reasoning_effort() else {"enabled": False}
+            level = effort if effort is not None else reasoning_effort()
+            payload["reasoning"] = {"effort": level} if level else {"enabled": False}
         if stream:
             payload["stream"] = True
         if tools:
@@ -208,14 +210,15 @@ class LLM:
 
     # ------------------------------------------------------------ one-shot call
 
-    async def complete(self, messages, plugins=None, max_tokens=700):
-        """Non-streaming call.  Returns {"text", "cost", "urls", "model"}; raises LLMError."""
+    async def complete(self, messages, plugins=None, max_tokens=700, effort=None):
+        """Non-streaming call.  Returns {"text", "cost", "urls", "model"}; raises LLMError.
+        effort overrides WATSON_REASONING_EFFORT for this call ("" turns reasoning off)."""
         last = "no attempt made"
         for model in self.models:
             for attempt in range(TRIES_PER_MODEL):
                 if attempt:
                     await self._backoff(attempt)
-                payload = self._payload(model, messages, False, plugins=plugins, max_tokens=max_tokens)
+                payload = self._payload(model, messages, False, plugins=plugins, max_tokens=max_tokens, effort=effort)
                 try:
                     resp = await self._http().post(URL, json=payload, headers=self._headers())
                 except httpx.TransportError as e:

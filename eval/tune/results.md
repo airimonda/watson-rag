@@ -156,3 +156,28 @@ run cannot prove it. Decision pending.
 the text/table drop is taken as noise. Kept configuration is now `WATSON_SEARCH=bm25 WATSON_PREFETCH_K=12` +
 chart reading at ingest (`CRB_CHART_VISION=1`, the default), tag `tuned-candidate-2`. The new reference run for
 later paired comparisons is `20261130-235132`.
+
+## Fix 3: check each answer against its excerpts (offline replay, dropped)
+
+`docqa/verify.py` asks the model whether the excerpts support the draft's main claim (SUPPORTED / PARTIAL /
+UNSUPPORTED); a gated verdict would be sent as "I don't know." `bench/verify_replay.py` replays it on
+`20261130-235132` using the judges' existing scores (no new judge calls). Excerpts are rebuilt by searching with the
+question and the answer's own text (top 20), so passages Watson found with tool calls are included; a first
+replay without the answer text refused correct answers whose evidence it had not rebuilt.
+
+Pilot (15 per axis): minimax-m3.1-flash at reasoning effort low was the best checker (0 failures, p50 2.4 s);
+reasoning off failed 8 of 45 and was slower; gemini-3.5-flash-lite refused correct pharma answers. A
+300-token cap cut verdicts off (reasoning counts toward it): cap is 1200.
+
+Full replay, minimax low ($0.18):
+
+| Gate | Gold pages | End to end | CRAG truthfulness (343 checked) | Refused on CRAG (right / wrong) |
+|---|---|---|---|---|
+| UNSUPPORTED | 71.6 -> 71.6 | 68.2 -> 67.7 | 27.1 -> 28.9 | 67 (27 / 33) |
+| UNSUPPORTED + PARTIAL | 71.6 -> 65.5 | 68.2 -> 53.1 | 27.1 -> 25.4 | 122 (59 / 53) |
+
+(Scores are on the checked answers only; "I don't know" answers are left out.) Check latency p50 2.2 s, p90 3.9 s.
+
+**Fix 3 decision: dropped.** The checker refuses almost as many right answers as wrong ones, so CRAG gains
+about 1.6 points overall, while every answer waits 2.2 s more (first token p90 would go from 10.5 s to about
+14 s, over the 10 s cap). The module and replay tool stay for a stronger checker later.
