@@ -258,3 +258,23 @@ the BM25 reference (train mean 22.04, pharmaceuticals 55.65). Pretrained models 
     quality unmeasured). Caveat: in crb packs one page = one file, so the `weak` rule (top 4 hits from 3+ files)
     fires on nearly every question there; it is meant for multi-page documents.
 *   Candidate next combination (untested): BM25 + arctic-embed-s fusion as the first stage, then MiniLM or LLM rerank.
+
+### Stacks: fusion first, then rerank (`bench/stack_offline.py`, `sweeps/stack_20261201-2234.md`)
+
+BM25 + snowflake-arctic-embed-s (RRF weight 1), top 30 pages, then (A) minimax low picks 10 from 600-character
+excerpts or (B) ms-marco-MiniLM-L-6-v2 on CPU over 1500 characters. Same questions as above.
+
+| System | Train mean | Pharmaceuticals |
+|---|---|---|
+| BM25 | 22.04 | 55.65 |
+| Fusion only | 29.62 | 58.70 |
+| LLM rerank on BM25 (earlier) | 28.41 | 64.56 |
+| **A: fusion + LLM rerank** | **34.24** | **67.65** |
+| B: fusion + MiniLM | 28.70 | 59.39 |
+
+*   A is best on both: +12.2 train and +12.0 pharmaceuticals over BM25, +3.1 pharmaceuticals over LLM rerank on BM25.
+    Cost $0.127 for 300 questions (~$0.0004 each).
+*   B adds nothing over fusion alone (train -0.9, pharmaceuticals +0.7) and costs ~0.9 s CPU per question: drop MiniLM.
+*   The LLM latency in this run (p50 35 s) is not real: the timer ran while the event loop was blocked by the
+    synchronous cross-encoder work of other questions. The earlier sequential measurement (p50 2.7 s, p90 6.8 s)
+    still stands, so A has the same latency problem as LLM rerank on BM25.
