@@ -181,3 +181,23 @@ Full replay, minimax low ($0.18):
 **Fix 3 decision: dropped.** The checker refuses almost as many right answers as wrong ones, so CRAG gains
 about 1.6 points overall, while every answer waits 2.2 s more (first token p90 would go from 10.5 s to about
 14 s, over the 10 s cap). The module and replay tool stay for a stronger checker later.
+
+## Light benchmark check (`20261201-150148`, frozen packs, not used for tuning)
+
+`tuned-candidate-2` on `samples/class-light.json` (made on the Pi: seed 11, 30 of 100 answer questions per ViDoRe
+pack, 100 of 400 CRAG questions, all retrieval questions). Official judges. Cost $1.18 Watson (incl. $0.97 chart
+reading at ingest) + $0.41 judges.
+
+| Test | Official run 2026-11-28 (full sample) | Light run | Published median |
+|---|---|---|---|
+| nDCG@10 CS / HR | 56.5 / 46.3 | 64.5 / 50.1 | 70.9 / 53.3 |
+| Gold pages CS / HR | 75 / 53 | 80.0 / 63.3 (± 14-16) | 86.0 / 71.1 |
+| End to end CS / HR | 72 / 54 | 70.0 / 63.3 (± 16) | 82.8 / 63.5 |
+| CRAG truthfulness | 20.5 | 28.0 (± 16.8) | -13.9 |
+
+Above the median on 1 of 7 tests (CRAG, rank 1 of 9). HR end to end is level with the median.
+
+**Latency: first token p50 9.2 s, p90 28.5 s**, against 4.2 / 10.5 s in the tuning runs. Calls per question did not
+change (gold 1.0, e2e 1.6, CRAG 2.4), but each minimax call was about 3x slower (gold mode, one call per question:
+p50 8.0 s against 2.5 s on 2026-11-30) and ingest vision calls 6x slower (p50 15.4 s against 2.4 s): the provider was
+slow during this run. Ingest took 117 s (CS) and 556 s (HR).
