@@ -3,7 +3,8 @@
 answer() does, in order:
   1. pre-retrieve: search the store with the question itself and put the top excerpts (and,
      when captions are missing or the hit is a captioned image, up to 2 pictures) in the prompt
-     (opt-in WATSON_QUERY_REWRITE=1 adds up to 3 LLM rewrites of the question to that search);
+     (opt-in WATSON_QUERY_REWRITE=1 adds up to 3 LLM rewrites of the question to that search;
+     opt-in WATSON_RERANK=llm lets one LLM call reorder the 30 best results first, see docqa/rerank.py);
   2. stream the model; it may call three tools: search_docs, sql, web;
   3. run each round of tool calls in parallel, feed the results back, repeat (4 rounds, 30 s);
      (opt-in WATSON_FORCE_SEARCH=weak|always makes round 1 call a tool instead of answering);
@@ -24,13 +25,14 @@ import re
 import time
 
 from docqa import llm as llm_mod
-from docqa import store
+from docqa import rerank, store
 
 MAX_ROUNDS = 4            # model calls in one answer; the last one has the tools switched off
 PREFETCH_K = int(os.environ.get("WATSON_PREFETCH_K", "8"))  # chunks found with the question itself, put in the first prompt
 # Opt-in features, read once at import like PREFETCH_K; both default off (no extra call, same prompts).
 #   WATSON_QUERY_REWRITE=1   one short LLM call before the prefetch writes up to 3 alternative queries
 #   WATSON_FORCE_SEARCH=off|weak|always   round 1 must call a tool (always, or only when the prefetch looks weak)
+#   WATSON_RERANK=llm   the prefetch searches WATSON_RERANK_CANDS (30) chunks, one LLM call picks the best, the top PREFETCH_K go in the prompt
 QUERY_REWRITE = os.environ.get("WATSON_QUERY_REWRITE", "").strip().lower() in ("1", "true", "yes", "on")
 REWRITE_TIMEOUT = 3.0     # seconds; after this the question is searched as it is
 FORCE_SEARCH = (os.environ.get("WATSON_FORCE_SEARCH", "off").strip().lower() or "off")
@@ -457,6 +459,20 @@ def prefetch_unreliable(hits, original_hits=None, top=4):
     return False
 
 
+async def prefetch(db, queries, question, llm, stats=None):
+    """The excerpts for the first prompt: the PREFETCH_K best search results for the queries.
+
+    With WATSON_RERANK=llm the search returns WATSON_RERANK_CANDS (30) results instead, one LLM call
+    reorders them (see docqa/rerank.py) and the first PREFETCH_K are kept. `stats` (a dict) is filled
+    with the rerank's cost and error, as rerank.rerank does.
+    """
+    if not rerank.ENABLED:
+        return await asyncio.to_thread(store.search, db, queries, PREFETCH_K)
+    cands = await asyncio.to_thread(store.search, db, queries, max(rerank.CANDS, PREFETCH_K))
+    cands = await rerank.rerank(llm, question, cands, stats=stats)
+    return cands[:PREFETCH_K]
+
+
 # ---------------------------------------------------------------- the loop
 
 async def _emit(on_event, event):
@@ -518,7 +534,16 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
             queries += rewrites
             if rewrites and FORCE_SEARCH == "weak":
                 original_hits = await asyncio.to_thread(store.search, db, [question], PREFETCH_K)
-        hits = await asyncio.to_thread(store.search, db, queries, PREFETCH_K)
+        if rerank.ENABLED and tools:  # the rerank call takes a second or more: let the user hear the filler first
+            await say_filler()
+        rr = {}
+        t_rr = time.monotonic()
+        hits = await prefetch(db, queries, question, llm, rr)
+        if rerank.ENABLED:
+            state["cost"] += rr["cost"]
+            timings["rerank_ms"], timings["rerank_cost"] = round((time.monotonic() - t_rr) * 1000), rr["cost"]
+            if rr["error"]:
+                timings["rerank_error"] = rr["error"]
     if images is None:
         images = await asyncio.to_thread(pick_images, db, hits)
     state["labels"].update(label_of(h) for h in hits)

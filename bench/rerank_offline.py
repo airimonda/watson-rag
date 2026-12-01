@@ -23,11 +23,7 @@ sys.path.insert(0, str(ROOT / "bench"))
 from sweep_retrieval2 import TRAIN, VALID, Pack, ndcg_at_k  # noqa: E402
 from sweep_retrieval import load_pack, page_id  # noqa: E402
 from docqa import llm as llm_mod  # noqa: E402
-
-PROMPT = """You rank document pages for a question. Each page is shown as [number] followed by an excerpt.
-Pick the pages most likely to contain the answer or the evidence needed for it. Prefer pages whose content \
-matches what the question asks about (the entity, the period, the measure), not pages that only share words.
-Reply with the numbers of the 10 best pages, best first, separated by commas, and nothing else."""
+from docqa.rerank import PROMPT  # noqa: E402,F401  (the prompt Watson itself uses; stack_offline imports it from here)
 
 
 def page_texts(conn, files, chars):

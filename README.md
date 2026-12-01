@@ -132,7 +132,12 @@ drag hint, upload and typed question).
 | `WATSON_QUERY_REWRITE` | off | `1` = before the prefetch, one short low-effort call (3 s limit, silent fallback) writes up to 3 alternative search queries; the prefetch searches the question plus the rewrites. The filler is spoken first. Read once at import |
 | `WATSON_FORCE_SEARCH` | `off` | `always` = round 1 must call a tool (`tool_choice: required`); `weak` = only when the prefetch looks unreliable (top 4 hits from 3+ files, or with rewrites on, fewer than 2 of them shared with the question-only search); see `harness.prefetch_unreliable`. Read once at import |
 | `WATSON_VISION_MODEL` | `google/gemini-3.5-flash-lite` | image captions |
-| `WATSON_EMBED_MODEL` | `models/potion-base-8M` if present | embedding model |
+| `WATSON_EMBED_MODEL` | `models/potion-base-8M` if present | embedding model: a local folder or Hugging Face id. A folder with `onnx/model.onnx` + `tokenizer.json` (or the id `Snowflake/snowflake-arctic-embed-s`) uses the ONNX Runtime backend (no torch; CLS pooling, query prefix `Represent this sentence for searching relevant passages: `, passages without one); anything else is Model2Vec. Get it with `python -m docqa.fetch_models --model Snowflake/snowflake-arctic-embed-s`. A database only searches with the model that embedded it (`meta`), so switching models means re-embedding (`bench/reembed_index.py` for a copy, or re-ingest) |
+| `WATSON_EMBED_THREADS` | min(4, cores) | threads of the ONNX embedder (idle threads do not spin) |
+| `WATSON_VEC_POOL` | `20` | how many chunks the vector side contributes to the rank fusion; a number or `all` (every chunk, how the offline stack test ranks them; needed to reproduce its numbers, costs one matrix product over all vectors per query) |
+| `WATSON_RERANK` | `off` | `llm` = the prefetch (and the adapter's `/retrieve`) searches `WATSON_RERANK_CANDS` results, one low-effort LLM call reads a 600-character excerpt of each and picks the 10 best, the top `WATSON_PREFETCH_K` go in the prompt. The filler is spoken first; only the prefetch is reranked, not `search_docs` calls. On a timeout or a bad reply the search order is kept. Read once at import; see `docqa/rerank.py` |
+| `WATSON_RERANK_CANDS` | `30` | results the rerank model sees |
+| `WATSON_RERANK_TIMEOUT` | `4` | seconds before the rerank call is given up and the search order is kept |
 | `WATSON_SEARCH` | hybrid | `bm25` = keyword only |
 | `WATSON_PIPER_VOICE` | `~/docqa-bench/voices/en_US-joe-medium.onnx` | Piper voice (low male, chosen to sound unlike the user) |
 | `WATSON_WHISPER_MODEL` | `~/docqa-bench/models/ggml-tiny.en-q5_1.bin` | Whisper model (`--voice`) |
@@ -185,4 +190,7 @@ cd ~/watson-rag && .venv/bin/python bench/crb_adapter.py --port 8000
 Model calls go through crb's token proxy (`CRB_LLM_BASE`, default `http://127.0.0.1:8790/v1`)
 so cost is measured. `CRB_PAGE_IMAGES=1` also attaches the top 2 page images (needs a
 vision-capable model). Model and reasoning effort follow `WATSON_LLM_MODEL` and
-`WATSON_REASONING_EFFORT` as usual.
+`WATSON_REASONING_EFFORT` as usual. The retrieval stack (ONNX arctic-embed embeddings,
+`WATSON_VEC_POOL=all`, `WATSON_RERANK=llm`; Settings table) applies to `/retrieve` and the answer prefetch; the
+adapter version string in `/health` and `run.json` names the embedding model and the rerank. `CRB_FUSE=file`
+fuses per whole page instead of per chunk. The database must be embedded with the model the adapter loads.

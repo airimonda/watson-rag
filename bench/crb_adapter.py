@@ -9,7 +9,8 @@ ingest, hybrid search and agent loop. Nothing here is tuned to the benchmark que
     GET  /health    {"ok": true, "name": "watson-rag", "version": ...}
     POST /ingest    docqa.ingest.run over the pack's <page_id>.md files; chart-like pages also get
                     their .png read by the vision model -> data/crb/<collection>/docs.sqlite
-    POST /retrieve  docqa.store.search (BM25 + Model2Vec, RRF), one chunk per page -> page ids
+    POST /retrieve  docqa.store.search (BM25 + embeddings, RRF), one chunk per page -> page ids;
+                    with WATSON_RERANK=llm the top 30 pages are reordered by one LLM call (docqa/rerank.py)
     POST /answer    e2e:  harness.answer on the collection db (tools: search_docs, sql)
                     gold: harness.answer with the given pages as the excerpts, no tools
                     web:  the 5 HTML pages are ingested into a throwaway db, then e2e on it
@@ -26,10 +27,14 @@ Environment
                           set to https://openrouter.ai/api/v1 to bypass it
     CRB_WATSON_DATA       where the collection dbs go, default data/crb
     CRB_PAGE_IMAGES=1     also attach the top 2 page images (needs a vision-capable model)
+    CRB_FUSE=file         /retrieve fuses BM25 and embeddings per whole page (file) instead of per chunk; same
+                          numbers as the offline tuning scripts (default chunk is within 0.5 of them)
     CRB_CHART_VISION=0    turn off the ingest-time chart reading (default on): chart-like pages
                           (lines of bare numbers) and near-empty pages get their .png read by the
                           vision model into a (chart) chunk; gold mode adds that reading to its page
     WATSON_LLM_MODEL, WATSON_REASONING_EFFORT, OPENROUTER_API_KEY as for Watson itself
+    WATSON_EMBED_MODEL, WATSON_VEC_POOL, WATSON_RERANK, WATSON_RERANK_CANDS, WATSON_RERANK_TIMEOUT: retrieval
+                          stack (README Settings); the version string reports the embedding model and the rerank
 """
 from __future__ import annotations
 
@@ -49,16 +54,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from docqa import harness, ingest, store, vision  # noqa: E402
+from docqa import embed, harness, ingest, rerank, store, vision  # noqa: E402
 from docqa import llm as llm_mod  # noqa: E402
 
 NAME = "watson-rag"
 CHART_VISION = os.environ.get("CRB_CHART_VISION", "1") not in ("", "0", "false")
+# /retrieve fuses BM25 and embeddings per "chunk" (default) or per whole "file" (= page), see store.search(fuse=)
+FUSE = os.environ.get("CRB_FUSE", "chunk")
+if FUSE not in ("chunk", "file"):
+    raise ValueError("CRB_FUSE=%r is not one of chunk, file" % FUSE)
 # crb stores this in run.json, so every run records which answer style and search settings ran
-VERSION = "crb-1+%s+%s+k%d%s" % (harness.ANSWER_STYLE, (os.environ.get("WATSON_SEARCH") or "hybrid").lower(),
-                                 harness.PREFETCH_K,
-                                 ("+img" if os.environ.get("CRB_PAGE_IMAGES", "") not in ("", "0", "false") else "")
-                                 + ("+chart" if CHART_VISION else ""))
+# format: crb-1+<answer style>+<search>+k<prefetch>+<embedding model>+<rerank: off or llm<candidates>>
+#         [+vecall: vector list over every chunk][+filefuse][+img][+chart]
+VERSION = "crb-1+%s+%s+k%d+%s+%s%s" % (harness.ANSWER_STYLE, (os.environ.get("WATSON_SEARCH") or "hybrid").lower(),
+                                       harness.PREFETCH_K, embed.model_name(embed.resolve()),
+                                       "llm%d" % rerank.CANDS if rerank.ENABLED else "off",
+                                       ("+vecall" if store.default_vec_pool() is None else "")
+                                       + ("+filefuse" if FUSE == "file" else "")
+                                       + ("+img" if os.environ.get("CRB_PAGE_IMAGES", "") not in ("", "0", "false") else "")
+                                       + ("+chart" if CHART_VISION else ""))
 DATA = Path(os.environ.get("CRB_WATSON_DATA", ROOT / "data" / "crb")).expanduser()
 PAGE_IMAGES = os.environ.get("CRB_PAGE_IMAGES", "") not in ("", "0", "false")
 TOOLS = [t for t in harness.TOOLS if t["function"]["name"] != "web"]   # no internet in crb
@@ -201,8 +215,28 @@ def do_retrieve(collection: str, question: str, k: int) -> list[str]:
     db = db_of(collection)
     if not db.exists():
         raise LookupError(f"collection '{collection}' is not ingested yet: call /ingest first")
-    hits = store.search(str(db), [question], k=k, per_file=1)
+    if not rerank.ENABLED:
+        hits = store.search(str(db), [question], k=k, per_file=1, fuse=FUSE)
+        return list(dict.fromkeys(page_id(h["file"]) for h in hits))[:k]
+    hits = store.search(str(db), [question], k=max(k, rerank.CANDS), per_file=1, fuse=FUSE)
+    texts = page_texts(db, [h["file"] for h in hits])
+    hits = LOOP.submit(rerank.rerank(llm_mod.default_llm(), question, hits,
+                                     excerpt=lambda h: texts.get(h["file"], h["text"]))).result(timeout=ANSWER_TIMEOUT)
     return list(dict.fromkeys(page_id(h["file"]) for h in hits))[:k]
+
+
+def page_texts(db, files: list) -> dict:
+    """file name -> the whole page: its chunks in order, joined (what the rerank model reads, cut to 600 characters)."""
+    conn = store.connect_ro(str(db))
+    try:
+        marks = ",".join("?" * len(files))
+        out: dict = {}
+        for name, text in conn.execute("SELECT f.name, c.text FROM chunks c JOIN files f ON f.id=c.file_id "
+                                       f"WHERE f.name IN ({marks}) ORDER BY c.id", files):
+            out[name] = (out[name] + " " if name in out else "") + " ".join(text.split())
+        return out
+    finally:
+        conn.close()
 
 
 def answer_stream(req: dict, out: "queue.Queue"):
@@ -220,7 +254,7 @@ def answer_stream(req: dict, out: "queue.Queue"):
             raise LookupError(f"collection '{req.get('collection')}' is not ingested yet: call /ingest first")
         db = str(db)
         if PAGE_IMAGES:
-            hits = store.search(db, [question], harness.PREFETCH_K)
+            hits = LOOP.submit(harness.prefetch(db, [question], question, llm_mod.default_llm())).result(timeout=ANSWER_TIMEOUT)
             kwargs["hits"] = hits
             kwargs["images"] = page_images(req.get("collection_dir"), hits)
     elif mode == "gold":

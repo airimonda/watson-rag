@@ -278,3 +278,28 @@ excerpts or (B) ms-marco-MiniLM-L-6-v2 on CPU over 1500 characters. Same questio
 *   The LLM latency in this run (p50 35 s) is not real: the timer ran while the event loop was blocked by the
     synchronous cross-encoder work of other questions. The earlier sequential measurement (p50 2.7 s, p90 6.8 s)
     still stands, so A has the same latency problem as LLM rerank on BM25.
+
+## Stack A wired (`bench/stack_wired_check.py`, `sweeps/stack_wired_20261202-0026.md`, 2026-12-02)
+
+Stack A (BM25 + snowflake-arctic-embed-s fusion, then LLM rerank of the top 30) is now in Watson's code:
+`docqa/embed.py` (ONNX backend, query prefix), `docqa/store.py` (vector pool, optional file-level fusion),
+`docqa/rerank.py` (`WATSON_RERANK=llm`, default off), the harness prefetch and the crb adapter's `/retrieve`.
+The check calls `crb_adapter.do_retrieve` itself on the arctic indexes, same questions as `stack_offline.py`.
+
+| System | Train mean | Pharmaceuticals | Offline (train / pharma) | Gap | Bar |
+|---|---|---|---|---|---|
+| BM25 | 22.04 | 55.65 | 22.04 / 55.65 | 0.00 | 0.1 |
+| Fusion | 29.39 | 58.80 | 29.62 / 58.70 | 0.23 | 0.5 |
+| Fusion + LLM rerank | 35.38 | 66.88 | 34.24 / 67.65 | 1.14 | 1.5 |
+
+*   Pass. The rerank gap is LLM noise (train +1.1, pharmaceuticals -0.8); 300 calls, $0.165, 3 replies without
+    usable numbers (search order kept).
+*   Chunk-level fusion with one hit per file reproduces the offline page-level fusion within 0.5 (see the sweep file
+    for both levels), so it is the default; `store.search(fuse="file")` / `CRB_FUSE=file` reproduce it to 0.1 per pack.
+*   ONNX embedder vs sentence-transformers: minimum cosine 1.000000 on 100 real chunks. Mac CPU ingest 16.7
+    chunks/s (Model2Vec: thousands/s); query 4 ms; 262 MB RSS.
+*   Latency, concurrency 1, 30 pharmaceuticals questions: rerank call p50 1.58 s, p90 4.51 s, max 4.85 s. With the
+    4 s default timeout 3 of 30 calls (10%) would fall back to the search order, so expect about 10% of the
+    rerank gain to be lost; raise `WATSON_RERANK_TIMEOUT` if the demo network is slower or the answer can wait.
+*   Voice path: the rerank delays the first spoken answer sentence by the call time (1.7-2.5 s on 5 questions; mean
+    first_say 4.4 s -> 5.7 s); the filler is spoken before it.
