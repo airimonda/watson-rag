@@ -232,3 +232,29 @@ in parallel queued at the provider (p50 7-16 s on 2026-12-01).
 
 **Reading.** Reranking is the largest retrieval gain found so far (+6.4 train, +8.9 on the held-out pack). It
 costs about 2.7 s per question, which in the answer path would push first token p90 past the 10 s cap.
+
+## Pretrained retrieval and query rewrite, offline (branch retrieval-pretrained, 2026-12-01, no judges)
+
+Same questions as the LLM rerank test (50 per train pack, 100 pharmaceuticals), nDCG@10. All three scripts reproduce
+the BM25 reference (train mean 22.04, pharmaceuticals 55.65). Pretrained models are allowed in this project.
+
+| Change | Train mean | Pharmaceuticals (validation) | Added latency per question | Details |
+|---|---|---|---|---|
+| BM25 (kept config) | 22.04 | 55.65 | - | |
+| LLM rerank, minimax low (earlier) | 28.41 | **64.56** | ~2.7 s p50 (API) | section above |
+| Cross-encoder bge-reranker-v2-m3, 30 pages x 1500 chars | **28.83** | 59.49 | 8.9 s p50 on Mac CPU (Pi ~3-5x slower) | `sweeps/rerank_ce_20261201-2031.md` |
+| Cross-encoder ms-marco-MiniLM-L-6-v2, 1500 chars | 25.52 | 58.77 | ~0.8 s p50 (5-question smoke test) | same |
+| BM25 + snowflake-arctic-embed-s, RRF weight 1 | 29.61 | 58.70 | 15 ms query; ingest ~11 chunks/s on CPU | `sweeps/embed_swap_20261201-1936.md` |
+| BM25 + bge-base-en-v1.5, RRF weight 0.5 | 27.61 | 59.58 | 48 ms query; ingest ~2 chunks/s on CPU | same |
+| Query rewrite (question + 3 minimax rewrites, fused) | 26.50 | 55.11 | 1.5 s p50 / 1.9 s p90 | `sweeps/rewrite_20261201-1826.md` |
+
+*   The LLM reranker stays best on the held-out pack (+8.9). Every pretrained option gains 3-4 points there; train
+    gains (+3.5 to +7.6) are larger than pharmaceuticals gains, so part of them may not generalize.
+*   Dense fusion gains come from reordering pages BM25 already has: BM25 misses the gold page in its top 30 for only
+    4 of 100 pharmaceuticals questions. Dense-only and fusion weight 2 lose on pharmaceuticals.
+*   bge-reranker-v2-m3 is too slow for the Pi (~27-45 s per question estimated) and needs ~1 GB RAM.
+*   Query rewrite helps train (4/4 packs) but not pharmaceuticals; it costs a second LLM call before prefetch.
+*   Harness features built, default off: `WATSON_QUERY_REWRITE=1`, `WATSON_FORCE_SEARCH=off|weak|always` (answer
+    quality unmeasured). Caveat: in crb packs one page = one file, so the `weak` rule (top 4 hits from 3+ files)
+    fires on nearly every question there; it is meant for multi-page documents.
+*   Candidate next combination (untested): BM25 + arctic-embed-s fusion as the first stage, then MiniLM or LLM rerank.
