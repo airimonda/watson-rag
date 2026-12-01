@@ -151,3 +151,8 @@ questions, and mostly on questions the fix cannot touch: in gold mode, text ques
 chart reading fell 86 -> 81 (n 48) although their input differs only by one prompt line. Most losses are
 full -> partial credit on long answers. This looks like run-to-run noise of the size seen in looks 1-3, but one
 run cannot prove it. Decision pending.
+
+**Fix 1 decision (2026-12-01, user): keep chart reading.** The gain is where the fix aims and demo-day PDFs need it;
+the text/table drop is taken as noise. Kept configuration is now `WATSON_SEARCH=bm25 WATSON_PREFETCH_K=12` +
+chart reading at ingest (`CRB_CHART_VISION=1`, the default), tag `tuned-candidate-2`. The new reference run for
+later paired comparisons is `20261130-235132`.
