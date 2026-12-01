@@ -88,7 +88,7 @@ class FakeLLM:
         finally:
             self.closed += 1
 
-    async def complete(self, messages, plugins=None, max_tokens=700):
+    async def complete(self, messages, plugins=None, max_tokens=700, effort=None):
         self.web_plugins = plugins
         await asyncio.sleep(self.web_delay)
         return {"text": self.web_text, "cost": 0.007, "urls": ["https://example.org/davao"], "model": "fake"}
@@ -534,6 +534,213 @@ async def t_llm_complete_web_plugin():
     await client.aclose()
 
 
+# ---------------------------------------------------------------- opt-in: query rewrite and forced search
+
+def hit(file, cid):
+    return {"file": file, "chunk_id": cid}
+
+
+def test_prefetch_unreliable_rules():
+    weak = harness.prefetch_unreliable
+    assert weak([]) is True                                                     # nothing matched
+    assert weak([hit("a", 1), hit("a", 2), hit("b", 3), hit("b", 4)]) is False  # two files: fine
+    assert weak([hit("a", 1), hit("b", 2), hit("c", 3), hit("a", 4)]) is True   # 3 files in the top 4
+    # a third file below the top 4 does not count
+    assert weak([hit("a", 1), hit("a", 2), hit("b", 3), hit("b", 4), hit("c", 5)]) is False
+    # with rewrites on: at least 2 of the top 4 must also be in the top 4 for the question alone
+    fused = [hit("a", 1), hit("a", 2), hit("a", 3), hit("a", 4)]
+    assert weak(fused, [hit("a", 1), hit("a", 2), hit("a", 9), hit("a", 8)]) is False
+    assert weak(fused, [hit("a", 1), hit("a", 7), hit("a", 9), hit("a", 8)]) is True
+    assert weak(fused, [hit("a", 5), hit("a", 6), hit("a", 7), hit("a", 8)]) is True
+    assert weak(fused, []) is True
+    assert weak(fused, None) is False
+
+
+def test_parse_rewrites():
+    assert harness.parse_rewrites('1. storage capacity\n- disk size limit\n"max memory"\nextra line') == [
+        "storage capacity", "disk size limit", "max memory"]
+    assert harness.parse_rewrites("a\na\nb") == ["a", "b"]
+    assert harness.parse_rewrites("") == [] and harness.parse_rewrites(None) == []
+
+
+class RewriteLLM(FakeLLM):
+    """FakeLLM whose complete() answers the rewrite prompt (and records it); web calls still work."""
+
+    def __init__(self, rounds, rewrite_text="reefer trucks fleet\nvehicle count", rewrite_delay=0.0, rewrite_error=None, **kw):
+        super().__init__(rounds, **kw)
+        self.rewrite_text, self.rewrite_delay, self.rewrite_error = rewrite_text, rewrite_delay, rewrite_error
+        self.rewrite_calls = []
+
+    async def complete(self, messages, plugins=None, max_tokens=700, effort=None):
+        if messages[0]["content"] != harness.REWRITE_PROMPT:
+            return await super().complete(messages, plugins, max_tokens, effort)
+        self.rewrite_calls.append((messages, max_tokens, effort))
+        await asyncio.sleep(self.rewrite_delay)
+        if self.rewrite_error:
+            raise self.rewrite_error
+        return {"text": self.rewrite_text, "cost": 0.0003, "urls": [], "model": "fake"}
+
+
+def flags(**kw):
+    """Set harness feature switches for one `with` block and restore them afterwards."""
+    import contextlib
+
+    @contextlib.contextmanager
+    def cm():
+        saved = {k: getattr(harness, k) for k in kw}
+        for k, v in kw.items():
+            setattr(harness, k, v)
+        try:
+            yield
+        finally:
+            for k, v in saved.items():
+                setattr(harness, k, v)
+    return cm()
+
+
+VEHICLE_Q = "How many vehicles does the company own?"   # shares no word with the fleet chunk
+
+
+async def t_features_off_by_default(tmp):
+    db = make_db(tmp)
+    assert harness.QUERY_REWRITE is False and harness.FORCE_SEARCH == "off"
+    fake = RewriteLLM([["SAY: Eighteen.\nSHOW:\n18 [fleet.json summary]"]])
+    events, done = await run(db, VEHICLE_Q, fake)
+    assert fake.rewrite_calls == [] and len(fake.calls) == 1
+    assert fake.calls[0][1] == "auto"
+    assert "(nothing matched)" in fake.calls[0][0][0]["content"]
+    for key in ("rewrite_ms", "rewrites", "forced"):
+        assert key not in done["timings"], key
+
+
+async def t_query_rewrite_widens_prefetch(tmp):
+    db = make_db(tmp)
+    fake = RewriteLLM([["SAY: Eighteen.\nSHOW:\n18 [fleet.json summary]"]])
+    with flags(QUERY_REWRITE=True):
+        events, done = await run(db, VEHICLE_Q, fake)
+    assert len(fake.rewrite_calls) == 1
+    msgs, max_tokens, effort = fake.rewrite_calls[0]
+    assert msgs[1] == {"role": "user", "content": VEHICLE_Q} and effort == "low" and max_tokens <= 400
+    assert "18 reefer trucks" in fake.calls[0][0][0]["content"], "prefetch must use the rewrites"
+    t = done["timings"]
+    assert t["rewrites"] == ["reefer trucks fleet", "vehicle count"] and t["rewrite_ms"] >= 0
+    assert done["cost_usd"] == round(0.001 + 0.0003, 6)
+    # the filler is still the first event, and only one is spoken
+    assert kinds(events)[0] == "say" and events[0].get("filler")
+    assert sum(1 for e in events if e.get("filler")) == 1
+
+
+async def t_query_rewrite_filler_before_slow_rewrite(tmp):
+    db = make_db(tmp)
+    fake = RewriteLLM([["SAY: Eighteen.\nSHOW:\n18"]], rewrite_delay=0.3)
+    stamps = []
+    with flags(QUERY_REWRITE=True, REWRITE_TIMEOUT=2.0):
+        await harness.answer(db, VEHICLE_Q, llm=fake,
+                             on_event=lambda e: stamps.append((e["type"], e.get("filler"), time.monotonic())))
+    assert stamps[0][:2] == ("say", True)
+    # the filler went out before the 0.3 s rewrite finished: the last event is later by at least about that long
+    assert stamps[-1][2] - stamps[0][2] >= 0.25
+
+
+async def t_query_rewrite_failures_fall_back_silently(tmp):
+    db = make_db(tmp)
+    base = FakeLLM([["SAY: x.\nSHOW:\nx"]])
+    await run(db, VEHICLE_Q, base)
+    for kw in ({"rewrite_delay": 5.0}, {"rewrite_error": llm.LLMError("boom")}, {"rewrite_error": ValueError("odd")},
+               {"rewrite_text": "  \n "}):
+        fake = RewriteLLM([["SAY: x.\nSHOW:\nx"]], **kw)
+        with flags(QUERY_REWRITE=True, REWRITE_TIMEOUT=0.2):
+            t0 = time.monotonic()
+            events, done = await run(db, VEHICLE_Q, fake)
+        assert time.monotonic() - t0 < 1.0, kw
+        assert done["error"] is None and done["timings"]["rewrites"] == [], kw
+        assert fake.calls[0][0][0]["content"] == base.calls[0][0][0]["content"], "same prompt as without a rewrite"
+        assert done["cost_usd"] == (0.0013 if "rewrite_text" in kw else 0.001)   # an empty reply still cost money
+
+
+async def t_query_rewrite_skipped_for_given_hits(tmp):
+    db = make_db(tmp)
+    fake = RewriteLLM([["SAY: x.\nSHOW:\nx"]])
+    with flags(QUERY_REWRITE=True):
+        events, done = await run(db, VEHICLE_Q, fake, hits=[])
+    assert fake.rewrite_calls == [] and "rewrite_ms" not in done["timings"]
+
+
+async def t_force_search_always(tmp):
+    db = make_db(tmp)
+    fake = FakeLLM([[call("search_docs", queries=["fleet"])], ["SAY: Eighteen.\nSHOW:\n18"]])
+    with flags(FORCE_SEARCH="always"):
+        events, done = await run(db, "How many reefer trucks?", fake)
+    assert [c[1] for c in fake.calls] == ["required", "auto"], [c[1] for c in fake.calls]
+    assert done["timings"]["forced"] is True and done["rounds"] == 2
+    # a guess written before the forced call is never spoken, and not handed back to the model
+    fake = FakeLLM([["SAY: Probably twelve.\nSHOW:\nguess", call("search_docs", queries=["fleet"])],
+                    ["SAY: Eighteen.\nSHOW:\n18"]])
+    with flags(FORCE_SEARCH="always"):
+        events, done = await run(db, "How many reefer trucks?", fake)
+    said = [e["text"] for e in events if e["type"] == "say"]
+    assert said == ["Let me check.", "Eighteen."] and "guess" not in done["show"], said
+    assert not any("twelve" in str(m.get("content")) for m in fake.calls[1][0] if m["role"] == "assistant")
+    # a model that ignores the forced choice and just answers: its text is spoken as usual
+    fake = FakeLLM([["SAY: Eighteen.\nSHOW:\n18"]])
+    with flags(FORCE_SEARCH="always"):
+        events, done = await run(db, "How many reefer trucks?", fake)
+    assert done["say"] == "Eighteen." and done["rounds"] == 1
+    # without tools there is nothing to force
+    fake = FakeLLM([["SAY: x.\nSHOW:\nx"]])
+    with flags(FORCE_SEARCH="always"):
+        events, done = await run(db, "q", fake, tools=[])
+    assert fake.calls[0][1] is None and done["timings"]["forced"] is False
+
+
+def make_scatter_db(tmp, n_files):
+    """n_files files, each with one chunk about 'turbine', so a search for it spreads over n_files files."""
+    path = os.path.join(tmp, "scatter.sqlite")
+    conn = store.open_db(path)
+    for fid in range(1, n_files + 1):
+        conn.execute("INSERT INTO files(id, name, status) VALUES (?,?, 'ingested')", (fid, "paper%d.pdf" % fid))
+        store.add_chunk(conn, fid, "p.1", "", "text", "paper%d.pdf\nThe turbine rotor speed is %d rpm." % (fid, 100 + fid))
+    conn.commit()
+    conn.close()
+    return path
+
+
+async def t_force_search_weak(tmp):
+    scattered, focused = make_scatter_db(tmp, 4), make_db(tmp)
+    with flags(FORCE_SEARCH="weak"):
+        fake = FakeLLM([[call("search_docs", queries=["turbine"])], ["SAY: x.\nSHOW:\nx"]])
+        events, done = await run(scattered, "What is the turbine rotor speed?", fake)
+        assert [c[1] for c in fake.calls] == ["required", "auto"] and done["timings"]["forced"] is True
+        fake = FakeLLM([["SAY: Eighteen.\nSHOW:\n18"]])
+        events, done = await run(focused, "How many reefer trucks?", fake)
+        assert [c[1] for c in fake.calls] == ["auto"] and done["timings"]["forced"] is False
+        # nothing matched at all counts as weak
+        fake = FakeLLM([[call("search_docs", queries=["fleet"])], ["SAY: x.\nSHOW:\nx"]])
+        events, done = await run(focused, VEHICLE_Q, fake)
+        assert fake.calls[0][1] == "required" and done["timings"]["forced"] is True
+
+
+async def t_force_weak_with_rewrite_compares_to_original(tmp):
+    """Rewrites that replace the question's own hits (fewer than 2 of the top 4 shared) trigger the search."""
+    db = make_scatter_db(tmp, 2)
+    conn = store.open_db(db)
+    for i in range(6):   # the rewrite's 'blade' chunks all sit in paper1 and outrank nothing the question found
+        store.add_chunk(conn, 1, "p.%d" % (i + 2), "", "text", "paper1.pdf\nThe blade pitch angle %d" % i)
+    conn.commit()
+    conn.close()
+    q = "What is the turbine rotor speed?"
+    with flags(FORCE_SEARCH="weak", QUERY_REWRITE=True):
+        # rewrite = the same words as the question: hits agree, not forced
+        fake = RewriteLLM([["SAY: x.\nSHOW:\nx"]], rewrite_text="turbine rotor speed")
+        events, done = await run(db, q, fake)
+        assert done["timings"]["forced"] is False, done["timings"]
+        # rewrite pulls in different chunks: forced
+        fake = RewriteLLM([[call("search_docs", queries=["x"])], ["SAY: x.\nSHOW:\nx"]],
+                          rewrite_text="blade pitch angle\nblade pitch\npitch angle")
+        events, done = await run(db, q, fake)
+        assert done["timings"]["forced"] is True and fake.calls[0][1] == "required", done["timings"]
+
+
 # ---------------------------------------------------------------- the scorer
 
 def test_scoring_rules():
@@ -567,11 +774,15 @@ def without_tmp(fn):
 
 
 TESTS = [test_scoring_rules, test_parser_labeled_and_split_everywhere, test_parser_emits_sentence_as_soon_as_it_ends,
-         test_parser_without_labels_and_variants, test_screen_pointer_only_for_long_show]
+         test_parser_without_labels_and_variants, test_screen_pointer_only_for_long_show,
+         test_prefetch_unreliable_rules, test_parse_rewrites]
 TESTS += [with_tmp(f) for f in (t_basic, t_no_tools_markup_retry, t_say_streams_before_show_finishes, t_tools_parallel_and_filler_once,
                                 t_round_cap, t_reasoning_effort, t_wall_clock_cap, t_tool_timeout_and_errors, t_result_truncated,
                                 t_cancel_mid_stream, t_cancel_during_tools, t_llm_error_gives_spoken_fallback,
-                                t_images, t_history_keeps_last_four)]
+                                t_images, t_history_keeps_last_four, t_features_off_by_default,
+                                t_query_rewrite_widens_prefetch, t_query_rewrite_filler_before_slow_rewrite,
+                                t_query_rewrite_failures_fall_back_silently, t_query_rewrite_skipped_for_given_hits,
+                                t_force_search_always, t_force_search_weak, t_force_weak_with_rewrite_compares_to_original)]
 TESTS += [without_tmp(f) for f in (t_llm_stream_parses_text_and_tool_calls,
                                    t_llm_retries_reasoning_relay_and_fallback, t_llm_complete_web_plugin)]
 

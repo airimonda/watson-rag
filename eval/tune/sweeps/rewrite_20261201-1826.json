@@ -1,0 +1,135 @@
+{
+ "model": "minimax/minimax-m3.1-flash",
+ "effort": "low",
+ "calls": 299,
+ "cost_usd": 0.01787,
+ "cost_per_call_usd": 6e-05,
+ "latency_sequential_s": {
+  "n": 30,
+  "p50": 1.461,
+  "p90": 1.909
+ },
+ "latency_concurrent_s": {
+  "n": 299,
+  "p50": 1.854,
+  "p90": 2.766
+ },
+ "train_mean": {
+  "original": {
+   "ndcg10": 22.0423206192321,
+   "gold_in_context": 0.505
+  },
+  "fused": {
+   "ndcg10": 26.49517242751849,
+   "gold_in_context": 0.5700000000000001
+  },
+  "rewrites_only": {
+   "ndcg10": 26.280383525708825,
+   "gold_in_context": 0.57
+  }
+ },
+ "pharma": {
+  "original": {
+   "ndcg10": 55.648872234810106,
+   "gold_in_context": 0.9
+  },
+  "fused": {
+   "ndcg10": 55.11235988812311,
+   "gold_in_context": 0.92
+  },
+  "rewrites_only": {
+   "ndcg10": 50.065269770918164,
+   "gold_in_context": 0.86
+  }
+ },
+ "per_pack": {
+  "vidore_v3_energy": {
+   "n": 50,
+   "no_rewrites": 1,
+   "original": {
+    "ndcg10": 13.498174906461362,
+    "gold_in_context": 0.3
+   },
+   "fused": {
+    "ndcg10": 18.82541363593872,
+    "gold_in_context": 0.38
+   },
+   "rewrites_only": {
+    "ndcg10": 21.31992933789822,
+    "gold_in_context": 0.42
+   }
+  },
+  "vidore_v3_finance_en": {
+   "n": 50,
+   "no_rewrites": 0,
+   "original": {
+    "ndcg10": 32.343366736151395,
+    "gold_in_context": 0.66
+   },
+   "fused": {
+    "ndcg10": 34.4228647288486,
+    "gold_in_context": 0.66
+   },
+   "rewrites_only": {
+    "ndcg10": 33.876435336283606,
+    "gold_in_context": 0.62
+   }
+  },
+  "vidore_v3_industrial": {
+   "n": 50,
+   "no_rewrites": 0,
+   "original": {
+    "ndcg10": 26.93919438120495,
+    "gold_in_context": 0.6
+   },
+   "fused": {
+    "ndcg10": 31.589613860025935,
+    "gold_in_context": 0.64
+   },
+   "rewrites_only": {
+    "ndcg10": 29.063391074502327,
+    "gold_in_context": 0.66
+   }
+  },
+  "vidore_v3_physics": {
+   "n": 50,
+   "no_rewrites": 0,
+   "original": {
+    "ndcg10": 15.388546453110703,
+    "gold_in_context": 0.46
+   },
+   "fused": {
+    "ndcg10": 21.142797485260708,
+    "gold_in_context": 0.6
+   },
+   "rewrites_only": {
+    "ndcg10": 20.86177835415114,
+    "gold_in_context": 0.58
+   }
+  },
+  "vidore_v3_pharmaceuticals": {
+   "n": 100,
+   "no_rewrites": 0,
+   "original": {
+    "ndcg10": 55.648872234810106,
+    "gold_in_context": 0.9
+   },
+   "fused": {
+    "ndcg10": 55.11235988812311,
+    "gold_in_context": 0.92
+   },
+   "rewrites_only": {
+    "ndcg10": 50.065269770918164,
+    "gold_in_context": 0.86
+   }
+  }
+ },
+ "self_check": {
+  "train": 22.0423206192321,
+  "pharma": 55.648872234810106,
+  "expected": {
+   "train": 22.04,
+   "pharma": 55.65
+  }
+ }
+}

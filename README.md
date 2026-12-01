@@ -129,6 +129,8 @@ drag hint, upload and typed question).
 | `WATSON_LLM_MODEL` | `minimax/minimax-m3.1-flash` | answer model |
 | `WATSON_LLM_FALLBACK` | `anthropic/claude-haiku-5.5` | used after 3 failures |
 | `WATSON_REASONING_EFFORT` | `medium` | `off` sends reasoning-off |
+| `WATSON_QUERY_REWRITE` | off | `1` = before the prefetch, one short low-effort call (3 s limit, silent fallback) writes up to 3 alternative search queries; the prefetch searches the question plus the rewrites. The filler is spoken first. Read once at import |
+| `WATSON_FORCE_SEARCH` | `off` | `always` = round 1 must call a tool (`tool_choice: required`); `weak` = only when the prefetch looks unreliable (top 4 hits from 3+ files, or with rewrites on, fewer than 2 of them shared with the question-only search); see `harness.prefetch_unreliable`. Read once at import |
 | `WATSON_VISION_MODEL` | `google/gemini-3.5-flash-lite` | image captions |
 | `WATSON_EMBED_MODEL` | `models/potion-base-8M` if present | embedding model |
 | `WATSON_SEARCH` | hybrid | `bm25` = keyword only |
