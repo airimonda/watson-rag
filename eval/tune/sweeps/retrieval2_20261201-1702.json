@@ -1,0 +1,1277 @@
+{
+ "current": {
+  "agg": "max",
+  "pool": 50,
+  "stop": "base",
+  "phrase": false
+ },
+ "winner": {
+  "agg": "max",
+  "pool": 50,
+  "stop": "base",
+  "phrase": false
+ },
+ "rows": [
+  {
+   "variant": {
+    "agg": "max",
+    "pool": 50,
+    "stop": "+instr",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 21.730623009894718,
+     "gold_in_context": 0.4383116883116883
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 49.99188271494123,
+     "gold_in_context": 0.8252427184466019
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 45.10105615296651,
+     "gold_in_context": 0.7809187279151943
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 22.01671131584788,
+     "gold_in_context": 0.543046357615894
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 57.98475152016515,
+     "gold_in_context": 0.9065934065934066
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "max",
+    "pool": 100,
+    "stop": "+instr",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 21.730623009894718,
+     "gold_in_context": 0.42857142857142855
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 49.99188271494123,
+     "gold_in_context": 0.8220064724919094
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 45.10105615296651,
+     "gold_in_context": 0.7773851590106007
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 22.01671131584788,
+     "gold_in_context": 0.543046357615894
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 57.98475152016515,
+     "gold_in_context": 0.9065934065934066
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "max",
+    "pool": 200,
+    "stop": "+instr",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 21.730623009894718,
+     "gold_in_context": 0.42207792207792205
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 49.99188271494123,
+     "gold_in_context": 0.7961165048543689
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 45.10105615296651,
+     "gold_in_context": 0.7632508833922261
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 22.01671131584788,
+     "gold_in_context": 0.543046357615894
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 57.98475152016515,
+     "gold_in_context": 0.9065934065934066
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "max",
+    "pool": 50,
+    "stop": "base",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 21.509046534107878,
+     "gold_in_context": 0.4318181818181818
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 50.04815533180074,
+     "gold_in_context": 0.8155339805825242
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 44.96992471928898,
+     "gold_in_context": 0.7809187279151943
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 21.55228472240338,
+     "gold_in_context": 0.5397350993377483
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 58.35342583250862,
+     "gold_in_context": 0.9065934065934066
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "max",
+    "pool": 100,
+    "stop": "base",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 21.509046534107878,
+     "gold_in_context": 0.42207792207792205
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 50.04815533180074,
+     "gold_in_context": 0.8058252427184466
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 44.96992471928898,
+     "gold_in_context": 0.7809187279151943
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 21.55228472240338,
+     "gold_in_context": 0.5397350993377483
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 58.35342583250862,
+     "gold_in_context": 0.9065934065934066
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "max",
+    "pool": 200,
+    "stop": "base",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 21.509046534107878,
+     "gold_in_context": 0.4155844155844156
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 50.04815533180074,
+     "gold_in_context": 0.7799352750809061
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 44.96992471928898,
+     "gold_in_context": 0.7632508833922261
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 21.55228472240338,
+     "gold_in_context": 0.5397350993377483
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 58.35342583250862,
+     "gold_in_context": 0.9065934065934066
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "max",
+    "pool": 50,
+    "stop": "+instr",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 21.022219878560712,
+     "gold_in_context": 0.42857142857142855
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 48.5405381795882,
+     "gold_in_context": 0.7928802588996764
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 44.64265891237356,
+     "gold_in_context": 0.7314487632508834
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 21.059752626956605,
+     "gold_in_context": 0.543046357615894
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 55.10610128803431,
+     "gold_in_context": 0.8901098901098901
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "max",
+    "pool": 100,
+    "stop": "+instr",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 21.022219878560712,
+     "gold_in_context": 0.4155844155844156
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 48.5405381795882,
+     "gold_in_context": 0.7799352750809061
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 44.64265891237356,
+     "gold_in_context": 0.7279151943462897
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 21.059752626956605,
+     "gold_in_context": 0.543046357615894
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 55.10610128803431,
+     "gold_in_context": 0.8873626373626373
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "max",
+    "pool": 200,
+    "stop": "+instr",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 21.022219878560712,
+     "gold_in_context": 0.4090909090909091
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 48.5405381795882,
+     "gold_in_context": 0.7508090614886731
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 44.64265891237356,
+     "gold_in_context": 0.7208480565371025
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 21.059752626956605,
+     "gold_in_context": 0.543046357615894
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 55.10610128803431,
+     "gold_in_context": 0.8873626373626373
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "max",
+    "pool": 50,
+    "stop": "base",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 20.87510749596608,
+     "gold_in_context": 0.4253246753246753
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 48.69843019406596,
+     "gold_in_context": 0.7928802588996764
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 44.60474584802855,
+     "gold_in_context": 0.7385159010600707
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 20.61881193518928,
+     "gold_in_context": 0.5397350993377483
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 55.28676880660732,
+     "gold_in_context": 0.8928571428571429
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "max",
+    "pool": 100,
+    "stop": "base",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 20.87510749596608,
+     "gold_in_context": 0.41233766233766234
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 48.69843019406596,
+     "gold_in_context": 0.7766990291262136
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 44.60474584802855,
+     "gold_in_context": 0.7314487632508834
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 20.61881193518928,
+     "gold_in_context": 0.5397350993377483
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 55.28676880660732,
+     "gold_in_context": 0.8901098901098901
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "max",
+    "pool": 200,
+    "stop": "base",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 20.87510749596608,
+     "gold_in_context": 0.40584415584415584
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 48.69843019406596,
+     "gold_in_context": 0.7605177993527508
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 44.60474584802855,
+     "gold_in_context": 0.7243816254416962
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 20.61881193518928,
+     "gold_in_context": 0.5397350993377483
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 55.28676880660732,
+     "gold_in_context": 0.8901098901098901
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum2",
+    "pool": 50,
+    "stop": "+instr",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 21.050021100508214,
+     "gold_in_context": 0.3961038961038961
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 43.516390276956805,
+     "gold_in_context": 0.7152103559870551
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 34.54825842460489,
+     "gold_in_context": 0.6713780918727915
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 19.18059404214842,
+     "gold_in_context": 0.5298013245033113
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 48.655634275558384,
+     "gold_in_context": 0.8736263736263736
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum2",
+    "pool": 50,
+    "stop": "base",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 20.78033771615234,
+     "gold_in_context": 0.3961038961038961
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 43.53992282291816,
+     "gold_in_context": 0.7152103559870551
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 34.7946629757407,
+     "gold_in_context": 0.6749116607773852
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 18.63667083183485,
+     "gold_in_context": 0.5264900662251656
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 48.34805991821766,
+     "gold_in_context": 0.8763736263736264
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum3",
+    "pool": 50,
+    "stop": "+instr",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 20.653805886242274,
+     "gold_in_context": 0.38961038961038963
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 40.526327151571714,
+     "gold_in_context": 0.6828478964401294
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 33.391492358397954,
+     "gold_in_context": 0.6607773851590106
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 19.18059404214842,
+     "gold_in_context": 0.5298013245033113
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 47.84757608108484,
+     "gold_in_context": 0.8708791208791209
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum2",
+    "pool": 50,
+    "stop": "+instr",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 20.329036125200485,
+     "gold_in_context": 0.38961038961038963
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 42.559203464949775,
+     "gold_in_context": 0.7055016181229773
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 31.792346378409135,
+     "gold_in_context": 0.6607773851590106
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 18.41832361900415,
+     "gold_in_context": 0.5298013245033113
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 46.51851852668833,
+     "gold_in_context": 0.8626373626373627
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum3",
+    "pool": 50,
+    "stop": "base",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 20.42642829553718,
+     "gold_in_context": 0.38961038961038963
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 40.51492679303639,
+     "gold_in_context": 0.6828478964401294
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 33.46216020451622,
+     "gold_in_context": 0.6643109540636042
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 18.63667083183485,
+     "gold_in_context": 0.5264900662251656
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 47.37402230765182,
+     "gold_in_context": 0.8736263736263736
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum2",
+    "pool": 50,
+    "stop": "base",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 20.195473415728433,
+     "gold_in_context": 0.38636363636363635
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 42.51258470216311,
+     "gold_in_context": 0.7055016181229773
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 32.02951782034719,
+     "gold_in_context": 0.6713780918727915
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 17.920642724574112,
+     "gold_in_context": 0.5231788079470199
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 46.64128339059524,
+     "gold_in_context": 0.8681318681318682
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum3",
+    "pool": 50,
+    "stop": "+instr",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 20.01234853220331,
+     "gold_in_context": 0.37987012987012986
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 39.52506847105846,
+     "gold_in_context": 0.6407766990291263
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 31.314280104532244,
+     "gold_in_context": 0.6537102473498233
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 18.41832361900415,
+     "gold_in_context": 0.5298013245033113
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 45.625861256392156,
+     "gold_in_context": 0.8571428571428571
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum3",
+    "pool": 50,
+    "stop": "base",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 19.94869257340161,
+     "gold_in_context": 0.37662337662337664
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 39.45193248889123,
+     "gold_in_context": 0.6440129449838188
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 31.520860382213097,
+     "gold_in_context": 0.6643109540636042
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 17.920642724574112,
+     "gold_in_context": 0.5231788079470199
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 45.669962161732066,
+     "gold_in_context": 0.8626373626373627
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum2",
+    "pool": 100,
+    "stop": "+instr",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 19.621127962619777,
+     "gold_in_context": 0.35714285714285715
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 42.55666288040817,
+     "gold_in_context": 0.686084142394822
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 28.620228430804953,
+     "gold_in_context": 0.5371024734982333
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 17.827922593270603,
+     "gold_in_context": 0.5198675496688742
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 41.22572191159466,
+     "gold_in_context": 0.7939560439560439
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum2",
+    "pool": 100,
+    "stop": "base",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 19.53429853713945,
+     "gold_in_context": 0.35714285714285715
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 42.31121070975477,
+     "gold_in_context": 0.686084142394822
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 29.210060667686513,
+     "gold_in_context": 0.5406360424028268
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 17.504794833569214,
+     "gold_in_context": 0.5198675496688742
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 41.0606245038547,
+     "gold_in_context": 0.7994505494505495
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum2",
+    "pool": 200,
+    "stop": "base",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 19.827953165961816,
+     "gold_in_context": 0.35064935064935066
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 42.806134407182455,
+     "gold_in_context": 0.6828478964401294
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 27.036400030502254,
+     "gold_in_context": 0.4664310954063604
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 17.355747837444955,
+     "gold_in_context": 0.5033112582781457
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 38.27827197179705,
+     "gold_in_context": 0.7472527472527473
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum2",
+    "pool": 200,
+    "stop": "+instr",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 19.990077013630522,
+     "gold_in_context": 0.35064935064935066
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 42.87639423844037,
+     "gold_in_context": 0.6828478964401294
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 26.376458175260122,
+     "gold_in_context": 0.4664310954063604
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 17.67648982220978,
+     "gold_in_context": 0.5033112582781457
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 38.272262953876556,
+     "gold_in_context": 0.7527472527472527
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum2",
+    "pool": 100,
+    "stop": "base",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 19.188024823757875,
+     "gold_in_context": 0.35064935064935066
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 41.62204540831316,
+     "gold_in_context": 0.686084142394822
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 27.173725795053283,
+     "gold_in_context": 0.4840989399293286
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 16.715207853034073,
+     "gold_in_context": 0.5165562913907285
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 39.41094454904192,
+     "gold_in_context": 0.7857142857142857
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum2",
+    "pool": 100,
+    "stop": "+instr",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 19.306035554312064,
+     "gold_in_context": 0.35064935064935066
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 41.50934743777086,
+     "gold_in_context": 0.686084142394822
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 26.638397329190976,
+     "gold_in_context": 0.48056537102473496
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 17.02416932079598,
+     "gold_in_context": 0.5165562913907285
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 39.814852245884126,
+     "gold_in_context": 0.7774725274725275
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum2",
+    "pool": 200,
+    "stop": "+instr",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 19.42187828160992,
+     "gold_in_context": 0.35064935064935066
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 41.79472932496223,
+     "gold_in_context": 0.6796116504854369
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 25.32125695896136,
+     "gold_in_context": 0.45229681978798586
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 16.894867229307184,
+     "gold_in_context": 0.5033112582781457
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 37.2709928789709,
+     "gold_in_context": 0.7472527472527473
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum2",
+    "pool": 200,
+    "stop": "base",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 19.285509658459418,
+     "gold_in_context": 0.35064935064935066
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 41.79993476925212,
+     "gold_in_context": 0.6763754045307443
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 25.638136810257002,
+     "gold_in_context": 0.45229681978798586
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 16.585435148092454,
+     "gold_in_context": 0.5033112582781457
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 37.072992378228534,
+     "gold_in_context": 0.7362637362637363
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum3",
+    "pool": 100,
+    "stop": "+instr",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 19.11060250669948,
+     "gold_in_context": 0.3474025974025974
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 38.85250162585078,
+     "gold_in_context": 0.6504854368932039
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 26.927706032584844,
+     "gold_in_context": 0.5159010600706714
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 17.809612773718555,
+     "gold_in_context": 0.5198675496688742
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 40.00258633086631,
+     "gold_in_context": 0.7939560439560439
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum3",
+    "pool": 100,
+    "stop": "base",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 19.2286038615128,
+     "gold_in_context": 0.3474025974025974
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 38.53429408249913,
+     "gold_in_context": 0.6440129449838188
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 27.36615565198232,
+     "gold_in_context": 0.5229681978798587
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 17.460045426987072,
+     "gold_in_context": 0.5198675496688742
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 39.82124541750617,
+     "gold_in_context": 0.7994505494505495
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum3",
+    "pool": 100,
+    "stop": "base",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 18.680535507901848,
+     "gold_in_context": 0.3409090909090909
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 38.89072841082468,
+     "gold_in_context": 0.6181229773462783
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 26.027585927237027,
+     "gold_in_context": 0.4664310954063604
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 16.68344947016671,
+     "gold_in_context": 0.5165562913907285
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 38.130909864359474,
+     "gold_in_context": 0.7774725274725275
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum3",
+    "pool": 100,
+    "stop": "+instr",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 18.739384123713222,
+     "gold_in_context": 0.3409090909090909
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 38.66033464610339,
+     "gold_in_context": 0.6181229773462783
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 25.527836681903736,
+     "gold_in_context": 0.45936395759717313
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 17.00585950124394,
+     "gold_in_context": 0.5165562913907285
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 38.3499299971876,
+     "gold_in_context": 0.7692307692307693
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum3",
+    "pool": 200,
+    "stop": "+instr",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 19.123689413247746,
+     "gold_in_context": 0.3409090909090909
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 39.169311011346416,
+     "gold_in_context": 0.6310679611650486
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 23.955841720614266,
+     "gold_in_context": 0.4134275618374558
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 17.57431472319028,
+     "gold_in_context": 0.5033112582781457
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 35.542516162407324,
+     "gold_in_context": 0.717032967032967
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum3",
+    "pool": 200,
+    "stop": "base",
+    "phrase": false
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 19.00346665573605,
+     "gold_in_context": 0.33766233766233766
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 39.010165505823934,
+     "gold_in_context": 0.6310679611650486
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 24.241829270752017,
+     "gold_in_context": 0.4204946996466431
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 17.23039711039394,
+     "gold_in_context": 0.5033112582781457
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 35.57043470043521,
+     "gold_in_context": 0.7032967032967034
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum3",
+    "pool": 200,
+    "stop": "+instr",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 18.54341878297646,
+     "gold_in_context": 0.33766233766233766
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 38.93117247256743,
+     "gold_in_context": 0.6213592233009708
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 23.488101443357607,
+     "gold_in_context": 0.4204946996466431
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 16.792692130287683,
+     "gold_in_context": 0.5033112582781457
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 34.614642250340154,
+     "gold_in_context": 0.6978021978021978
+    }
+   }
+  },
+  {
+   "variant": {
+    "agg": "sum3",
+    "pool": 200,
+    "stop": "base",
+    "phrase": true
+   },
+   "results": {
+    "vidore_v3_energy": {
+     "n": 308,
+     "ndcg10": 18.38437002540244,
+     "gold_in_context": 0.3344155844155844
+    },
+    "vidore_v3_finance_en": {
+     "n": 309,
+     "ndcg10": 38.91274517740246,
+     "gold_in_context": 0.6213592233009708
+    },
+    "vidore_v3_industrial": {
+     "n": 283,
+     "ndcg10": 23.46607170910565,
+     "gold_in_context": 0.4204946996466431
+    },
+    "vidore_v3_physics": {
+     "n": 302,
+     "ndcg10": 16.440451742192668,
+     "gold_in_context": 0.5033112582781457
+    },
+    "vidore_v3_pharmaceuticals": {
+     "n": 364,
+     "ndcg10": 34.58447892410935,
+     "gold_in_context": 0.6923076923076923
+    }
+   }
+  }
+ ],
+ "runtime_s": 82.2
+}

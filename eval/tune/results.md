@@ -201,3 +201,34 @@ Above the median on 1 of 7 tests (CRAG, rank 1 of 9). HR end to end is level wit
 change (gold 1.0, e2e 1.6, CRAG 2.4), but each minimax call was about 3x slower (gold mode, one call per question:
 p50 8.0 s against 2.5 s on 2026-11-30) and ingest vision calls 6x slower (p50 15.4 s against 2.4 s): the provider was
 slow during this run. Ingest took 117 s (CS) and 556 s (HR).
+
+## Retrieval round 2 (Mac, free): page aggregation, stop words, phrases (`bench/sweep_retrieval2.py`)
+
+All 36 combinations of page score (best chunk / sum of best 2 / best 3), BM25 pool (50/100/200),
+instruction-word stop words and adjacent-pair phrase matching, BM25 only, prefetch 12. Self-check: the current
+setup reproduces pharmaceuticals nDCG@10 58.35. Result in `eval/tune/sweeps/retrieval2_20261201-1702.json`.
+
+*   Nothing beats the current setup. Summing chunks: -5 to -10 nDCG on train (long pages win on volume).
+    Phrases: -0.8, worse on 4/4 packs. Instruction stop words: +0.19 (below the 0.5 bar), pharma -0.4. Pool: no
+    effect on nDCG. Free BM25 tuning is exhausted.
+
+## LLM reranking, offline (`bench/rerank_offline.py`, no judges)
+
+BM25 top 30 pages, 600 characters of each, minimax-m3.1-flash (reasoning low) returns the 10 best page numbers;
+the rest keep BM25 order. 50 questions per train pack, 100 pharmaceuticals.
+
+| Pack | BM25 | Reranked (minimax, 30 x 600) | gemini-3.5-flash-lite, reasoning off |
+|---|---|---|---|
+| energy | 13.50 | 27.51 | 22.51 |
+| finance_en | 32.34 | 39.44 | 46.19 |
+| industrial | 26.94 | 27.66 | 26.91 |
+| physics | 15.39 | 19.01 | 19.04 |
+| **pharmaceuticals (validation)** | **55.65** | **64.56** | **65.23** |
+| train mean | 22.04 | 28.41 (4/4 better) | 28.66 (3/4 better) |
+
+Cost per question: minimax about $0.0005, gemini about $0.0015. A smaller prompt (20 pages x 400 characters)
+gained less (pharma +5.2). Latency: one request at a time (as crb sends them) p50 2.7 s, p90 6.8 s; 4-8 requests
+in parallel queued at the provider (p50 7-16 s on 2026-12-01).
+
+**Reading.** Reranking is the largest retrieval gain found so far (+6.4 train, +8.9 on the held-out pack). It
+costs about 2.7 s per question, which in the answer path would push first token p90 past the 10 s cap.
