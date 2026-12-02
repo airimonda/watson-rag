@@ -100,7 +100,7 @@ class OnnxModel:
     order is the input order.
     """
 
-    def __init__(self, onnx_path, tokenizer_path, pooling="cls", max_length=512, batch=32, threads=None):
+    def __init__(self, onnx_path, tokenizer_path, pooling="cls", max_length=512, batch=8, threads=None):
         import onnxruntime as ort
         from tokenizers import Tokenizer
 
@@ -115,6 +115,9 @@ class OnnxModel:
         # no spinning: an idle spinning ORT thread would eat a whole core on the Pi (same as voice.py)
         opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
         opts.add_session_config_entry("session.inter_op.allow_spinning", "0")
+        # no memory arena: the arena keeps its peak forever, and one batch of long chunks pushed the
+        # Pi adapter to 2.2 GB RSS and into swap (2026-12-02 stack A run)
+        opts.enable_cpu_mem_arena = False
         self.session = ort.InferenceSession(onnx_path, opts, providers=["CPUExecutionProvider"])
         self.inputs = {i.name for i in self.session.get_inputs()}
 
@@ -152,15 +155,16 @@ def onnx_files(spec):
     name = model_name(spec)
     settings = dict(ONNX_MODELS.get(name, {"pooling": "cls", "max_length": 512, "query_prefix": "", "passage_prefix": ""}))
     if os.path.isdir(spec):
-        onnx = next((os.path.join(spec, f) for f in ("model.onnx", "onnx/model.onnx")
-                     if os.path.exists(os.path.join(spec, f))), None)
-        tok = os.path.join(spec, "tokenizer.json")
-        if onnx is None or not os.path.exists(tok):
-            return None
         extra = os.path.join(spec, "watson_embed.json")
         if os.path.exists(extra):
             with open(extra) as f:
                 settings.update(json.load(f))
+        # watson_embed.json may name another export, e.g. "onnx_file": "onnx/model_int8.onnx"
+        names = [settings["onnx_file"]] if settings.get("onnx_file") else ["model.onnx", "onnx/model.onnx"]
+        onnx = next((os.path.join(spec, f) for f in names if os.path.exists(os.path.join(spec, f))), None)
+        tok = os.path.join(spec, "tokenizer.json")
+        if onnx is None or not os.path.exists(tok):
+            return None
         return onnx, tok, settings
     if name in ONNX_MODELS and spec == ONNX_MODELS[name]["repo"]:
         from huggingface_hub import hf_hub_download
@@ -175,7 +179,7 @@ def load(spec):
     found = onnx_files(spec)
     if found:
         onnx, tok, st = found
-        model = OnnxModel(onnx, tok, st.get("pooling", "cls"), int(st.get("max_length", 512)))
+        model = OnnxModel(onnx, tok, st.get("pooling", "cls"), int(st.get("max_length", 512)), int(st.get("batch", 8)))
         return Embedder(model, model_name(spec), st.get("query_prefix", ""), st.get("passage_prefix", ""))
     from model2vec import StaticModel
 
