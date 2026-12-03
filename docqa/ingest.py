@@ -274,6 +274,8 @@ class Ctx:
 
     def embed(self, at_least=embed.BATCH):
         """Give every chunk added so far a vector, once `at_least` new ones are waiting."""
+        if not getattr(self, "vectors", True):  # run(..., embed=False): keyword search only
+            return
         if self.p["chunks"] - self.embedded < at_least:
             return
         t = time.perf_counter()
@@ -953,14 +955,19 @@ def phase_b(ctx, model, concurrency, out):
     asyncio.run(vision.caption_many(items, on_done, model=model, concurrency=concurrency))
 
 
-def run(src, db_path, vision=True, model=None, concurrency=16, max_images=5000, out=None):
-    """Ingest src (zip or folder) into a fresh db at db_path.  Returns the final progress dict."""
+def run(src, db_path, vision=True, model=None, concurrency=16, max_images=5000, out=None, embed=True):
+    """Ingest src (zip or folder) into a fresh db at db_path.  Returns the final progress dict.
+
+    embed=False writes no vectors (search on that db is keyword-only); the crb adapter uses it for the
+    small per-question CRAG corpora, where embedding on the Pi took longer than the answer itself.
+    """
     for suffix in ("", "-wal", "-shm"):  # always start from an empty db
         if os.path.exists(db_path + suffix):
             os.remove(db_path + suffix)
     conn = store.open_db(db_path)
     work = tempfile.mkdtemp(dir=os.path.dirname(os.path.abspath(db_path)), prefix=".ingest_")
     ctx = Ctx(conn, db_path, work, max_images)
+    ctx.vectors = embed
     try:
         ctx.emit("unpack", out)
         entries = unpack(src, work)

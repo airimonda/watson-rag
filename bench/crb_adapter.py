@@ -72,9 +72,13 @@ VERSION = "crb-1+%s+%s+k%d+%s+%s%s" % (harness.ANSWER_STYLE, (os.environ.get("WA
                                        ("+vecall" if store.default_vec_pool() is None else "")
                                        + ("+filefuse" if FUSE == "file" else "")
                                        + ("+img" if os.environ.get("CRB_PAGE_IMAGES", "") not in ("", "0", "false") else "")
-                                       + ("+chart" if CHART_VISION else ""))
+                                       + ("+chart" if CHART_VISION else "")
+                                       + ("+webvec" if os.environ.get("CRB_WEB_EMBED", "") not in ("", "0", "false") else ""))
 DATA = Path(os.environ.get("CRB_WATSON_DATA", ROOT / "data" / "crb")).expanduser()
 PAGE_IMAGES = os.environ.get("CRB_PAGE_IMAGES", "") not in ("", "0", "false")
+# CRAG (web mode) builds a fresh db per question; embedding it on the Pi took 30-120 s per question
+# (2026-12-02 run), so by default those small corpora are keyword-only. CRB_WEB_EMBED=1 embeds them.
+WEB_EMBED = os.environ.get("CRB_WEB_EMBED", "") not in ("", "0", "false")
 TOOLS = [t for t in harness.TOOLS if t["function"]["name"] != "web"]   # no internet in crb
 REFUSAL = re.compile(r"\bnot in the (documents|pages|sources)\b", re.I)
 IDK = "I don't know."
@@ -137,7 +141,7 @@ def page_id(file_name: str) -> str:
     return m.group(1) if m else file_name.split(" ")[0]
 
 
-def build_db(src_files: list[Path], db: Path, vision: bool = False) -> dict:
+def build_db(src_files: list[Path], db: Path, vision: bool = False, embed: bool = True) -> dict:
     """Run Watson's ingest over exactly these files (linked into a temp folder).
 
     With vision, chart-like pages whose .md has a .png beside it get a (chart) chunk: the links
@@ -148,7 +152,7 @@ def build_db(src_files: list[Path], db: Path, vision: bool = False) -> dict:
         for f in src_files:
             os.symlink(f.resolve(), tmp / f.name)
         with open(os.devnull, "w") as quiet:
-            return ingest.run(str(tmp), str(db), vision=vision, out=quiet)
+            return ingest.run(str(tmp), str(db), vision=vision, out=quiet, embed=embed)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -285,7 +289,7 @@ def answer_stream(req: dict, out: "queue.Queue"):
                 files.append(link)
         db = str(tmp / "docs.sqlite")
         if files:
-            build_db(files, Path(db))
+            build_db(files, Path(db), embed=WEB_EMBED)
         else:
             store.open_db(db).close()
         if req.get("query_time"):
