@@ -162,6 +162,11 @@ class Tasks:
         if not (PAGES_REPO and PAGES_URL and rec and rec["status"] == "done" and main
                 and main.lower().endswith((".html", ".htm"))):
             return None
+        git = ["git", "-C", PAGES_REPO]
+        try:   # the Pages repo may have moved on (pushes from elsewhere): start from the remote's main
+            subprocess.run(git + ["pull", "-q", "--rebase", "origin", "main"], capture_output=True, timeout=90)
+        except subprocess.TimeoutExpired:
+            pass
         slug = time.strftime("%m%d-%H%M") + "-watson-" + tid
         dest = os.path.join(PAGES_REPO, slug)
         os.makedirs(dest, exist_ok=True)
@@ -178,7 +183,6 @@ class Tasks:
                     f.write(page.replace(INDEX_MARK, INDEX_MARK + "\n" + item, 1))
         except OSError:
             pass
-        git = ["git", "-C", PAGES_REPO]
         try:
             subprocess.run(git + ["add", "-A"], capture_output=True, timeout=60)
             c = subprocess.run(git + ["commit", "-q", "-m", "%s: %s" % (slug, short(rec["request"], 60))],
