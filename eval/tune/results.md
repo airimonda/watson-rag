@@ -326,3 +326,25 @@ Base = tuned-candidate-2 run 20261130-235132.
 *   Gold mode gets the gold pages, so stack A cannot change it; its +5.0 is judge/LLM noise. The end-to-end +5.0 is
     the same size, so it is not shown to be real. The only proven gain is retrieval (+9.8 nDCG).
 *   Latency: the rerank call adds ~2 s to first token; p90 13.9 s breaks the 10 s cap. LLM wait is 85% of answer time.
+
+## Stack B judged on the Pi (run 20261203-112356, crb 4babbc2, tune-validation)
+
+Adapter `crb-1+default+hybrid+k12+arctic-s-int8-256+llm20x400ret+vecall+chart`: int8 arctic fusion everywhere; the
+rerank (gemini-3.5-flash-lite, reasoning off, 20 x 400) only in /retrieve; answers and CRAG do not rerank.
+
+| Axis | Kept config 20261130-235132 | Stack A 20261203-083248 | Stack B |
+|---|---|---|---|
+| nDCG@10 pharmaceuticals | 58.3 | 68.1 | 65.5 |
+| Gold pages % correct | 56.0 | 61.0 | 69.0 |
+| End to end % correct | 47.0 | 52.0 | 50.0 |
+| CRAG truthfulness | 23.2 | 24.5 | 23.2 |
+| First token p50 / p90 | 4.2 / 10.5 s | 6.1 / 13.9 s | 4.8 / 11.5 s |
+| System cost | $1.01 | $1.59 | $1.46 |
+
+*   Gold mode is handed the gold pages and none of these changes touch it, yet it moved 56 -> 61 -> 69 (B vs kept
+    +13.0, 17 wins / 4 losses). That is the run-to-run noise of the answer model and judge: differences of 5-10
+    points at n = 100 are not evidence. End to end (47 / 52 / 50) and CRAG show no real change.
+*   Retrieval is the solid result: +7.2 nDCG over the kept config (the smaller rerank gives up 2.6 against stack A).
+*   Latency: dropping the answer-path rerank brought first token back near the kept config, but p90 11.5 s is still
+    over the 10 s cap (the kept config's 10.5 s already was). Calls per question match the kept config (e2e 2.01 vs
+    1.98); per-call minimax time was higher in this run, so the remaining gap is provider speed.
