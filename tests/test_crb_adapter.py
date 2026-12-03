@@ -73,10 +73,11 @@ def test_version_reports_embed_model_and_rerank():
     assert re.fullmatch(r"crb-1\+default\+hybrid\+k8\+potion-base-8M\+off\+chart", out), out
     out = child("import crb_adapter; print(crb_adapter.VERSION)", WATSON_RERANK="llm", WATSON_RERANK_CANDS="20",
                 WATSON_EMBED_MODEL="models/snowflake-arctic-embed-s", CRB_CHART_VISION="0").stdout.strip()
-    assert out == "crb-1+default+hybrid+k8+snowflake-arctic-embed-s+llm20", out
+    assert out == "crb-1+default+hybrid+k8+snowflake-arctic-embed-s+llm20x400ret", out
     out = child("import crb_adapter; print(crb_adapter.VERSION)", WATSON_RERANK="llm", WATSON_VEC_POOL="all", CRB_FUSE="file",
+                WATSON_RERANK_CANDS="30", WATSON_RERANK_CHARS="600", WATSON_RERANK_SCOPE="all",
                 WATSON_EMBED_MODEL="models/snowflake-arctic-embed-s").stdout.strip()
-    assert out == "crb-1+default+hybrid+k8+snowflake-arctic-embed-s+llm30+vecall+filefuse+chart", out
+    assert out == "crb-1+default+hybrid+k8+snowflake-arctic-embed-s+llm30x600+vecall+filefuse+chart", out
     print("ok version string carries the embedding model and the rerank")
 
 
@@ -95,7 +96,8 @@ class RerankFake:
 
 def test_do_retrieve_default_and_rerank():
     embed.set_embedder(None)
-    saved = (crb_adapter.DATA, llm_mod._default, rerank.ENABLED)
+    saved = (crb_adapter.DATA, llm_mod._default, rerank.ENABLED, rerank.MODEL)
+    rerank.MODEL = ""   # rerank on the default (fake) client instead of its own model
     try:
         with tempfile.TemporaryDirectory() as tmp:
             crb_adapter.DATA = type(saved[0])(tmp)
@@ -114,9 +116,9 @@ def test_do_retrieve_default_and_rerank():
             pages = crb_adapter.do_retrieve("pack", "fee", 3)
             assert pages == ["P__p4", "P__p3", "P__p1"], pages            # picks first (page text = all chunks), rest in search order
             (messages, max_tokens, effort), = fake.calls
-            assert effort == "low" and max_tokens == 1200 and "second chunk of P__p3.md" in messages[1]["content"]
+            assert effort == "" and max_tokens == 1200 and "second chunk of P__p3.md" in messages[1]["content"]
     finally:
-        crb_adapter.DATA, llm_mod._default, rerank.ENABLED = saved
+        crb_adapter.DATA, llm_mod._default, rerank.ENABLED, rerank.MODEL = saved
     print("ok /retrieve: no LLM by default, reranks whole pages when on")
 
 

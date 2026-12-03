@@ -459,17 +459,18 @@ def prefetch_unreliable(hits, original_hits=None, top=4):
     return False
 
 
-async def prefetch(db, queries, question, llm, stats=None):
+async def prefetch(db, queries, question, llm, stats=None, use_rerank=None):
     """The excerpts for the first prompt: the PREFETCH_K best search results for the queries.
 
-    With WATSON_RERANK=llm the search returns WATSON_RERANK_CANDS (30) results instead, one LLM call
-    reorders them (see docqa/rerank.py) and the first PREFETCH_K are kept. `stats` (a dict) is filled
-    with the rerank's cost and error, as rerank.rerank does.
+    With the rerank in answers (WATSON_RERANK=llm and WATSON_RERANK_SCOPE=all) the search returns
+    WATSON_RERANK_CANDS results instead, one LLM call reorders them (see docqa/rerank.py) and the
+    first PREFETCH_K are kept. use_rerank=False skips it regardless (the crb adapter's CRAG web mode).
+    `stats` (a dict) is filled with the rerank's cost and error, as rerank.rerank does.
     """
-    if not rerank.ENABLED:
+    if not (rerank.IN_ANSWERS if use_rerank is None else use_rerank):
         return await asyncio.to_thread(store.search, db, queries, PREFETCH_K)
     cands = await asyncio.to_thread(store.search, db, queries, max(rerank.CANDS, PREFETCH_K))
-    cands = await rerank.rerank(llm, question, cands, stats=stats)
+    cands = await rerank.rerank(rerank.client(llm), question, cands, stats=stats)
     return cands[:PREFETCH_K]
 
 
@@ -483,7 +484,8 @@ async def _emit(on_event, event):
         await r
 
 
-async def answer(db, question, history=None, on_event=None, llm=None, hits=None, images=None, tools=None):
+async def answer(db, question, history=None, on_event=None, llm=None, hits=None, images=None, tools=None,
+                 use_rerank=None):
     """Answer one question.  Returns the "done" event dict (it is also sent to on_event).
 
     history: earlier turns as [{"question": str, "say": str}], newest last.
@@ -534,12 +536,13 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
             queries += rewrites
             if rewrites and FORCE_SEARCH == "weak":
                 original_hits = await asyncio.to_thread(store.search, db, [question], PREFETCH_K)
-        if rerank.ENABLED and tools:  # the rerank call takes a second or more: let the user hear the filler first
+        reranking = rerank.IN_ANSWERS if use_rerank is None else use_rerank
+        if reranking and tools:  # the rerank call takes a second or more: let the user hear the filler first
             await say_filler()
         rr = {}
         t_rr = time.monotonic()
-        hits = await prefetch(db, queries, question, llm, rr)
-        if rerank.ENABLED:
+        hits = await prefetch(db, queries, question, llm, rr, use_rerank=reranking)
+        if reranking:
             state["cost"] += rr["cost"]
             timings["rerank_ms"], timings["rerank_cost"] = round((time.monotonic() - t_rr) * 1000), rr["cost"]
             if rr["error"]:

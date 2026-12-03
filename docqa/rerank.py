@@ -21,11 +21,40 @@ MODE = (os.environ.get("WATSON_RERANK", "off").strip().lower() or "off")
 if MODE not in MODES:
     raise ValueError("WATSON_RERANK=%r is not one of %s" % (MODE, ", ".join(MODES)))
 ENABLED = MODE == "llm"
-CANDS = int(os.environ.get("WATSON_RERANK_CANDS", "30"))
+# Where the rerank runs. "retrieve" (default): only the benchmark's page retrieval (crb /retrieve);
+# spoken answers search without it, because the extra call pushed first-token p90 to 13.9 s on the
+# Pi (run 20261203-083248, cap 10 s). "all": also the answer prefetch (never for CRAG web pages).
+SCOPE = (os.environ.get("WATSON_RERANK_SCOPE", "retrieve").strip().lower() or "retrieve")
+if SCOPE not in ("retrieve", "all"):
+    raise ValueError("WATSON_RERANK_SCOPE=%r is not one of retrieve, all" % SCOPE)
+IN_ANSWERS = ENABLED and SCOPE == "all"
+CANDS = int(os.environ.get("WATSON_RERANK_CANDS", "20"))
 TIMEOUT = float(os.environ.get("WATSON_RERANK_TIMEOUT", "4"))
-EXCERPT_CHARS = 600
+EXCERPT_CHARS = int(os.environ.get("WATSON_RERANK_CHARS", "400"))
+# Own model with reasoning off: minimax-m3.1-flash cannot switch reasoning off and spent ~166 output
+# tokens (1.7 s p50) per rerank on thinking; the reply itself is ~30 tokens. gemini-3.5-flash-lite
+# with reasoning off scored as well offline (pharmaceuticals 65.23 vs 64.56).
+MODEL = os.environ.get("WATSON_RERANK_MODEL", "google/gemini-3.5-flash-lite").strip()
+EFFORT = os.environ.get("WATSON_RERANK_EFFORT", "off").strip().lower()
 MAX_TOKENS = 1200
 PICKS = 10   # the prompt asks for 10
+_client = None
+
+
+def client(default):
+    """The LLM client for rerank calls: one for MODEL (created once), or `default` when MODEL is empty."""
+    global _client
+    if not MODEL:
+        return default
+    if _client is None:
+        from docqa import llm as llm_mod
+        _client = llm_mod.LLM(model=MODEL, fallback=None)
+    return _client
+
+
+def effort():
+    """reasoning effort for the rerank call: "" (reasoning off) for off/none, else the level."""
+    return "" if EFFORT in ("off", "none", "false", "") else EFFORT
 
 PROMPT = """You rank document pages for a question. Each page is shown as [number] followed by an excerpt.
 Pick the pages most likely to contain the answer or the evidence needed for it. Prefer pages whose content \
@@ -59,7 +88,8 @@ async def rerank(llm, question, candidates, keep=PICKS, excerpt=None, timeout=No
     candidates: search results, best first (dicts with at least "text"; any list works with `excerpt`).
     keep:       how many picks to take from the reply (at most 10, what the prompt asks for).
     excerpt:    function(candidate) -> text to show the model; default the candidate's "text".
-                The first 600 characters are used.
+                The first WATSON_RERANK_CHARS (400) characters are used.
+    Callers pass client(their_llm) so the call goes to WATSON_RERANK_MODEL.
     timeout:    seconds for the call (default WATSON_RERANK_TIMEOUT, 4).
     stats:      optional dict; filled with cost (USD), picked (how many were moved) and error (None or a
                 short reason: "timeout", "reply had no usable numbers" or the exception type).
@@ -75,7 +105,7 @@ async def rerank(llm, question, candidates, keep=PICKS, excerpt=None, timeout=No
         res = await asyncio.wait_for(
             llm.complete([{"role": "system", "content": PROMPT},
                           {"role": "user", "content": user_message(question, texts)}],
-                         max_tokens=MAX_TOKENS, effort="low"),
+                         max_tokens=MAX_TOKENS, effort=effort()),
             TIMEOUT if timeout is None else timeout)
     except asyncio.TimeoutError:
         stats["error"] = "timeout"

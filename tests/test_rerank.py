@@ -61,12 +61,12 @@ def test_call_shape_and_excerpt():
     fake = RankLLM([], reply="1")
     asyncio.run(rerank.rerank(fake, "What is x?", cands))
     (messages, max_tokens, effort), = fake.rerank_calls
-    assert max_tokens == 1200 and effort == "low"
+    assert max_tokens == 1200 and effort == ""   # reasoning off by default (WATSON_RERANK_EFFORT=off)
     assert messages[0] == {"role": "system", "content": rerank.PROMPT}
     body = messages[1]["content"]
     assert body.startswith("QUESTION: What is x?\n\nPAGES:\n[1] x y z x y z")
     first, second = body.split("PAGES:\n")[1].split("\n")
-    assert len(first) == len("[1] ") + 600 and second == "[2] short"
+    assert len(first) == len("[1] ") + rerank.EXCERPT_CHARS and second == "[2] short"
     # a custom excerpt function (the adapter reads whole pages)
     fake = RankLLM([], reply="2")
     asyncio.run(rerank.rerank(fake, "q", cands, excerpt=lambda c: "page " + c["file"]))
@@ -102,7 +102,9 @@ def child(code, **env_extra):
 
 
 def test_defaults_are_off_and_nothing_extra_happens():
-    assert rerank.ENABLED is False and rerank.CANDS == 30 and rerank.TIMEOUT == 4.0 and rerank.MODE == "off"
+    assert rerank.ENABLED is False and rerank.CANDS == 20 and rerank.TIMEOUT == 4.0 and rerank.MODE == "off"
+    assert rerank.SCOPE == "retrieve" and rerank.IN_ANSWERS is False and rerank.EXCERPT_CHARS == 400
+    assert rerank.effort() == "" and rerank.MODEL == "google/gemini-3.5-flash-lite"
     assert store.default_vec_pool() == 20
     assert inspect.signature(store.search).parameters["vec_pool"].default == store.ENV_POOL
     with tempfile.TemporaryDirectory() as tmp:
@@ -112,7 +114,7 @@ def test_defaults_are_off_and_nothing_extra_happens():
         assert fake.rerank_calls == [] and len(fake.calls) == 1
         assert "rerank_ms" not in done["timings"] and "rerank_cost" not in done["timings"]
         assert done["cost_usd"] == 0.001
-    assert child("from docqa import rerank; print(rerank.ENABLED, rerank.CANDS)").stdout.split() == ["False", "30"]
+    assert child("from docqa import rerank; print(rerank.ENABLED, rerank.CANDS)").stdout.split() == ["False", "20"]
     out = child("from docqa import rerank; print(rerank.ENABLED, rerank.CANDS, rerank.TIMEOUT)",
                 WATSON_RERANK="llm", WATSON_RERANK_CANDS="12", WATSON_RERANK_TIMEOUT="2.5").stdout.split()
     assert out == ["True", "12", "2.5"], out
@@ -161,14 +163,14 @@ async def t_harness_prefetch_reranks_and_reports():
         def on_event(e):
             fake.events.append("filler" if e.get("filler") else e["type"])
 
-        with with_rerank(ENABLED=True), flags(PREFETCH_K=2):
+        with with_rerank(ENABLED=True, IN_ANSWERS=True, MODEL=""), flags(PREFETCH_K=2):
             done = await harness.answer(db, "budget", llm=fake, on_event=on_event)
         prompt = fake.calls[0][0][0]["content"]
         assert "[e.pdf p.1]" in prompt and "[c.pdf p.1]" in prompt and "[a.pdf p.1]" not in prompt
         assert prompt.index("[e.pdf p.1]") < prompt.index("[c.pdf p.1]"), "picked order"
         assert fake.events[:2] == ["filler", "rerank"], fake.events   # the filler is spoken before the rerank call
         (messages, max_tokens, effort), = fake.rerank_calls
-        assert "[1] a.pdf budget budget" in messages[1]["content"] and effort == "low"
+        assert "[1] a.pdf budget budget" in messages[1]["content"] and effort == ""
         t = done["timings"]
         assert t["rerank_cost"] == 0.0004 and t["rerank_ms"] >= 0 and "rerank_error" not in t
         assert done["cost_usd"] == round(0.001 + 0.0004, 6)
@@ -180,7 +182,7 @@ async def t_harness_rerank_failure_keeps_search_order():
         base = RankLLM([["SAY: x.\nSHOW:\nx"]])
         await run(db, "budget", base)
         fake = RankLLM([["SAY: x.\nSHOW:\nx"]], delay=5.0)
-        with with_rerank(ENABLED=True, TIMEOUT=0.2):
+        with with_rerank(ENABLED=True, IN_ANSWERS=True, MODEL="", TIMEOUT=0.2):
             t0 = time.monotonic()
             events, done = await run(db, "budget", fake)
         assert time.monotonic() - t0 < 1.5
@@ -203,7 +205,7 @@ async def t_harness_rerank_composes_with_query_rewrite():
 
         fake = Both([["SAY: x.\nSHOW:\nx"]], rewrite_text="e.pdf spending",
                     reply=lambda listing: str([l for l in listing.splitlines() if "e.pdf" in l][0].split("]")[0][1:]))
-        with with_rerank(ENABLED=True), flags(QUERY_REWRITE=True, PREFETCH_K=1):
+        with with_rerank(ENABLED=True, IN_ANSWERS=True, MODEL=""), flags(QUERY_REWRITE=True, PREFETCH_K=1):
             events, done = await run(db, "How big is the budget?", fake)
         assert order == ["rewrite", "other"] and len(fake.rewrite_calls) == 1 and len(fake.rerank_calls) == 1
         assert sum(1 for e in events if e.get("filler")) == 1
@@ -218,14 +220,29 @@ async def t_given_hits_skip_the_rerank():
         db = rank_db(tmp)
         hits = store.search(db, ["budget"], 3)
         fake = RankLLM([["SAY: x.\nSHOW:\nx"]])
-        with with_rerank(ENABLED=True):
+        with with_rerank(ENABLED=True, IN_ANSWERS=True, MODEL=""):
             events, done = await run(db, "budget", fake, hits=hits)
+        assert fake.rerank_calls == [] and "rerank_ms" not in done["timings"]
+
+
+async def t_retrieve_scope_and_crag_skip_answers():
+    """WATSON_RERANK=llm with the default scope (retrieve) and use_rerank=False (CRAG) make no rerank call."""
+    with tempfile.TemporaryDirectory() as tmp:
+        db = rank_db(tmp)
+        fake = RankLLM([["SAY: x.\nSHOW:\nx"]], reply="5, 3")
+        with with_rerank(ENABLED=True, IN_ANSWERS=False, MODEL=""):
+            events, done = await run(db, "budget", fake)
+        assert fake.rerank_calls == [] and "rerank_ms" not in done["timings"]
+        fake = RankLLM([["SAY: x.\nSHOW:\nx"]], reply="5, 3")
+        with with_rerank(ENABLED=True, IN_ANSWERS=True, MODEL=""):
+            done = await harness.answer(db, "budget", llm=fake, use_rerank=False)
         assert fake.rerank_calls == [] and "rerank_ms" not in done["timings"]
 
 
 def test_harness_cases():
     for t in (t_harness_prefetch_reranks_and_reports, t_harness_rerank_failure_keeps_search_order,
-              t_harness_rerank_composes_with_query_rewrite, t_given_hits_skip_the_rerank):
+              t_harness_rerank_composes_with_query_rewrite, t_given_hits_skip_the_rerank,
+              t_retrieve_scope_and_crag_skip_answers):
         asyncio.run(t())
         print("ok", t.__name__)
 

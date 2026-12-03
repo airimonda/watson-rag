@@ -68,7 +68,8 @@ if FUSE not in ("chunk", "file"):
 #         [+vecall: vector list over every chunk][+filefuse][+img][+chart]
 VERSION = "crb-1+%s+%s+k%d+%s+%s%s" % (harness.ANSWER_STYLE, (os.environ.get("WATSON_SEARCH") or "hybrid").lower(),
                                        harness.PREFETCH_K, embed.model_name(embed.resolve()),
-                                       "llm%d" % rerank.CANDS if rerank.ENABLED else "off",
+                                       ("llm%dx%d%s" % (rerank.CANDS, rerank.EXCERPT_CHARS, "" if rerank.IN_ANSWERS else "ret"))
+                                       if rerank.ENABLED else "off",
                                        ("+vecall" if store.default_vec_pool() is None else "")
                                        + ("+filefuse" if FUSE == "file" else "")
                                        + ("+img" if os.environ.get("CRB_PAGE_IMAGES", "") not in ("", "0", "false") else "")
@@ -224,7 +225,7 @@ def do_retrieve(collection: str, question: str, k: int) -> list[str]:
         return list(dict.fromkeys(page_id(h["file"]) for h in hits))[:k]
     hits = store.search(str(db), [question], k=max(k, rerank.CANDS), per_file=1, fuse=FUSE)
     texts = page_texts(db, [h["file"] for h in hits])
-    hits = LOOP.submit(rerank.rerank(llm_mod.default_llm(), question, hits,
+    hits = LOOP.submit(rerank.rerank(rerank.client(llm_mod.default_llm()), question, hits,
                                      excerpt=lambda h: texts.get(h["file"], h["text"]))).result(timeout=ANSWER_TIMEOUT)
     return list(dict.fromkeys(page_id(h["file"]) for h in hits))[:k]
 
@@ -258,7 +259,7 @@ def answer_stream(req: dict, out: "queue.Queue"):
             raise LookupError(f"collection '{req.get('collection')}' is not ingested yet: call /ingest first")
         db = str(db)
         if PAGE_IMAGES:
-            hits = LOOP.submit(harness.prefetch(db, [question], question, llm_mod.default_llm())).result(timeout=ANSWER_TIMEOUT)
+            hits = LOOP.submit(harness.prefetch(db, [question], question, llm_mod.default_llm())).result(timeout=ANSWER_TIMEOUT)  # reranks only with WATSON_RERANK_SCOPE=all
             kwargs["hits"] = hits
             kwargs["images"] = page_images(req.get("collection_dir"), hits)
     elif mode == "gold":
@@ -294,6 +295,7 @@ def answer_stream(req: dict, out: "queue.Queue"):
             store.open_db(db).close()
         if req.get("query_time"):
             question = f"(Asked at {req['query_time']}.) {question}"
+        kwargs["use_rerank"] = False  # CRAG: ~5 web pages per question, reordering them is not worth a call
     else:
         raise ValueError(f"unknown mode '{mode}' (use e2e, gold or web)")
 
