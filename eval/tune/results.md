@@ -372,3 +372,41 @@ First token p50 4.3 s / p90 11.5 s; system $2.49, judges $1.48; ingest CS 1236 s
     20261201-150148) scored CS 64.5 / HR 50.1; stack B scores CS 61.6 (-2.9) / HR 51.0 (+0.9). The +7.2 nDCG on
     pharmaceuticals (tuning) does not show on the benchmark packs.
 *   Gold and e2e sit 11-14 points under the medians; those are answer-model limits (gold pages are given in L2).
+
+## Answer-side fixes 1-5, Mac replay (branch answer-fixes, 2026-12-03, tune-validation, no Pi)
+
+Ideas came from reading the official run's judge notes (frozen test set: read for failure types only, nothing tuned
+on it). There, 50 of 67 gold-page misses were "Partially Correct" (points left out) and several HR misses were
+chart numbers. Each idea was tested on pharmaceuticals / CRAG split 0 with `bench/answer_replay.py`. That script
+re-answers in-process through the adapter's own `answer_stream` with crb's own request builders and judges
+(gpt-5.2; gpt-3.5 + llama-70b for CRAG). It compares against a **Mac replay of stack B** on the same questions
+(`bench/replay_compare.py`); the Pi run differs too much from run to run to serve as the baseline. Index:
+`~/crb-tune-index/arctic-s-int8-256-charts` (the chart db re-embedded with arctic-s-int8-256, same as stack B on the Pi).
+Spend $2.22 in total (Watson + judges + chart re-reads).
+
+**Noise floor:** the same config, Pi run vs Mac replay, flips 7 of 60 gold questions (3 up, 4 down).
+
+| # | Variant (env) | Axis, n | Base -> variant | Wins / losses | P better | Latency p90 |
+|---|---|---|---|---|---|---|
+| 1 | `WATSON_ANSWER_STYLE=all_points` | gold 60 | 61.7 -> 56.7 | 2 / 5 | 0.09 | 8.2 -> 10.1 s |
+| 2 | `WATSON_LLM_MODEL=google/gemini-3.7-flash` | gold 60 | 61.7 -> 60.0 | 6 / 7 | 0.34 | 8.2 -> 11.4 s |
+| 3 | `WATSON_CHART_PROMPT=v2` (28 chart pages re-read) | gold 60 | 61.7 -> 55.0 | 3 / 7 | 0.07 | 8.2 -> 6.1 s |
+| 4 | `WATSON_RERANK_SCOPE=all WATSON_PREFETCH_K=6` | e2e 60 | 53.3 -> 50.0 | 4 / 6 | 0.21 | 16.6 -> 14.9 s |
+| 5 | `WATSON_CALC_CAUTION=1`, post-processing + aggregation | CRAG 62 | 14.5 -> 4.8 | 1 / 6 | 0.01 | 15.0 -> 14.7 s |
+| 5 | `WATSON_CALC_CAUTION=1`, simple + comparison | CRAG 40 | 22.5 -> 30.0 | 4 / 1 | 0.78 | 11.6 -> 13.4 s |
+
+*   **None kept.** No variant beats stack B outside the noise floor. Defaults are unchanged; all five stay opt-in.
+*   1: asking for every point did not recover the missing points; it repeats look 1 (complete_show) at n = 60.
+*   2: gemini-3.7-flash is level on accuracy, costs about 7x minimax per token, and doubles first-token p50 (4.2 -> 8.1 s).
+*   3: **one real reading bug, confirmed and fixed in the reading.** On a stacked bar chart (FAERS, OSE 2018 p9)
+    the v1 reading dropped the printed bar totals (782,098 for 2011) and wrote exact-looking invented segment
+    values (Expedited 487,973). v2 keeps every printed total exactly and marks segment estimates `~490,000`.
+    On gold answers it made no measurable difference: on the 17 questions with re-read chart pages the result
+    was 0 wins / 2 losses, and both losses were about left-out points, not numbers. One pharma "miss"
+    (pharma-313) is a wrong reference: the chart gives 3179 - 2008 = 1171; the reference says 1,109.
+    Worth taking at the next re-ingest as a correctness fix (it costs nothing extra), but no score gain is claimed.
+*   4: an answer-path rerank down to 6 excerpts did not help the end-to-end score.
+*   5: the rule did not make the model refuse more (I don't know: 10 -> 10 on hard qtypes). Wrong answers stayed
+    wrong; the drop on hard qtypes is mostly judge and run noise.
+*   Replay note: parallel replays that shared crb's judge cache, with about $5 of account credit left, got HTTP 402
+    on judge calls. Each replay now has its own judge cache, and the refill ran at concurrency 1.

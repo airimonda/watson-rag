@@ -60,10 +60,24 @@ ANSWER_STYLES = {
         "- SHOW gives the complete answer: every item of a list, every part of a multi-part question and every "
         "figure asked for, each with its citation. Keep SAY short, never SHOW: do not leave out a part of the "
         "answer to save space, and add nothing the question did not ask for."),
+    # "all_points": aimed at why / how / which-factors questions, where answers lost marks for covering only
+    # some of the points the pages make. Keeps SHOW lean otherwise (complete_show made answers longer and lost).
+    "all_points": (
+        "- Keep SHOW short, but complete: when the question asks why, how, which factors, what effects or what "
+        "differences, name every distinct point the excerpts give for it (one short bullet each, with its "
+        "citation), not only the main one. When it asks for figures, give every figure asked for (each year, "
+        "group or country named in the question). Add nothing the question did not ask for."),
 }
 ANSWER_STYLE = os.environ.get("WATSON_ANSWER_STYLE", "default").strip() or "default"
 if ANSWER_STYLE not in ANSWER_STYLES:
     raise ValueError("WATSON_ANSWER_STYLE=%r is not one of %s" % (ANSWER_STYLE, ", ".join(ANSWER_STYLES)))
+# WATSON_CALC_CAUTION=1 adds one rule: answers that must count, add, average or rank many values are refused
+# unless the excerpts give every value (CRAG post-processing and aggregation questions were mostly wrong).
+CALC_CAUTION = os.environ.get("WATSON_CALC_CAUTION", "").strip().lower() in ("1", "true", "yes", "on")
+CALC_CAUTION_RULE = (
+    "- If the answer needs you to count, add up, average, rank or compute over several values, do it only when "
+    "the excerpts or tool results show every value you need. If any value is missing, uncertain or from an "
+    "unclear date, reply with SAY: \"I don't know.\" instead of estimating.\n")
 
 TOOLS = [
     {"type": "function", "function": {
@@ -133,7 +147,7 @@ or series. The same page's text excerpt may list those numbers as loose runs in 
 from the (chart) excerpt, never by pairing loose numbers with labels yourself.
 - Pictures (charts, scans, diagrams, labels) may be attached to the question; read values from them carefully and \
 cite the file in SHOW.
-""".replace("@@ANSWER_STYLE@@", ANSWER_STYLES[ANSWER_STYLE])
+""".replace("@@ANSWER_STYLE@@", ANSWER_STYLES[ANSWER_STYLE]) + (CALC_CAUTION_RULE if CALC_CAUTION else "")
 
 
 # ---------------------------------------------------------------- reply parser

@@ -53,8 +53,22 @@ CHART_PROMPT = (
     "4. Then the remaining text (headings, bullets, callouts, footnotes, sources), copied verbatim.\n"
     "Do not interpret, summarize trends or add anything that is not visible."
 )
+# v2 (opt-in, WATSON_CHART_PROMPT=v2): an audit of wrong chart answers found readings that dropped the
+# printed bar totals of a stacked chart and filled the unlabelled segments with exact-looking invented
+# numbers (FAERS: 782,098 printed as the 2011 total, reading gave "Expedited 487,973"). v2 says which
+# numbers may be exact and how an estimate must look.
+CHART_PROMPT_V2 = CHART_PROMPT.replace(
+    "3. Every table on the page",
+    "   Printed numbers are the only exact values: copy every printed number exactly, digit for digit. "
+    "A number printed above or on top of a stacked bar is usually that bar's total: put it in a 'Total "
+    "(printed)' column, never into one segment. A value that is not printed must be an estimate read from "
+    "the axis, written with ~ and rounded to two significant figures (~490,000, not 487,973). If no value "
+    "is printed and the axis cannot be read, leave the cell empty.\n"
+    "3. Every table on the page")
 MAX_TOKENS = {"caption": 600, "math": 1500, "chart": 1500}
-PROMPTS = {"caption": PROMPT, "math": MATH_PROMPT, "chart": CHART_PROMPT}
+PROMPTS = {"caption": PROMPT, "math": MATH_PROMPT,
+           "chart": CHART_PROMPT_V2 if os.environ.get("WATSON_CHART_PROMPT", "").strip().lower() == "v2"
+           else CHART_PROMPT}
 
 
 def default_model():
