@@ -313,14 +313,16 @@ Base = tuned-candidate-2 run 20261130-235132.
 | Axis | Base | Stack A | Note |
 |---|---|---|---|
 | nDCG@10 pharmaceuticals | 58.3 | **68.1** | +9.8, no judge involved |
-| Gold pages % correct | 56.0 ± 8.5 | 75.0 ± 15.5 | only 28 of 100 judged (HTTP 402) |
-| End to end % correct | 47.0 ± 8.5 | 72.2 ± 19.0 | only 18 of 100 judged (HTTP 402) |
+| Gold pages % correct | 56.0 ± 8.5 | 61.0 ± 8.5 | +5.0 (11 wins / 6 losses, P 0.87) |
+| End to end % correct | 47.0 ± 8.5 | 52.0 ± 8.5 | +5.0 (10 wins / 5 losses, P 0.88) |
 | CRAG truthfulness | 23.2 ± 7.0 | 24.5 ± 7.0 | +1.2, within noise |
 | First token p50 / p90 | 4.2 / 10.5 s | 6.1 / 13.9 s | p90 over the 10 s cap |
 | System cost | $1.01 | $1.59 | |
 
 *   Retrieval gain holds on the Pi (+9.8 nDCG). Pharmaceuticals ingest 1470 s; adapter RSS max 536 MB.
-*   154 judge calls failed with HTTP 402 (OpenRouter credit ran out), so gold and end-to-end are not yet measured;
-    rejudge with `crb score` after a top-up. Paired on the judged overlap (bench/compare_runs.py): gold +10.7 (n 28),
-    e2e +11.1 (n 18).
+*   Judging: 154 gpt-5.2 judge calls first failed with HTTP 402 (no max_tokens, so OpenRouter reserved the full
+    output per call against a ~$4 balance). Fully rejudged with crb 4babbc2 (PR #10 caps max_tokens): 946 judgments,
+    judges $0.92 in total. The partial scores (75 / 72) were far too high.
+*   Gold mode gets the gold pages, so stack A cannot change it; its +5.0 is judge/LLM noise. The end-to-end +5.0 is
+    the same size, so it is not shown to be real. The only proven gain is retrieval (+9.8 nDCG).
 *   Latency: the rerank call adds ~2 s to first token; p90 13.9 s breaks the 10 s cap. LLM wait is 85% of answer time.
