@@ -27,7 +27,7 @@ from docqa import store
 MAX_ROUNDS = 4            # model calls in one answer; the last one has the tools switched off
 PREFETCH_K = 8            # chunks found with the question itself and put in the first prompt
 WALL_SECONDS = 30         # after this the next model call must answer with what it has
-TOOL_TIMEOUT = {"search_docs": 2.0, "sql": 2.0, "web": 15.0}
+TOOL_TIMEOUT = {"search_docs": 2.0, "sql": 2.0, "web": 15.0, "delegate_task": 5.0}
 RESULT_CHARS = 6000       # about 1,500 tokens per tool result
 HISTORY_TURNS = 4
 MAX_IMAGES = 2
@@ -59,6 +59,28 @@ TOOLS = [
             "general-knowledge half of a question that also needs a document fact."),
         "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}},
 ]
+
+DELEGATE_TOOL = {"type": "function", "function": {
+    "name": "delegate_task",
+    "description": (
+        "Hand a job you cannot do in a spoken answer to the background agent: build a webpage, slides, "
+        "a quiz or study notes, write or run code, make a file, or any long multi-step task. The agent "
+        "works for a few minutes, then the result appears on the screen with a web link and you are told. "
+        "It cannot see the documents: pass the pages it needs (for a chapter, its first and last page as "
+        "page labels like p.193, found with search_docs first if the excerpts do not show them), or a "
+        "query to collect passages. Only for jobs; answer questions yourself."),
+    "parameters": {"type": "object", "properties": {
+        "request": {"type": "string", "description": "the job in one or two full sentences, with the topic"},
+        "pages": {"type": "string", "description": "page range in the document, e.g. 193-237"},
+        "file": {"type": "string", "description": "part of the file name, when pages could be in several files"},
+        "query": {"type": "string", "description": "search query for the passages to pass, when no pages"}},
+        "required": ["request"]}}}
+
+DELEGATE_RULE = """- Jobs (build a webpage, slides, a quiz, notes, code, a file, any long task) are not questions: do not \
+write them yourself. Call delegate_task with the pages or a query for the source text, then reply with SAY: one \
+short sentence that the agent is working on it and you will say when it is ready, and a one-line SHOW naming the job \
+and the pages passed. If delegate_task returns an error, say so briefly.
+"""
 
 SYSTEM = """You are Watson, a voice assistant that answers questions about the user's own documents. \
 Your answer is spoken aloud and also shown on a screen.
@@ -300,10 +322,10 @@ def image_part(path):
     return {"type": "image_url", "image_url": {"url": url}}
 
 
-def build_messages(db, question, history, hits, images):
+def build_messages(db, question, history, hits, images, delegate=False):
     registry = table_registry(db)
     system = (
-        SYSTEM
+        SYSTEM + (DELEGATE_RULE if delegate else "")
         + "\nTABLES for the sql tool (SQLite; use these exact names):\n" + registry
         + "\n\nEXCERPTS from the documents that best match the question (cite them by their label):\n"
         + (format_hits(hits) if hits else "(nothing matched)")
@@ -370,6 +392,22 @@ async def run_web(llm, args):
 
 # ---------------------------------------------------------------- the loop
 
+def run_delegate(agent, db, args):
+    """Collect the source text and start the agent job.  Returns JSON of the job, or an error line."""
+    from docqa import agent_tasks
+    request = str(args.get("request") or "").strip()
+    if not request:
+        return "error: request is empty"
+    try:
+        text = agent_tasks.source_text(db, file=args.get("file") or None, pages=args.get("pages") or None,
+                                       query=args.get("query") or None)
+        job = agent.submit(request, text)
+    except (ValueError, RuntimeError) as e:
+        return "error: %s" % e
+    return json.dumps({"id": job["id"], "request": job["request"], "pages": args.get("pages"),
+                       "source_chars": job["source_chars"], "status": "started"})
+
+
 async def _emit(on_event, event):
     if on_event is None:
         return
@@ -378,11 +416,13 @@ async def _emit(on_event, event):
         await r
 
 
-async def answer(db, question, history=None, on_event=None, llm=None):
+async def answer(db, question, history=None, on_event=None, llm=None, agent=None):
     """Answer one question.  Returns the "done" event dict (it is also sent to on_event).
 
     history: earlier turns as [{"question": str, "say": str}], newest last.
+    agent: a docqa.agent_tasks.Tasks; when given, the model may hand jobs to it (delegate_task).
     """
+    tools = TOOLS + [DELEGATE_TOOL] if agent is not None else TOOLS
     llm = llm or llm_mod.default_llm()
     t0 = time.monotonic()
 
@@ -408,7 +448,7 @@ async def answer(db, question, history=None, on_event=None, llm=None):
     images = await asyncio.to_thread(pick_images, db, hits)
     state["labels"].update(label_of(h) for h in hits)
     timings["retrieve_ms"] = ms()
-    messages = await asyncio.to_thread(build_messages, db, question, history, hits, images)
+    messages = await asyncio.to_thread(build_messages, db, question, history, hits, images, agent is not None)
     timings["images"] = len(images)
 
     async def call_tool(call):
@@ -429,6 +469,9 @@ async def answer(db, question, history=None, on_event=None, llm=None):
                     state["labels"].update(label_of(h) for h in found)
                 elif name == "sql":
                     result = await asyncio.wait_for(asyncio.to_thread(run_sql, db, args), limit)
+                elif name == "delegate_task" and agent is not None:
+                    result = await asyncio.wait_for(asyncio.to_thread(run_delegate, agent, db, args), limit)
+                    state["task"] = json.loads(result) if result.startswith("{") else None
                 elif name == "web":
                     state["used_web"] = True
                     result, cost = await asyncio.wait_for(run_web(llm, args), limit)
@@ -460,7 +503,7 @@ async def answer(db, question, history=None, on_event=None, llm=None):
                 messages.append({"role": "system", "content": "Answer now with what you have, in the SAY / SHOW format. Do not call tools."})
             t_round = time.monotonic()
             done = None
-            async with llm_mod.aclosing(llm.stream(messages, tools=TOOLS, tool_choice="none" if final else "auto")) as gen:
+            async with llm_mod.aclosing(llm.stream(messages, tools=tools, tool_choice="none" if final else "auto")) as gen:
                 async for item in gen:
                     if item["type"] == "text":
                         if "first_token_ms" not in timings:
@@ -515,5 +558,7 @@ async def answer(db, question, history=None, on_event=None, llm=None):
         "used_web": state["used_web"], "timings": timings, "cost_usd": round(state["cost"], 6),
         "web_cost_usd": round(state["web_cost"], 6), "steps": state["steps"], "error": state["error"],
     }
+    if state.get("task"):
+        done_event["task"] = state["task"]
     await _emit(on_event, done_event)
     return done_event

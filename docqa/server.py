@@ -20,6 +20,10 @@ Runs on the Pi (it also speaks the answers there); the Mac only runs the browser
   POST /api/voice/wav          test mode: raw WAV body played through the microphone path in real time
   GET  /api/media/<collection>/<file>   image from that collection's media folder
   GET  /api/chunk/<id>         chunk text + file + loc + image;  GET /api/cite?label=  same, by citation label
+  GET  /api/tasks              background agent jobs (running and finished)
+  GET  /api/tasks/<id>/<file>  a file a finished job made (its webpage), served for the screen
+Background jobs (WATSON_AGENT=1, docqa/agent_tasks.py): the harness's delegate_task tool starts a Hermes run;
+when it ends the screen gets {"type":"task"} on /api/events and Watson says it is ready.
 Every answered turn is appended to <data>/pilot_log.jsonl.
 
 Spoken questions (--voice) live in docqa/voice.py; they call Pilot.ask_voice().  Every turn's events are
@@ -42,7 +46,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
-from docqa import harness, llm, store, type_report
+from docqa import agent_tasks, harness, llm, store, type_report
 from docqa.speak import Speaker
 
 log = logging.getLogger("docqa.server")
@@ -115,6 +119,9 @@ class Pilot:
         self.subscribers = set()                  # GET /api/events queues
         self.last_done = None                     # monotonic time the last turn finished (speech included)
         self.speaker = speaker or Speaker(enabled=speak)
+        self.agent = agent_tasks.Tasks() if os.environ.get("WATSON_AGENT", "").strip().lower() in (
+            "1", "true", "yes", "on") else None
+        self.announce = []                        # spoken lines for finished jobs, said when Watson is idle
         self.speaker.on_event = self._speaker_event
         self.select_default()
 
@@ -166,6 +173,37 @@ class Pilot:
         if ev["state"] == "start" and turn.first_audio_ms is None:
             turn.first_audio_ms = turn.ms()
         turn.emit({"type": "speaking", "state": ev["state"], "text": ev.get("text", "")})
+
+    # ---------------------------------------------------------- background jobs
+
+    async def watch_tasks(self, every_s=2.0):
+        """Runs for the server's life (with an agent): finished jobs are published, shown and announced."""
+        while True:
+            await asyncio.sleep(every_s)
+            try:
+                for job in self.agent.poll():
+                    asyncio.create_task(self._task_done(job))
+                if self.announce and not self.active():
+                    self.speaker.say(self.announce.pop(0))
+            except Exception:
+                log.exception("task watcher")
+
+    async def _task_done(self, job):
+        tid = job["id"]
+        main = self.agent.main_file(tid)
+        local = "/api/tasks/%s/%s" % (tid, main) if main else None
+        self.publish({"type": "task", "state": job["status"], "id": tid, "request": job["request"],
+                      "result": job["result"], "files": job["files"], "local_url": local, "url": None,
+                      "seconds": job["seconds"]})
+        if job["status"] != "done":
+            self.announce.append("The background job did not work out. You can ask me to try again.")
+            return
+        url = await asyncio.to_thread(self.agent.publish, tid)
+        if url:
+            self.publish({"type": "task", "state": "published", "id": tid, "request": job["request"],
+                          "result": job["result"], "files": job["files"], "local_url": local, "url": url})
+        self.announce.append("The job you asked for is ready. It is on the screen%s." % (
+            ", with a web link" if url else ""))
 
     # ---------------------------------------------------------- global events
 
@@ -238,7 +276,8 @@ class Pilot:
         turn.emit({"type": "turn", "turn_id": turn.id, "question": turn.question, "db": turn.db_name,
                    "speaking": self.speaker.enabled, "voice": turn.voice is not None})
         try:
-            done = await harness.answer(self.db_path(turn.db_name), turn.question, history=history, on_event=on_event)
+            done = await harness.answer(self.db_path(turn.db_name), turn.question, history=history, on_event=on_event,
+                                        **({"agent": self.agent} if self.agent is not None else {}))
             deadline = time.monotonic() + SPEECH_DRAIN_S
             while self.speaker.busy and time.monotonic() < deadline:
                 await asyncio.sleep(0.05)
@@ -510,7 +549,10 @@ def create_app(data_dir="data", speak=True, speaker=None, voice=None):
         pilot.loop = asyncio.get_running_loop()
         if pilot.voice is not None:
             pilot.voice.start(pilot.loop)
+        watcher = asyncio.create_task(pilot.watch_tasks()) if pilot.agent is not None else None
         yield
+        if watcher is not None:
+            watcher.cancel()
         if pilot.voice is not None:
             pilot.voice.close()
         await pilot.stop()
@@ -610,6 +652,19 @@ def create_app(data_dir="data", speak=True, speaker=None, voice=None):
 
         return StreamingResponse(stream(), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+    @app.get("/api/tasks")
+    def tasks_list():
+        if pilot.agent is None:
+            return {"enabled": False, "running": [], "finished": []}
+        return dict(pilot.agent.status(), enabled=True)
+
+    @app.get("/api/tasks/{tid}/{name}")
+    def task_file(tid: str, name: str):
+        rec = pilot.agent.finished.get(tid) if pilot.agent is not None else None
+        if rec is None or name not in rec["files"]:
+            raise HTTPException(404, "no such file")
+        return FileResponse(os.path.join(rec["dir"], name))
 
     @app.post("/api/stop")
     async def stop():

@@ -203,6 +203,12 @@ kbd { font-family: var(--mono); font-size: 12px; color: var(--muted); border: 1p
   .tiles > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wide { padding: 28px 20px; }
 }
+#jobs { position: fixed; right: 20px; bottom: 64px; display: flex; flex-direction: column; gap: 8px; z-index: 40; max-width: 380px; }
+.job { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-size: 14px; color: var(--text-soft); }
+.job b { display: block; color: var(--text); font-weight: 600; margin-bottom: 2px; }
+.job .st { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--amber); }
+.job.done .st { color: var(--green); } .job.failed .st { color: #F28B82; }
+.job a { color: var(--accent); margin-right: 12px; }
 </style>
 </head>
 <body>
@@ -230,6 +236,7 @@ kbd { font-family: var(--mono); font-size: 12px; color: var(--muted); border: 1p
     <input type="text" id="askin" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="Type your question about the documents">
   </div>
   <div id="note" class="hidden" role="status" aria-live="polite"></div>
+  <div id="jobs" aria-live="polite"></div>
   <div id="drop" class="hidden" aria-hidden="true"><div><b>Drop a .zip to read it</b><span>Watson reads the files inside and answers from them</span></div></div>
   <input type="file" id="file" accept=".zip,application/zip" class="hidden" tabindex="-1" aria-label="Choose a zip of documents">
 </div>
@@ -472,7 +479,27 @@ function onTurnEvent(turnId, ev) {
   }
   if (t.stopped && !t.say.length) S.turn = null;   // cut off before it said anything: back to listening
 }
+// ------------------------------------------------------------ background agent jobs (bottom right)
+const JOBS = {};
+function renderJobs() {
+  const el = document.getElementById("jobs");
+  el.innerHTML = Object.values(JOBS).slice(-3).map((j) => {
+    const st = j.state === "started" ? "Agent working" : j.state === "failed" ? "Agent job failed" : "Ready";
+    const links = (j.local_url ? '<a href="' + esc(j.local_url) + '" target="_blank">Open</a>' : "") +
+      (j.url ? '<a href="' + esc(j.url) + '" target="_blank">Web link</a>' : "");
+    return '<div class="job ' + (j.state === "failed" ? "failed" : j.state === "started" ? "" : "done") + '">' +
+      '<span class="st">' + st + '</span><b>' + esc(j.request) + '</b>' + links + '</div>';
+  }).join("");
+}
+function onJob(j) {
+  const was = JOBS[j.id] || {};
+  JOBS[j.id] = Object.assign(was, j);
+  if (j.local_url && !was.opened && j.state === "done") { was.opened = true; window.open(j.local_url, "_blank"); }
+  renderJobs();
+}
 function onGlobalEvent(ev) {
+  if (ev.type === "task") onJob(ev);
+  else if (ev.type === "turn_event" && ev.ev.type === "done" && ev.ev.task) onJob(Object.assign({state: "started"}, ev.ev.task));
   if (ev.type === "voice") { S.voice = ev; S.voiceEnabled = true; }
   else if (ev.type === "turn_event") onTurnEvent(ev.turn_id, ev.ev);
   scheduleRender();
