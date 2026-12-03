@@ -52,9 +52,9 @@ def test_source_text_pages():
     with tempfile.TemporaryDirectory() as d:
         db = make_db(d)
         text = agent_tasks.source_text(db, pages="4-6")
-        assert "[book.pdf p.4]" in text and "[book.pdf p.6]" in text and "p.7]" not in text
+        assert "[book.pdf p.3]" in text and "[book.pdf p.7]" in text and "p.8]" not in text and "p.2]" not in text
         assert "body of page 5" in text and "(math)" in text and "book.pdf > Ch" not in text
-        assert agent_tasks.source_text(db, pages="p.9") .count("[book.pdf p.") == 1
+        assert agent_tasks.source_text(db, pages="p.9").count("[book.pdf p.") == 3
         try:
             agent_tasks.source_text(db, pages="90-95")
             raise AssertionError("expected ValueError")

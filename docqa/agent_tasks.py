@@ -63,7 +63,8 @@ Write formulas as readable HTML (sub/sup) or plain text, not LaTeX.
 """
 SOURCE_RULE = ("The document text for this job is in source.md (from the user's own documents, with "
                "[file p.N] page markers). Base the content on it, keep its facts exact, and do not invent "
-               "facts that are not in it.")
+               "facts that are not in it. Its first and last pages may hold the end of the section before or "
+               "the start of the next one: leave out anything that is not part of the job's topic.")
 NO_SOURCE_RULE = "No document text came with this job; use general knowledge and the web tools you have."
 
 
@@ -263,6 +264,7 @@ def short(s, n):
 # ---------------------------------------------------------------------- document text for a job
 
 PAGE = re.compile(r"^p\.(\d+)$")
+PAGE_MARGIN = 1     # extra pages passed on each side of the asked range
 
 
 def source_text(db, file=None, pages=None, query=None, limit_chunks=40):
@@ -283,6 +285,7 @@ def source_text(db, file=None, pages=None, query=None, limit_chunks=40):
         if hi < lo:
             lo, hi = hi, lo
         hi = min(hi, lo + 79)                      # 80 pages at most
+        lo, hi = max(1, lo - PAGE_MARGIN), hi + PAGE_MARGIN   # the model's range is often one page off
         con = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
         try:
             rows = con.execute(
