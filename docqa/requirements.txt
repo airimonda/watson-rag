@@ -9,7 +9,8 @@ uvicorn>=0.29
 python-multipart>=0.0.9
 piper-tts>=1.2   # only for spoken answers (Pi); the server runs silent without it
 model2vec==0.10.0   # semantic search: static embeddings, CPU + numpy (python -m docqa.fetch_models once); pinned = the Pi, so Mac sweeps match
+onnxruntime>=1.17  # Silero VAD (--voice) and the ONNX embedding backend (WATSON_EMBED_MODEL=models/snowflake-arctic-embed-s, no torch)
+tokenizers>=0.20   # its tokenizer (also pulled in by model2vec)
 sounddevice>=0.4   # --voice only (Pi): microphone capture
-onnxruntime>=1.17  # --voice only: Silero VAD
 pywhispercpp>=1.2  # --voice only: Whisper (whisper.cpp)
 numpy==2.5.5   # pinned = the Pi

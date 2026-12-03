@@ -2,9 +2,12 @@
 
 answer() does, in order:
   1. pre-retrieve: search the store with the question itself and put the top excerpts (and,
-     when captions are missing or the hit is a captioned image, up to 2 pictures) in the prompt;
+     when captions are missing or the hit is a captioned image, up to 2 pictures) in the prompt
+     (opt-in WATSON_QUERY_REWRITE=1 adds up to 3 LLM rewrites of the question to that search;
+     opt-in WATSON_RERANK=llm lets one LLM call reorder the 30 best results first, see docqa/rerank.py);
   2. stream the model; it may call three tools: search_docs, sql, web;
   3. run each round of tool calls in parallel, feed the results back, repeat (4 rounds, 30 s);
+     (opt-in WATSON_FORCE_SEARCH=weak|always makes round 1 call a tool instead of answering);
   4. the reply is plain text "SAY: ...\nSHOW: ..." that is parsed while it streams: every SAY
      sentence goes out as soon as it ends, everything after SHOW: goes out as it arrives.
 
@@ -22,10 +25,19 @@ import re
 import time
 
 from docqa import llm as llm_mod
-from docqa import store
+from docqa import rerank, store
 
 MAX_ROUNDS = 4            # model calls in one answer; the last one has the tools switched off
 PREFETCH_K = int(os.environ.get("WATSON_PREFETCH_K", "8"))  # chunks found with the question itself, put in the first prompt
+# Opt-in features, read once at import like PREFETCH_K; both default off (no extra call, same prompts).
+#   WATSON_QUERY_REWRITE=1   one short LLM call before the prefetch writes up to 3 alternative queries
+#   WATSON_FORCE_SEARCH=off|weak|always   round 1 must call a tool (always, or only when the prefetch looks weak)
+#   WATSON_RERANK=llm   the prefetch searches WATSON_RERANK_CANDS (30) chunks, one LLM call picks the best, the top PREFETCH_K go in the prompt
+QUERY_REWRITE = os.environ.get("WATSON_QUERY_REWRITE", "").strip().lower() in ("1", "true", "yes", "on")
+REWRITE_TIMEOUT = 3.0     # seconds; after this the question is searched as it is
+FORCE_SEARCH = (os.environ.get("WATSON_FORCE_SEARCH", "off").strip().lower() or "off")
+if FORCE_SEARCH not in ("off", "weak", "always"):
+    raise ValueError("WATSON_FORCE_SEARCH=%r is not one of off, weak, always" % FORCE_SEARCH)
 WALL_SECONDS = 30         # after this the next model call must answer with what it has
 TOOL_TIMEOUT = {"search_docs": 2.0, "sql": 2.0, "web": 15.0}
 RESULT_CHARS = 6000       # about 1,500 tokens per tool result
@@ -116,6 +128,9 @@ reading excerpts; table excerpts may show only some of the rows.
 the final reply in the format above.
 - Excerpts marked (math) are LaTeX transcriptions of a page's equations, with equation numbers and what each symbol \
 stands for. Take formulas, equation numbers and symbol meanings from them; do not rewrite or re-derive a formula.
+- Excerpts marked (chart) are a reading of a page's charts and tables, with each value matched to its bar, year \
+or series. The same page's text excerpt may list those numbers as loose runs in the wrong order: take chart values \
+from the (chart) excerpt, never by pairing loose numbers with labels yourself.
 - Pictures (charts, scans, diagrams, labels) may be attached to the question; read values from them carefully and \
 cite the file in SHOW.
 """.replace("@@ANSWER_STYLE@@", ANSWER_STYLES[ANSWER_STYLE])
@@ -387,6 +402,78 @@ async def run_web(llm, args):
     return text, res["cost"]
 
 
+# ---------------------------------------------------------------- query rewrite and forced search
+
+REWRITE_PROMPT = """You help a keyword search engine find a passage in a document. Given a question, write 3 alternative \
+search queries. Use different wording from the question: the technical terms, synonyms and names the document \
+itself would likely use. Keyword style (no full sentences). Output the 3 queries, one per line, and nothing else."""
+
+
+def parse_rewrites(text, n=3):
+    """The model's reply as up to n distinct query lines (bullets and numbering removed)."""
+    out = []
+    for line in (text or "").splitlines():
+        line = re.sub(r"^\s*(?:[-*\u2022]|\d+[.)])\s*", "", line).strip().strip('"').strip()
+        if line and line not in out:
+            out.append(line)
+    return out[:n]
+
+
+async def rewrite_query(llm, question, timeout=None):
+    """Up to 3 alternative search queries for the question, as (list, cost_usd).
+
+    One short call (reasoning effort low). On a timeout, an error or an empty reply the list is empty,
+    so the caller searches with the question alone.
+    """
+    try:
+        res = await asyncio.wait_for(
+            llm.complete([{"role": "system", "content": REWRITE_PROMPT}, {"role": "user", "content": question}],
+                         max_tokens=300, effort="low"),
+            REWRITE_TIMEOUT if timeout is None else timeout)
+        return parse_rewrites(res["text"]), float(res.get("cost") or 0.0)
+    except Exception:  # includes TimeoutError and LLMError: the rewrite is a bonus, never fail the answer over it
+        return [], 0.0
+
+
+def prefetch_unreliable(hits, original_hits=None, top=4):
+    """True when the prefetched excerpts look too weak to answer from, so round 1 should search again.
+
+    hits:          the prefetch (best first) the model will see.
+    original_hits: when query rewriting is on, what the question alone would have found; else None.
+    The prefetch is weak when
+      - nothing matched, or
+      - its top `top` hits come from 3 or more distinct files (the match is scattered, often a
+        different paper than the one asked about), or
+      - original_hits is given and fewer than 2 of the top `top` hits are also in the top `top` of
+        original_hits (the rewrites pulled in other chunks than the question itself would).
+    """
+    head = hits[:top]
+    if not head:
+        return True
+    if len({h["file"] for h in head}) >= 3:
+        return True
+    if original_hits is not None:
+        seen = {h["chunk_id"] for h in original_hits[:top]}
+        if sum(1 for h in head if h["chunk_id"] in seen) < 2:
+            return True
+    return False
+
+
+async def prefetch(db, queries, question, llm, stats=None, use_rerank=None):
+    """The excerpts for the first prompt: the PREFETCH_K best search results for the queries.
+
+    With the rerank in answers (WATSON_RERANK=llm and WATSON_RERANK_SCOPE=all) the search returns
+    WATSON_RERANK_CANDS results instead, one LLM call reorders them (see docqa/rerank.py) and the
+    first PREFETCH_K are kept. use_rerank=False skips it regardless (the crb adapter's CRAG web mode).
+    `stats` (a dict) is filled with the rerank's cost and error, as rerank.rerank does.
+    """
+    if not (rerank.IN_ANSWERS if use_rerank is None else use_rerank):
+        return await asyncio.to_thread(store.search, db, queries, PREFETCH_K)
+    cands = await asyncio.to_thread(store.search, db, queries, max(rerank.CANDS, PREFETCH_K))
+    cands = await rerank.rerank(rerank.client(llm), question, cands, stats=stats)
+    return cands[:PREFETCH_K]
+
+
 # ---------------------------------------------------------------- the loop
 
 async def _emit(on_event, event):
@@ -397,7 +484,8 @@ async def _emit(on_event, event):
         await r
 
 
-async def answer(db, question, history=None, on_event=None, llm=None, hits=None, images=None, tools=None):
+async def answer(db, question, history=None, on_event=None, llm=None, hits=None, images=None, tools=None,
+                 use_rerank=None):
     """Answer one question.  Returns the "done" event dict (it is also sent to on_event).
 
     history: earlier turns as [{"question": str, "say": str}], newest last.
@@ -427,9 +515,38 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
             else:
                 await _emit(on_event, {"type": "show", "delta": value})
 
+    async def say_filler():
+        nonlocal filler_sent
+        if not filler_sent:
+            filler_sent = True
+            timings.setdefault("first_audio_ms", ms())
+            await _emit(on_event, {"type": "say", "text": FILLER, "filler": True})
+
     # 1. pre-retrieve (a few ms of SQLite, off the event loop)
+    original_hits = None
     if hits is None:
-        hits = await asyncio.to_thread(store.search, db, [question], PREFETCH_K)
+        queries = [question]
+        if QUERY_REWRITE:
+            if tools:  # the rewrite call takes a second or so: let the user hear the filler first
+                await say_filler()
+            t_rw = time.monotonic()
+            rewrites, rw_cost = await rewrite_query(llm, question)
+            state["cost"] += rw_cost
+            timings["rewrite_ms"], timings["rewrites"] = round((time.monotonic() - t_rw) * 1000), rewrites
+            queries += rewrites
+            if rewrites and FORCE_SEARCH == "weak":
+                original_hits = await asyncio.to_thread(store.search, db, [question], PREFETCH_K)
+        reranking = rerank.IN_ANSWERS if use_rerank is None else use_rerank
+        if reranking and tools:  # the rerank call takes a second or more: let the user hear the filler first
+            await say_filler()
+        rr = {}
+        t_rr = time.monotonic()
+        hits = await prefetch(db, queries, question, llm, rr, use_rerank=reranking)
+        if reranking:
+            state["cost"] += rr["cost"]
+            timings["rerank_ms"], timings["rerank_cost"] = round((time.monotonic() - t_rr) * 1000), rr["cost"]
+            if rr["error"]:
+                timings["rerank_error"] = rr["error"]
     if images is None:
         images = await asyncio.to_thread(pick_images, db, hits)
     state["labels"].update(label_of(h) for h in hits)
@@ -479,11 +596,13 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
     timings["max_rounds"], timings["prefetch_k"] = round_limit, PREFETCH_K
     timings["first_token_rounds_ms"], timings["models"] = [], []
     if tools:  # speak the filler at once, so the user hears something before the first model call
-        filler_sent = True
-        timings.setdefault("first_audio_ms", ms())
-        await _emit(on_event, {"type": "say", "text": FILLER, "filler": True})
+        await say_filler()
     else:      # the RULES mention tools; without this note some models write tool calls as text
         messages.append({"role": "system", "content": NO_TOOLS_NOTE})
+    force_round_one = bool(tools) and (FORCE_SEARCH == "always" or (
+        FORCE_SEARCH == "weak" and prefetch_unreliable(hits, original_hits)))
+    if FORCE_SEARCH != "off":
+        timings["forced"] = force_round_one
     retried_markup = False
     try:
         while True:
@@ -494,13 +613,16 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
             t_round = time.monotonic()
             done = None
             held = []   # without tools the reply is held back until it is checked for tool-call markup
+            forcing = force_round_one and rounds == 1 and not final  # the model may still write a guess before its call:
+            # that text is held back (and dropped when a tool is called) so a guess is never spoken ahead of the search
             async with llm_mod.aclosing(llm.stream(messages, tools=tools or None,
-                                                tool_choice=None if not tools else ("none" if final else "auto"))) as gen:
+                                                tool_choice=None if not tools else (
+                                                    "none" if final else "required" if forcing else "auto"))) as gen:
                 async for item in gen:
                     if item["type"] == "text":
                         if "first_token_ms" not in timings:
                             timings["first_token_ms"] = ms()
-                        if tools:
+                        if tools and not forcing:
                             await push(parser.feed(item["delta"]))
                         else:
                             held.append(item["delta"])
@@ -521,6 +643,9 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
                     continue
                 for delta in held:
                     await push(parser.feed(TOOL_MARKUP.sub("", delta)))
+            elif forcing and not done["tool_calls"]:   # the model did not search after all: its text is the answer
+                for delta in held:
+                    await push(parser.feed(delta))
             await push(parser.finish() if not (done["tool_calls"] and not final) else [])
             calls = done["tool_calls"]
             if not calls or final:
@@ -528,7 +653,7 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
             # the model wants tools: run the whole round in parallel
             messages.append({
                 "role": "assistant",
-                "content": done["text"] or None,
+                "content": None if forcing else (done["text"] or None),
                 "tool_calls": [{"id": c["id"] or "call_%d_%d" % (rounds, i), "type": "function",
                                 "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}}
                                for i, c in enumerate(calls)],

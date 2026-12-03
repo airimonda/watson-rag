@@ -7,9 +7,10 @@ ingest, hybrid search and agent loop. Nothing here is tuned to the benchmark que
     cd ~/watson-rag && .venv/bin/python bench/crb_adapter.py --port 8000
 
     GET  /health    {"ok": true, "name": "watson-rag", "version": ...}
-    POST /ingest    docqa.ingest.run over the pack's <page_id>.md files (no vision: the pack's
-                    markdown already holds the page text) -> data/crb/<collection>/docs.sqlite
-    POST /retrieve  docqa.store.search (BM25 + Model2Vec, RRF), one chunk per page -> page ids
+    POST /ingest    docqa.ingest.run over the pack's <page_id>.md files; chart-like pages also get
+                    their .png read by the vision model -> data/crb/<collection>/docs.sqlite
+    POST /retrieve  docqa.store.search (BM25 + embeddings, RRF), one chunk per page -> page ids;
+                    with WATSON_RERANK=llm the top 30 pages are reordered by one LLM call (docqa/rerank.py)
     POST /answer    e2e:  harness.answer on the collection db (tools: search_docs, sql)
                     gold: harness.answer with the given pages as the excerpts, no tools
                     web:  the 5 HTML pages are ingested into a throwaway db, then e2e on it
@@ -26,7 +27,14 @@ Environment
                           set to https://openrouter.ai/api/v1 to bypass it
     CRB_WATSON_DATA       where the collection dbs go, default data/crb
     CRB_PAGE_IMAGES=1     also attach the top 2 page images (needs a vision-capable model)
+    CRB_FUSE=file         /retrieve fuses BM25 and embeddings per whole page (file) instead of per chunk; same
+                          numbers as the offline tuning scripts (default chunk is within 0.5 of them)
+    CRB_CHART_VISION=0    turn off the ingest-time chart reading (default on): chart-like pages
+                          (lines of bare numbers) and near-empty pages get their .png read by the
+                          vision model into a (chart) chunk; gold mode adds that reading to its page
     WATSON_LLM_MODEL, WATSON_REASONING_EFFORT, OPENROUTER_API_KEY as for Watson itself
+    WATSON_EMBED_MODEL, WATSON_VEC_POOL, WATSON_RERANK, WATSON_RERANK_CANDS, WATSON_RERANK_TIMEOUT: retrieval
+                          stack (README Settings); the version string reports the embedding model and the rerank
 """
 from __future__ import annotations
 
@@ -46,16 +54,32 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from docqa import harness, ingest, store  # noqa: E402
+from docqa import embed, harness, ingest, rerank, store, vision  # noqa: E402
 from docqa import llm as llm_mod  # noqa: E402
 
 NAME = "watson-rag"
+CHART_VISION = os.environ.get("CRB_CHART_VISION", "1") not in ("", "0", "false")
+# /retrieve fuses BM25 and embeddings per "chunk" (default) or per whole "file" (= page), see store.search(fuse=)
+FUSE = os.environ.get("CRB_FUSE", "chunk")
+if FUSE not in ("chunk", "file"):
+    raise ValueError("CRB_FUSE=%r is not one of chunk, file" % FUSE)
 # crb stores this in run.json, so every run records which answer style and search settings ran
-VERSION = "crb-1+%s+%s+k%d%s" % (harness.ANSWER_STYLE, (os.environ.get("WATSON_SEARCH") or "hybrid").lower(),
-                                 harness.PREFETCH_K,
-                                 "+img" if os.environ.get("CRB_PAGE_IMAGES", "") not in ("", "0", "false") else "")
+# format: crb-1+<answer style>+<search>+k<prefetch>+<embedding model>+<rerank: off or llm<candidates>>
+#         [+vecall: vector list over every chunk][+filefuse][+img][+chart]
+VERSION = "crb-1+%s+%s+k%d+%s+%s%s" % (harness.ANSWER_STYLE, (os.environ.get("WATSON_SEARCH") or "hybrid").lower(),
+                                       harness.PREFETCH_K, embed.model_name(embed.resolve()),
+                                       ("llm%dx%d%s" % (rerank.CANDS, rerank.EXCERPT_CHARS, "" if rerank.IN_ANSWERS else "ret"))
+                                       if rerank.ENABLED else "off",
+                                       ("+vecall" if store.default_vec_pool() is None else "")
+                                       + ("+filefuse" if FUSE == "file" else "")
+                                       + ("+img" if os.environ.get("CRB_PAGE_IMAGES", "") not in ("", "0", "false") else "")
+                                       + ("+chart" if CHART_VISION else "")
+                                       + ("+webvec" if os.environ.get("CRB_WEB_EMBED", "") not in ("", "0", "false") else ""))
 DATA = Path(os.environ.get("CRB_WATSON_DATA", ROOT / "data" / "crb")).expanduser()
 PAGE_IMAGES = os.environ.get("CRB_PAGE_IMAGES", "") not in ("", "0", "false")
+# CRAG (web mode) builds a fresh db per question; embedding it on the Pi took 30-120 s per question
+# (2026-12-02 run), so by default those small corpora are keyword-only. CRB_WEB_EMBED=1 embeds them.
+WEB_EMBED = os.environ.get("CRB_WEB_EMBED", "") not in ("", "0", "false")
 TOOLS = [t for t in harness.TOOLS if t["function"]["name"] != "web"]   # no internet in crb
 REFUSAL = re.compile(r"\bnot in the (documents|pages|sources)\b", re.I)
 IDK = "I don't know."
@@ -85,6 +109,7 @@ ANSWER_TIMEOUT = 110          # crb gives up at 120 s
 def use_proxy(base: str) -> None:
     """Send every Watson model call through `base` (an OpenAI-compatible /v1 root)."""
     llm_mod.URL = base.rstrip("/") + "/chat/completions"
+    vision.URL = llm_mod.URL   # ingest-time chart reading is counted too
 
 
 # ------------------------------------------------------------------ one event loop for Watson
@@ -117,15 +142,18 @@ def page_id(file_name: str) -> str:
     return m.group(1) if m else file_name.split(" ")[0]
 
 
-def build_db(src_files: list[Path], db: Path) -> dict:
-    """Run Watson's ingest over exactly these files (linked into a temp folder), no vision."""
+def build_db(src_files: list[Path], db: Path, vision: bool = False, embed: bool = True) -> dict:
+    """Run Watson's ingest over exactly these files (linked into a temp folder).
+
+    With vision, chart-like pages whose .md has a .png beside it get a (chart) chunk: the links
+    point at the pack's real files, so ingest finds the page image next to the original."""
     db.parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(dir=db.parent, prefix=".src_"))
     try:
         for f in src_files:
             os.symlink(f.resolve(), tmp / f.name)
         with open(os.devnull, "w") as quiet:
-            return ingest.run(str(tmp), str(db), vision=False, out=quiet)
+            return ingest.run(str(tmp), str(db), vision=vision, out=quiet, embed=embed)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -168,8 +196,23 @@ def do_ingest(collection: str, directory: Path) -> int:
     if not pages:
         raise ValueError(f"no .md pages found in {directory}")
     with LOCK:
-        build_db(pages, db_of(collection))
+        build_db(pages, db_of(collection), vision=CHART_VISION)
     return len(pages)
+
+
+def chart_readings(collection: str, page_ids: list) -> dict:
+    """page id -> Watson's ingest-time chart reading of that page, for the pages that have one."""
+    db = db_of(collection)
+    if not (CHART_VISION and collection and db.exists()):
+        return {}
+    want = {f"{p}.md" for p in page_ids if p}
+    conn = store.connect_ro(str(db))
+    try:
+        rows = conn.execute("SELECT f.name, c.text FROM chunks c JOIN files f ON f.id=c.file_id "
+                            "WHERE c.kind='chart'").fetchall()
+    finally:
+        conn.close()
+    return {page_id(name): text for name, text in rows if name in want}
 
 
 def do_retrieve(collection: str, question: str, k: int) -> list[str]:
@@ -177,8 +220,28 @@ def do_retrieve(collection: str, question: str, k: int) -> list[str]:
     db = db_of(collection)
     if not db.exists():
         raise LookupError(f"collection '{collection}' is not ingested yet: call /ingest first")
-    hits = store.search(str(db), [question], k=k, per_file=1)
+    if not rerank.ENABLED:
+        hits = store.search(str(db), [question], k=k, per_file=1, fuse=FUSE)
+        return list(dict.fromkeys(page_id(h["file"]) for h in hits))[:k]
+    hits = store.search(str(db), [question], k=max(k, rerank.CANDS), per_file=1, fuse=FUSE)
+    texts = page_texts(db, [h["file"] for h in hits])
+    hits = LOOP.submit(rerank.rerank(rerank.client(llm_mod.default_llm()), question, hits,
+                                     excerpt=lambda h: texts.get(h["file"], h["text"]))).result(timeout=ANSWER_TIMEOUT)
     return list(dict.fromkeys(page_id(h["file"]) for h in hits))[:k]
+
+
+def page_texts(db, files: list) -> dict:
+    """file name -> the whole page: its chunks in order, joined (what the rerank model reads, cut to 600 characters)."""
+    conn = store.connect_ro(str(db))
+    try:
+        marks = ",".join("?" * len(files))
+        out: dict = {}
+        for name, text in conn.execute("SELECT f.name, c.text FROM chunks c JOIN files f ON f.id=c.file_id "
+                                       f"WHERE f.name IN ({marks}) ORDER BY c.id", files):
+            out[name] = (out[name] + " " if name in out else "") + " ".join(text.split())
+        return out
+    finally:
+        conn.close()
 
 
 def answer_stream(req: dict, out: "queue.Queue"):
@@ -196,16 +259,22 @@ def answer_stream(req: dict, out: "queue.Queue"):
             raise LookupError(f"collection '{req.get('collection')}' is not ingested yet: call /ingest first")
         db = str(db)
         if PAGE_IMAGES:
-            hits = store.search(db, [question], harness.PREFETCH_K)
+            hits = LOOP.submit(harness.prefetch(db, [question], question, llm_mod.default_llm())).result(timeout=ANSWER_TIMEOUT)  # reranks only with WATSON_RERANK_SCOPE=all
             kwargs["hits"] = hits
             kwargs["images"] = page_images(req.get("collection_dir"), hits)
     elif mode == "gold":
         db = None
         ctx = req.get("context") or []
         kwargs["tools"] = []
-        kwargs["hits"] = [{"chunk_id": i, "file": f"{c.get('page_id')}.md", "loc": "", "kind": "text",
-                           "text": c.get("markdown") or "", "score": 1.0, "image_path": None}
-                          for i, c in enumerate(ctx)]
+        charts = chart_readings(req.get("collection", ""), [c.get("page_id") for c in ctx])
+        hits = []
+        for c in ctx:
+            hits.append({"chunk_id": len(hits), "file": f"{c.get('page_id')}.md", "loc": "", "kind": "text",
+                         "text": c.get("markdown") or "", "score": 1.0, "image_path": None})
+            if c.get("page_id") in charts:    # Watson's own reading of this page's charts
+                hits.append({"chunk_id": len(hits), "file": f"{c.get('page_id')}.md", "loc": "", "kind": "chart",
+                             "text": charts[c["page_id"]], "score": 1.0, "image_path": None})
+        kwargs["hits"] = hits
         kwargs["images"] = ([(f"{c.get('page_id')}.md", c["image_path"]) for c in ctx[:2]
                              if c.get("image_path") and os.path.exists(c["image_path"])]
                             if PAGE_IMAGES else [])
@@ -221,11 +290,12 @@ def answer_stream(req: dict, out: "queue.Queue"):
                 files.append(link)
         db = str(tmp / "docs.sqlite")
         if files:
-            build_db(files, Path(db))
+            build_db(files, Path(db), embed=WEB_EMBED)
         else:
             store.open_db(db).close()
         if req.get("query_time"):
             question = f"(Asked at {req['query_time']}.) {question}"
+        kwargs["use_rerank"] = False  # CRAG: ~5 web pages per question, reordering them is not worth a call
     else:
         raise ValueError(f"unknown mode '{mode}' (use e2e, gold or web)")
 

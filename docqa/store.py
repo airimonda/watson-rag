@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS chunks(
     file_id INTEGER,
     loc TEXT,                  -- "p.3", "slide 7", "sheet Sales", or a section heading
     heading TEXT,
-    kind TEXT,                 -- text | table | caption | math | schema
+    kind TEXT,                 -- text | table | caption | math | chart | schema
     text TEXT,                 -- starts with "<file> > <heading path>" for retrieval
     image_path TEXT            -- captions and math pages only: path relative to the db folder
 );
@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS images(
     cost_usd REAL DEFAULT 0,
     chunk_id INTEGER,
     dup_of INTEGER,            -- same bytes as this earlier images row
-    kind TEXT DEFAULT 'caption' -- caption | math (a page whose equations are transcribed)
+    kind TEXT DEFAULT 'caption' -- caption | math (a page whose equations are transcribed) | chart (a page whose charts are read into tables)
 );
 CREATE TABLE IF NOT EXISTS tables(
     name TEXT PRIMARY KEY,
@@ -219,7 +219,7 @@ def vector_index(conn, dim):
 
 
 def vector_hits(conn, queries, pool=20):
-    """For each query (same order) the ids of its `pool` nearest chunks, best first.
+    """For each query (same order) the ids of its `pool` nearest chunks, best first (pool None = every chunk).
 
     Returns None when semantic search is unavailable (switched off, no vectors in the database,
     no embedder, or vectors from another model) so the caller uses keyword search alone. In
@@ -252,8 +252,8 @@ def vector_hits(conn, queries, pool=20):
         if not q.strip():
             out.append([])
             continue
-        s = mat @ emb.encode([q])[0]
-        n = min(pool, len(s))
+        s = mat @ emb.encode_query([q])[0]
+        n = len(s) if pool is None else min(pool, len(s))
         top = np.argpartition(-s, n - 1)[:n] if n < len(s) else np.arange(len(s))
         top = top[np.argsort(-s[top], kind="stable")]
         out.append([int(ids[i]) for i in top])
@@ -308,14 +308,56 @@ def fts_query(text, max_terms=40):
     return " OR ".join(out[:max_terms])
 
 
-def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=20, vec_weight=1.0):
+ENV_POOL = "env"   # search(vec_pool=ENV_POOL): take the vector pool from WATSON_VEC_POOL
+
+
+def default_vec_pool():
+    """Vector-list length when the caller does not choose: env WATSON_VEC_POOL, a number or "all"
+    (every chunk, as the offline tuning scripts rank them); unset = 20."""
+    raw = os.environ.get("WATSON_VEC_POOL", "").strip().lower()
+    if raw in ("all", "none"):
+        return None
+    return int(raw) if raw else 20
+
+
+def _file_order(conn, ids, scores, kw_lists, vec_lists, rrf_k, vec_weight, file_pool):
+    """Chunk ids regrouped by file, best file first: the order for search(fuse="file").
+
+    Per query the BM25 list and the vector list are turned into file lists (a file ranks where its first
+    chunk does, so by its best chunk; the vector file list is cut to `file_pool` files) and fused by RRF,
+    vector weight `vec_weight`. Inside a file the chunks keep their chunk-level order. This is how
+    bench/embed_swap_offline.py fuses pages, with one file = one page.
+    """
+    file_of = dict(conn.execute("SELECT id, file_id FROM chunks"))
+    fscore, first = {}, {}
+    for kw, vec in zip(kw_lists, vec_lists):
+        for weight, lst, cut in ((1.0, kw, None), (vec_weight, vec, file_pool)):
+            files = list(dict.fromkeys(file_of[c] for c in lst if c in file_of))[:cut]
+            for rank, f in enumerate(files):
+                fscore[f] = fscore.get(f, 0.0) + weight / (rrf_k + rank + 1)
+                first.setdefault(f, len(first))
+    by_file = {}
+    for cid in ids:   # chunk-level order, best first
+        by_file.setdefault(file_of.get(cid), []).append(cid)
+    ranked = sorted(fscore, key=lambda f: (-fscore[f], first[f]))
+    return [cid for f in ranked for cid in by_file.get(f, [])]
+
+
+def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=ENV_POOL, vec_weight=1.0, fuse="chunk",
+           file_pool=100):
     """Hybrid search: BM25 plus (when available) embedding similarity.
 
     Every query phrasing contributes up to two ranked lists, the BM25 top `pool` and the
-    vector top `vec_pool`; all lists are fused by reciprocal rank fusion, the vector lists
+    vector top `vec_pool` (default 20, or env WATSON_VEC_POOL: a number or "all"; None = every chunk);
+    all lists are fused by reciprocal rank fusion, the vector lists
     scaled by `vec_weight` (BM25 weight 1). vec_weight 0, a database without vectors, or env
     WATSON_SEARCH=bm25 give BM25 alone. In strict mode, vectors that cannot be searched raise
     IndexMismatch instead of falling back to BM25.
+
+    fuse: "chunk" (default) ranks chunks by their fused score. "file" fuses the BM25 and vector rankings
+    of whole files instead (a file's rank is its best chunk's rank; the vector side keeps `file_pool`
+    files), then lists each file's chunks: one file = one page in the benchmark packs, and this is how the
+    offline tuning scripts fuse pages.
 
     db: path or an open sqlite3 connection.  Returns a list of dicts
     {chunk_id, file, loc, kind, text, score, image_path}, best first, with at most
@@ -329,13 +371,14 @@ def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=20, vec_wei
         vec = None
         try:
             if vec_weight > 0:
-                vec = vector_hits(conn, queries, vec_pool)
+                vec = vector_hits(conn, queries, default_vec_pool() if vec_pool == ENV_POOL else vec_pool)
         except IndexMismatch:
             raise
         except Exception as e:  # never let semantic search break keyword search
             _warn_once(("vec", type(e).__name__), "semantic search failed (%s: %s), keyword only",
                        type(e).__name__, str(e)[:200])
         kw_scores, vec_scores = {}, {}
+        kw_lists, vec_lists = [], []
         for qi, q in enumerate(queries):
             match = fts_query(q)
             rows = conn.execute(
@@ -343,9 +386,11 @@ def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=20, vec_wei
                 "ORDER BY bm25(chunks_fts) LIMIT ?",
                 (match, pool),
             ).fetchall() if match else []
+            kw_lists.append([r[0] for r in rows])
+            vec_lists.append(vec[qi] if vec else [])
             for rank, row in enumerate(rows):
                 kw_scores[row[0]] = kw_scores.get(row[0], 0.0) + 1.0 / (rrf_k + rank + 1)
-            for rank, cid in enumerate(vec[qi] if vec else ()):
+            for rank, cid in enumerate(vec_lists[-1]):
                 vec_scores[cid] = vec_scores.get(cid, 0.0) + vec_weight / (rrf_k + rank + 1)
         scores = dict(kw_scores)
         for cid, v in vec_scores.items():
@@ -353,33 +398,36 @@ def search(db, queries, k=8, per_file=3, pool=50, rrf_k=60, vec_pool=20, vec_wei
         if not scores:
             return []
         ids = sorted(scores, key=lambda i: -scores[i])  # stable: ties keep first-seen order
-        marks = ",".join("?" * len(ids))
-        meta = {
-            r[0]: r
-            for r in conn.execute(
-                "SELECT c.id, f.name, c.loc, c.kind, c.text, c.image_path FROM chunks c "
-                "JOIN files f ON f.id = c.file_id WHERE c.id IN (%s)" % marks,
-                ids,
-            )
-        }
+        if fuse == "file":
+            ids = _file_order(conn, ids, scores, kw_lists, vec_lists, rrf_k, vec_weight, file_pool)
         base = os.path.dirname(db_path_of(conn))
         results, per = [], {}
-        for cid in ids:
-            _, file, loc, kind, text, image = meta[cid][:6]
-            if per.get(file, 0) >= per_file:
-                continue
-            per[file] = per.get(file, 0) + 1
-            results.append({
-                "chunk_id": cid,
-                "file": file,
-                "loc": loc,
-                "kind": kind,
-                "text": text,
-                "score": round(scores[cid], 6),
-                "image_path": os.path.join(base, image) if image else None,
-            })
-            if len(results) >= k:
-                break
+        for start in range(0, len(ids), 200):   # rows for the best ids only: a vector pool of "all" lists every chunk
+            block = ids[start:start + 200]
+            meta = {
+                r[0]: r
+                for r in conn.execute(
+                    "SELECT c.id, f.name, c.loc, c.kind, c.text, c.image_path FROM chunks c "
+                    "JOIN files f ON f.id = c.file_id WHERE c.id IN (%s)" % ",".join("?" * len(block)),
+                    block,
+                )
+            }
+            for cid in block:
+                _, file, loc, kind, text, image = meta[cid][:6]
+                if per.get(file, 0) >= per_file:
+                    continue
+                per[file] = per.get(file, 0) + 1
+                results.append({
+                    "chunk_id": cid,
+                    "file": file,
+                    "loc": loc,
+                    "kind": kind,
+                    "text": text,
+                    "score": round(scores[cid], 6),
+                    "image_path": os.path.join(base, image) if image else None,
+                })
+                if len(results) >= k:
+                    return results
         return results
     finally:
         if own:

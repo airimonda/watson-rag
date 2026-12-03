@@ -32,6 +32,14 @@ PDF_DPI = 110
 MATH_MIN_SHARE = 0.03      # a page is math-heavy when this share of its characters is math ...
 MATH_MIN_LINES = 2         # ... and at least this many lines are mostly math (displayed equations)
 MAX_MATH_PAGES = 30        # per file: the pages with the most math are read by the vision model
+# Charts lose their structure when a page's text is extracted: axis ticks and value labels come out
+# as loose runs of numbers in whatever order the file stores them, so a value can no longer be tied
+# to its bar or year. Such pages are read again by the vision model ("chart" kind) when an image of
+# the page exists: a PDF page (rendered) or a text file with a same-name image beside it.
+CHART_MIN_NUMBER_LINES = 1 # a page is chart-like when at least this many lines hold only numbers (3 or more)
+SPARSE_PAGE_CHARS = 250    # a page transcript shorter than this is mostly picture (sibling page images)
+MAX_CHART_PAGES = 60       # per file: the pages with the most number lines are read by the vision model
+PAGE_IMAGE_EXT = ("png", "jpg", "jpeg", "webp")
 MAX_TABLE_ROWS = 200_000   # rows loaded into a real SQL table per sheet
 MAX_TEXT_ROWS = 1000       # rows of a table that are also written out as searchable text
 MAX_ZIP_DEPTH = 5
@@ -47,6 +55,36 @@ MATH_FONT = re.compile(
     r"cmmi|cmsy|cmex|cmmib|cmbsy|msam|msbm|math|symbol|stix|txmi|txsy|txex|mtmi|mtsy|mtex|newtxmi|eufm|rsfs|euler",
     re.I)
 MATH_CHAR = re.compile("[∑∏∫∬∮√∂∇∞∈∉⊂⊆∪∩≤≥≠≈≡∼≪≫±×÷∝⇒⇔∀∃∧∨αβγδεζηθικλμνξπρστυφχψωΓΔΘΛΞΠΣΦΨΩϵϕϑ]")
+NUMBER_TOKEN = re.compile(r"[\d.,%$€£¥()+\-–]*\d[\d.,%$€£¥()+\-–]*")
+
+
+def number_lines(text):
+    """How many lines of text are nothing but 3 or more numbers (axis ticks, chart value labels)."""
+    n = 0
+    for line in (text or "").splitlines():
+        words = line.split()
+        if len(words) >= 3 and all(NUMBER_TOKEN.fullmatch(w) for w in words):
+            n += 1
+    return n
+
+
+def chart_like(text):
+    return number_lines(text) >= CHART_MIN_NUMBER_LINES
+
+
+def sibling_page_image(path):
+    """An image with the same name next to a text file (page.md + page.png: the text is a transcript
+    of that page). The real location is checked too, so a symlinked text file still finds it."""
+    seen = set()
+    for p in (path, os.path.realpath(path)):
+        stem = os.path.splitext(p)[0]
+        if stem in seen:
+            continue
+        seen.add(stem)
+        for ext in PAGE_IMAGE_EXT:
+            if os.path.isfile(stem + "." + ext):
+                return stem + "." + ext
+    return None
 
 SQL_WORDS = set(
     "select from where group order by index table key limit values default check primary references "
@@ -225,7 +263,8 @@ class Ctx:
         self.seen_sha = {}   # sha1 -> id of the images row that first held it (None if that was skipped)
         self.queued = 0
         self.p = dict(files_done=0, files_total=0, chunks=0, images_pending=0, images_done=0,
-                      images_skipped=0, images_failed=0, math_pages=0, math_cost_usd=0.0, cost_usd=0.0)
+                      images_skipped=0, images_failed=0, math_pages=0, math_cost_usd=0.0, chart_pages=0,
+                      cost_usd=0.0)
         self.t0 = time.time()
         self.last_emit = 0.0
         self.table_names = set()
@@ -235,6 +274,8 @@ class Ctx:
 
     def embed(self, at_least=embed.BATCH):
         """Give every chunk added so far a vector, once `at_least` new ones are waiting."""
+        if not getattr(self, "vectors", True):  # run(..., embed=False): keyword search only
+            return
         if self.p["chunks"] - self.embedded < at_least:
             return
         t = time.perf_counter()
@@ -298,7 +339,8 @@ def add_text(ctx, file_id, name, md, loc=""):
 def queue_image(ctx, file_id, loc, data, kind="caption"):
     """Check an image and, if it is worth captioning, save it under media/ and queue it.
 
-    kind is "caption" (describe the picture) or "math" (transcribe the page's equations).
+    kind is "caption" (describe the picture), "math" (transcribe the page's equations) or "chart"
+    (read the page's charts and tables into markdown tables).
     Returns "pending" or "skipped".
     """
     from PIL import Image
@@ -338,6 +380,8 @@ def queue_image(ctx, file_id, loc, data, kind="caption"):
     ctx.p["images_pending" if status == "pending" else "images_skipped"] += 1
     if status == "pending" and kind == "math":
         ctx.p["math_pages"] += 1
+    if status == "pending" and kind == "chart":
+        ctx.p["chart_pages"] += 1
     return status
 
 
@@ -643,7 +687,7 @@ def ingest_pdf(ctx, file_id, name, path):
     try:
         if doc.needs_pass:
             raise ValueError("PDF is password protected")
-        figure_pages, math_pages = [], []
+        figure_pages, math_pages, chart_pages = [], [], []
         for page in doc:
             loc = "p.%d" % (page.number + 1)
             text = pdf_page_text(page)
@@ -659,11 +703,17 @@ def ingest_pdf(ctx, file_id, name, path):
             share = pdf_math_share(page, plain_text)
             if share:
                 math_pages.append((share, page.number))
-        # the pages with the most math come first when there are more than the cap
+            # vector charts (drawn, not pasted as pictures) only show up as runs of numbers
+            numbers = number_lines(plain_text)
+            if numbers >= CHART_MIN_NUMBER_LINES:
+                chart_pages.append((numbers, page.number))
+        # the pages with the most math (or number lines) come first when there are more than the cap
         math_keep = {num for _, num in sorted(math_pages, reverse=True)[:MAX_MATH_PAGES]}
-        for num in sorted(math_keep | set(figure_pages)):
+        chart_keep = {num for _, num in sorted(chart_pages, reverse=True)[:MAX_CHART_PAGES]} - math_keep
+        for num in sorted(math_keep | chart_keep | set(figure_pages)):
             png = doc[num].get_pixmap(dpi=PDF_DPI).tobytes("png")
-            queue_image(ctx, file_id, "p.%d" % (num + 1), png, "math" if num in math_keep else "caption")
+            kind = "math" if num in math_keep else "chart" if num in chart_keep else "caption"
+            queue_image(ctx, file_id, "p.%d" % (num + 1), png, kind)
     finally:
         doc.close()
     return n
@@ -762,7 +812,12 @@ def parse_file(ctx, file_id, name, path):
             for loc, data in embedded_images(path, ext):
                 queue_image(ctx, file_id, loc, data)
     elif ext in PLAIN_EXT:
-        add_text(ctx, file_id, name, read_text(path))
+        text = read_text(path)
+        add_text(ctx, file_id, name, text)
+        image = sibling_page_image(path)
+        if image and (chart_like(text) or len(text.strip()) < SPARSE_PAGE_CHARS):
+            with open(image, "rb") as f:
+                queue_image(ctx, file_id, "", f.read(), "chart")
     elif ext == "json":
         add_text(ctx, file_id, name, json_to_text(read_text(path)))
     else:
@@ -846,8 +901,8 @@ def phase_a(ctx, entries, out):
 
 
 def chunk_body(name, loc, kind, text):
-    """Searchable text of a caption or math chunk: '<file> › <loc> (image)' or '(math)', then the model's text."""
-    tag = "math" if kind == "math" else "image"
+    """Searchable text of a vision chunk: '<file> › <loc> (image)', '(math)' or '(chart)', then the model's text."""
+    tag = kind if kind in ("math", "chart") else "image"
     return "%s › %s (%s)\n%s" % (name, loc, tag, text) if loc else "%s (%s)\n%s" % (name, tag, text)
 
 
@@ -896,18 +951,23 @@ def phase_b(ctx, model, concurrency, out):
         ctx.embed(1)  # captions are few and searchable as soon as they land
         ctx.emit("B", out, force=False)
 
-    items = [(r[0], os.path.join(base, r[3])) + ((r[5],) if r[5] == "math" else ()) for r in rows]
+    items = [(r[0], os.path.join(base, r[3])) + ((r[5],) if r[5] in ("math", "chart") else ()) for r in rows]
     asyncio.run(vision.caption_many(items, on_done, model=model, concurrency=concurrency))
 
 
-def run(src, db_path, vision=True, model=None, concurrency=16, max_images=5000, out=None):
-    """Ingest src (zip or folder) into a fresh db at db_path.  Returns the final progress dict."""
+def run(src, db_path, vision=True, model=None, concurrency=16, max_images=5000, out=None, embed=True):
+    """Ingest src (zip or folder) into a fresh db at db_path.  Returns the final progress dict.
+
+    embed=False writes no vectors (search on that db is keyword-only); the crb adapter uses it for the
+    small per-question CRAG corpora, where embedding on the Pi took longer than the answer itself.
+    """
     for suffix in ("", "-wal", "-shm"):  # always start from an empty db
         if os.path.exists(db_path + suffix):
             os.remove(db_path + suffix)
     conn = store.open_db(db_path)
     work = tempfile.mkdtemp(dir=os.path.dirname(os.path.abspath(db_path)), prefix=".ingest_")
     ctx = Ctx(conn, db_path, work, max_images)
+    ctx.vectors = embed
     try:
         ctx.emit("unpack", out)
         entries = unpack(src, work)

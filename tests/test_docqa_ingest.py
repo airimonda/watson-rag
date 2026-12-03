@@ -371,6 +371,115 @@ def test_vision_math_prompt():
     print("ok vision math prompt")
 
 
+def test_chart_detection():
+    assert ingest.number_lines("FY 15 FY 16 FY 17\n0 5 10 15 20\n25 19 13 8.3") == 2
+    assert ingest.chart_like("Filing\nFY 15 FY 16\n62% 18% 12% 5% 3%")
+    assert not ingest.chart_like("In 2019 the agency approved 45 new drugs and 23 orphans.")
+    assert not ingest.chart_like("| year | value |\n|---|---|\n| 2019 | 45 |")   # a real table keeps its order
+    assert not ingest.chart_like("12 34")                                          # two numbers are not a chart
+    print("ok chart detection")
+
+
+def fake_chart_reader(seen):
+    async def fake(items, on_done, model=None, concurrency=16, client=None, sleep=None):
+        for item in items:
+            seen.append(item)
+            kind = item[2] if len(item) > 2 else "caption"
+            on_done(item[0], "| Year | Share |\n|---|---|\n| FY 15 | 19 |\n| FY 16 | 25 |" if kind == "chart"
+                    else "a caption", 0.01, None)
+    return fake
+
+
+def test_page_transcripts_with_images_get_chart_chunks():
+    """page.md + page.png: chart-like or near-empty transcripts have their image read; others do not."""
+    d = tempfile.mkdtemp()
+    pack, src = os.path.join(d, "pack"), os.path.join(d, "src")
+    os.makedirs(pack)
+    os.makedirs(src)
+    pages = {
+        "deck__p1": "Refuse to Receive\nFY 15 FY 16 FY 17 FY 18\n0 5 10 15 20 25 30\n25 19 13 8.3",
+        "deck__p2": "Agenda\n" + "The review process has several stages that we explain in turn. " * 6,
+        "deck__p3": "Infographic",
+        "deck__p4": "Bare numbers but no picture\n1 2 3 4",
+    }
+    for i, (stem, text) in enumerate(pages.items()):
+        open(os.path.join(pack, stem + ".md"), "w").write(text)
+        if stem != "deck__p4":
+            open(os.path.join(pack, stem + ".png"), "wb").write(png_bytes(200, 150, 60 + i))
+        os.symlink(os.path.join(pack, stem + ".md"), os.path.join(src, stem + ".md"))  # as the crb adapter does
+    db = os.path.join(d, "out", "docs.sqlite")
+    seen = []
+    real = vision.caption_many
+    vision.caption_many = fake_chart_reader(seen)
+    try:
+        result, _ = quiet_run(src, db, vision=True)
+    finally:
+        vision.caption_many = real
+    conn = sqlite3.connect(db)
+    got = conn.execute("SELECT f.name, i.kind, i.status FROM images i JOIN files f ON f.id=i.file_id "
+                       "ORDER BY f.name").fetchall()
+    assert got == [("deck__p1.md", "chart", "done"), ("deck__p3.md", "chart", "done")], got
+    assert all(i[2] == "chart" for i in seen) and result["chart_pages"] == 2, (seen, result)
+    hit = store.search(db, ["refuse to receive FY 16 share"], k=8)
+    chart = [h for h in hit if h["kind"] == "chart"]
+    assert chart and chart[0]["file"] == "deck__p1.md" and "(chart)" in chart[0]["text"], hit
+    print("ok page transcripts with images get chart chunks")
+
+
+def test_pdf_vector_chart_pages_are_read():
+    """A chart drawn as vectors has no picture on the page, only loose numbers: it is still read."""
+    import pymupdf
+
+    d = tempfile.mkdtemp()
+    src = os.path.join(d, "c")
+    os.makedirs(src)
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "A plain page of prose about the review programme and its goals. " * 2)
+    page = doc.new_page()
+    page.insert_text((72, 72), "ANDA Receipts (Originals)")
+    page.insert_text((72, 110), "FY10 FY11 FY12 FY13")
+    page.insert_text((72, 140), "0 200 400 600 800")
+    page.insert_text((72, 170), "813 893 1103 968")
+    page.draw_rect(pymupdf.Rect(80, 200, 120, 400), fill=(0.3, 0.5, 0.8))
+    doc.save(os.path.join(src, "deck.pdf"))
+    db = os.path.join(d, "out", "docs.sqlite")
+    seen = []
+    real = vision.caption_many
+    vision.caption_many = fake_chart_reader(seen)
+    try:
+        result, _ = quiet_run(src, db, vision=True)
+    finally:
+        vision.caption_many = real
+    conn = sqlite3.connect(db)
+    assert conn.execute("SELECT loc, kind, status FROM images").fetchall() == [("p.2", "chart", "done")]
+    assert result["chart_pages"] == 1
+    print("ok pdf vector chart pages are read")
+
+
+def test_vision_chart_prompt():
+    seen = []
+
+    def handler(request):
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json=ok_body("| a | b |"))
+
+    async def go():
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        got = []
+        d = tempfile.mkdtemp()
+        path = os.path.join(d, "x.png")
+        open(path, "wb").write(png_bytes(130, 130, 6))
+        await vision.caption_many([(3, path, "chart")], lambda *a: got.append(a), model="m/x", client=client)
+        await client.aclose()
+        return got
+
+    assert asyncio.run(go())[0][1] == "| a | b |"
+    prompt = seen[0]["messages"][0]["content"][0]["text"]
+    assert "markdown table" in prompt and "position" in prompt and seen[0]["max_tokens"] > 600
+    print("ok vision chart prompt")
+
+
 OMML = ('<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">%s</m:oMath>')
 
 
@@ -583,6 +692,10 @@ if __name__ == "__main__":
     test_pdf_math_pages_are_transcribed()
     test_pdf_math_detection_and_cap()
     test_vision_math_prompt()
+    test_chart_detection()
+    test_page_transcripts_with_images_get_chart_chunks()
+    test_pdf_vector_chart_pages_are_read()
+    test_vision_chart_prompt()
     test_omml_to_latex()
     test_docx_equations()
     test_html_mathml_and_underscores()

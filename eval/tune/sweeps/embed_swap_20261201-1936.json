@@ -1,0 +1,277 @@
+{
+ "summary": {
+  "bm25": {
+   "per_pack": {
+    "vidore_v3_energy": 13.498174906461362,
+    "vidore_v3_finance_en": 32.343366736151395,
+    "vidore_v3_industrial": 26.93919438120495,
+    "vidore_v3_physics": 15.388546453110703,
+    "vidore_v3_pharmaceuticals": 55.648872234810106
+   },
+   "train_mean": 22.0423206192321
+  },
+  "bge-small-en-v1.5": {
+   "dense": {
+    "per_pack": {
+     "vidore_v3_energy": 24.963067011610605,
+     "vidore_v3_finance_en": 40.42894653012144,
+     "vidore_v3_industrial": 25.20503377772902,
+     "vidore_v3_physics": 22.030066131623876,
+     "vidore_v3_pharmaceuticals": 51.5923432648905
+    },
+    "train_mean": 28.156778362771234
+   },
+   "fuse0.5": {
+    "per_pack": {
+     "vidore_v3_energy": 19.16312715892135,
+     "vidore_v3_finance_en": 44.26372916115807,
+     "vidore_v3_industrial": 29.588327987603456,
+     "vidore_v3_physics": 18.727507339571098,
+     "vidore_v3_pharmaceuticals": 57.72188216813642
+    },
+    "train_mean": 27.93567291181349
+   },
+   "fuse1": {
+    "per_pack": {
+     "vidore_v3_energy": 21.598995050140164,
+     "vidore_v3_finance_en": 45.16911541494439,
+     "vidore_v3_industrial": 31.43595447690295,
+     "vidore_v3_physics": 20.03624193694525,
+     "vidore_v3_pharmaceuticals": 56.05162658720624
+    },
+    "train_mean": 29.56007671973319
+   },
+   "fuse2": {
+    "per_pack": {
+     "vidore_v3_energy": 24.04169122883311,
+     "vidore_v3_finance_en": 47.44239444052286,
+     "vidore_v3_industrial": 29.063596411633362,
+     "vidore_v3_physics": 21.167021762780678,
+     "vidore_v3_pharmaceuticals": 54.889476132653975
+    },
+    "train_mean": 30.428675960942503
+   },
+   "pharma_dense_only_find": 1,
+   "pharma_bm_miss30": 4
+  },
+  "e5-small-v2": {
+   "dense": {
+    "per_pack": {
+     "vidore_v3_energy": 18.867495146443556,
+     "vidore_v3_finance_en": 47.12446052429182,
+     "vidore_v3_industrial": 22.121919769062245,
+     "vidore_v3_physics": 16.535463526530528,
+     "vidore_v3_pharmaceuticals": 49.96885966756882
+    },
+    "train_mean": 26.162334741582036
+   },
+   "fuse0.5": {
+    "per_pack": {
+     "vidore_v3_energy": 19.169290837478638,
+     "vidore_v3_finance_en": 44.86522701762477,
+     "vidore_v3_industrial": 29.18719902469923,
+     "vidore_v3_physics": 20.3927461467507,
+     "vidore_v3_pharmaceuticals": 57.83437399845503
+    },
+    "train_mean": 28.403615756638334
+   },
+   "fuse1": {
+    "per_pack": {
+     "vidore_v3_energy": 20.308513559319103,
+     "vidore_v3_finance_en": 46.344902193546915,
+     "vidore_v3_industrial": 27.659865243293694,
+     "vidore_v3_physics": 21.472260104799673,
+     "vidore_v3_pharmaceuticals": 57.235556533326154
+    },
+    "train_mean": 28.946385275239848
+   },
+   "fuse2": {
+    "per_pack": {
+     "vidore_v3_energy": 21.40359471876533,
+     "vidore_v3_finance_en": 48.503793732325654,
+     "vidore_v3_industrial": 26.941428166626153,
+     "vidore_v3_physics": 24.090745968524207,
+     "vidore_v3_pharmaceuticals": 55.08760582802315
+    },
+    "train_mean": 30.234890646560338
+   },
+   "pharma_dense_only_find": 0,
+   "pharma_bm_miss30": 4
+  },
+  "snowflake-arctic-embed-s": {
+   "dense": {
+    "per_pack": {
+     "vidore_v3_energy": 26.666428794322076,
+     "vidore_v3_finance_en": 40.8411020046725,
+     "vidore_v3_industrial": 28.322339207124916,
+     "vidore_v3_physics": 20.848712986013606,
+     "vidore_v3_pharmaceuticals": 50.791513313984204
+    },
+    "train_mean": 29.169645748033275
+   },
+   "fuse0.5": {
+    "per_pack": {
+     "vidore_v3_energy": 22.165310784818676,
+     "vidore_v3_finance_en": 43.08150639507704,
+     "vidore_v3_industrial": 31.633865007142727,
+     "vidore_v3_physics": 17.868772194615826,
+     "vidore_v3_pharmaceuticals": 59.07832242873015
+    },
+    "train_mean": 28.68736359541357
+   },
+   "fuse1": {
+    "per_pack": {
+     "vidore_v3_energy": 23.43356122715072,
+     "vidore_v3_finance_en": 43.176628819431784,
+     "vidore_v3_industrial": 31.39811438386136,
+     "vidore_v3_physics": 20.44965659091945,
+     "vidore_v3_pharmaceuticals": 58.69535489599784
+    },
+    "train_mean": 29.614490255340826
+   },
+   "fuse2": {
+    "per_pack": {
+     "vidore_v3_energy": 26.827455276590346,
+     "vidore_v3_finance_en": 43.49582697487044,
+     "vidore_v3_industrial": 31.11867419429781,
+     "vidore_v3_physics": 19.968322786258003,
+     "vidore_v3_pharmaceuticals": 55.375991558589384
+    },
+    "train_mean": 30.352569808004148
+   },
+   "pharma_dense_only_find": 1,
+   "pharma_bm_miss30": 4
+  },
+  "all-MiniLM-L6-v2": {
+   "dense": {
+    "per_pack": {
+     "vidore_v3_energy": 10.471389635250146,
+     "vidore_v3_finance_en": 41.0033048102684,
+     "vidore_v3_industrial": 23.978033347869612,
+     "vidore_v3_physics": 23.38584917973705,
+     "vidore_v3_pharmaceuticals": 44.48992230845383
+    },
+    "train_mean": 24.709644243281303
+   },
+   "fuse0.5": {
+    "per_pack": {
+     "vidore_v3_energy": 15.264617767588511,
+     "vidore_v3_finance_en": 41.303412640386725,
+     "vidore_v3_industrial": 29.08023533589723,
+     "vidore_v3_physics": 20.296111659886407,
+     "vidore_v3_pharmaceuticals": 55.743078675317136
+    },
+    "train_mean": 26.486094350939716
+   },
+   "fuse1": {
+    "per_pack": {
+     "vidore_v3_energy": 15.502764814284122,
+     "vidore_v3_finance_en": 43.29646957537762,
+     "vidore_v3_industrial": 27.694509893345902,
+     "vidore_v3_physics": 21.573827453680614,
+     "vidore_v3_pharmaceuticals": 54.489935123682784
+    },
+    "train_mean": 27.016892934172066
+   },
+   "fuse2": {
+    "per_pack": {
+     "vidore_v3_energy": 15.634221196839757,
+     "vidore_v3_finance_en": 45.24722888533697,
+     "vidore_v3_industrial": 29.443423131942453,
+     "vidore_v3_physics": 22.781552514989215,
+     "vidore_v3_pharmaceuticals": 52.321095019043156
+    },
+    "train_mean": 28.2766064322771
+   },
+   "pharma_dense_only_find": 0,
+   "pharma_bm_miss30": 4
+  },
+  "bge-base-en-v1.5": {
+   "dense": {
+    "per_pack": {
+     "vidore_v3_energy": 18.194764870634874,
+     "vidore_v3_finance_en": 42.38334255044254,
+     "vidore_v3_industrial": 22.541461879249802,
+     "vidore_v3_physics": 26.78779575138453,
+     "vidore_v3_pharmaceuticals": 53.63040793152529
+    },
+    "train_mean": 27.476841262927937
+   },
+   "fuse0.5": {
+    "per_pack": {
+     "vidore_v3_energy": 20.888533901854306,
+     "vidore_v3_finance_en": 41.52887867113719,
+     "vidore_v3_industrial": 27.3913909647784,
+     "vidore_v3_physics": 20.63284818517006,
+     "vidore_v3_pharmaceuticals": 59.58120347879863
+    },
+    "train_mean": 27.610412930734988
+   },
+   "fuse1": {
+    "per_pack": {
+     "vidore_v3_energy": 22.919385482003054,
+     "vidore_v3_finance_en": 43.31708949431563,
+     "vidore_v3_industrial": 26.938736378914044,
+     "vidore_v3_physics": 24.768006446172013,
+     "vidore_v3_pharmaceuticals": 59.4225991370903
+    },
+    "train_mean": 29.485804450351186
+   },
+   "fuse2": {
+    "per_pack": {
+     "vidore_v3_energy": 23.032674532855484,
+     "vidore_v3_finance_en": 43.14847481671743,
+     "vidore_v3_industrial": 26.183884055356792,
+     "vidore_v3_physics": 23.682600021226097,
+     "vidore_v3_pharmaceuticals": 58.270663862395416
+    },
+    "train_mean": 29.011908356538953
+   },
+   "pharma_dense_only_find": 1,
+   "pharma_bm_miss30": 4
+  }
+ },
+ "speed": {
+  "bge-small-en-v1.5": {
+   "params_mb": 133.44,
+   "q_p50_ms": 29.479417018592358,
+   "q_p90_ms": 34.264667017851025,
+   "cpu_cps": 5.3053487575174225,
+   "rss_mb": 0.0,
+   "mps_cps": 36.12922458901475
+  },
+  "e5-small-v2": {
+   "params_mb": 133.44,
+   "q_p50_ms": 26.908625033684075,
+   "q_p90_ms": 35.248750005848706,
+   "cpu_cps": 4.945175340392603,
+   "rss_mb": 0.0,
+   "mps_cps": 35.651439122987455
+  },
+  "snowflake-arctic-embed-s": {
+   "params_mb": 132.84864,
+   "q_p50_ms": 15.072959009557962,
+   "q_p90_ms": 18.814707989804447,
+   "cpu_cps": 11.425737682402351,
+   "rss_mb": 36.74931200000003,
+   "mps_cps": 36.651842572554266
+  },
+  "all-MiniLM-L6-v2": {
+   "params_mb": 90.852864,
+   "q_p50_ms": 4.421542049385607,
+   "q_p90_ms": 5.340457952115685,
+   "cpu_cps": 53.380714294486104,
+   "rss_mb": 0.0,
+   "mps_cps": 125.05759555586711
+  },
+  "bge-base-en-v1.5": {
+   "params_mb": 437.92896,
+   "q_p50_ms": 47.45066701434553,
+   "q_p90_ms": 80.86391701363027,
+   "cpu_cps": 2.0424968335262124,
+   "rss_mb": 580.2721280000001,
+   "mps_cps": 20.633963571106783
+  }
+ },
+ "skipped": {}
+}

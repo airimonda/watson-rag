@@ -40,8 +40,21 @@ MATH_PROMPT = (
     "Copy each formula exactly as printed: do not solve, simplify, rename symbols or add steps. "
     "Skip the running text, the references and anything that is not mathematics or a definition of it."
 )
-MAX_TOKENS = {"caption": 600, "math": 1500}
-PROMPTS = {"caption": PROMPT, "math": MATH_PROMPT}
+CHART_PROMPT = (
+    "This is a page from a document. Its text was already extracted, but the numbers in its charts, "
+    "graphs, infographics and tables lost their order, so nobody can tell which value belongs to which "
+    "bar, year or series. Read the page itself and write down what it shows.\n"
+    "1. First line: the page title, then one line saying what each chart or figure shows.\n"
+    "2. Every chart as a markdown table: one row per category (year, group, region ...), one column per "
+    "series, with units in the header. Match each value label to the bar, point, slice or cell it sits "
+    "on by its position; never assign values in the order the labels happen to appear. If a value has "
+    "no label, estimate it from the axis and mark it with ~. Keep the legend names exactly.\n"
+    "3. Every table on the page as a markdown table, all rows.\n"
+    "4. Then the remaining text (headings, bullets, callouts, footnotes, sources), copied verbatim.\n"
+    "Do not interpret, summarize trends or add anything that is not visible."
+)
+MAX_TOKENS = {"caption": 600, "math": 1500, "chart": 1500}
+PROMPTS = {"caption": PROMPT, "math": MATH_PROMPT, "chart": CHART_PROMPT}
 
 
 def default_model():

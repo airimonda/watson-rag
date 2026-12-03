@@ -1,0 +1,248 @@
+{
+ "results": {
+  "bm25": {
+   "packs": {
+    "vidore_v3_energy": 13.5,
+    "vidore_v3_finance_en": 32.34,
+    "vidore_v3_industrial": 26.94,
+    "vidore_v3_physics": 15.39,
+    "vidore_v3_pharmaceuticals": 55.65
+   },
+   "train_mean": 22.04,
+   "pharma": 55.65
+  },
+  "cross-encoder/ms-marco-MiniLM-L-6-v2|600|replace": {
+   "packs": {
+    "vidore_v3_energy": 15.06,
+    "vidore_v3_finance_en": 34.01,
+    "vidore_v3_industrial": 23.56,
+    "vidore_v3_physics": 16.26,
+    "vidore_v3_pharmaceuticals": 56.9
+   },
+   "train_mean": 22.22,
+   "pharma": 56.9,
+   "sweep_s": 84
+  },
+  "cross-encoder/ms-marco-MiniLM-L-6-v2|600|fusion": {
+   "packs": {
+    "vidore_v3_energy": 16.27,
+    "vidore_v3_finance_en": 35.9,
+    "vidore_v3_industrial": 25.94,
+    "vidore_v3_physics": 15.69,
+    "vidore_v3_pharmaceuticals": 57.25
+   },
+   "train_mean": 23.45,
+   "pharma": 57.25,
+   "sweep_s": 84
+  },
+  "cross-encoder/ms-marco-MiniLM-L-6-v2|1500|replace": {
+   "packs": {
+    "vidore_v3_energy": 18.25,
+    "vidore_v3_finance_en": 37.57,
+    "vidore_v3_industrial": 28.31,
+    "vidore_v3_physics": 17.96,
+    "vidore_v3_pharmaceuticals": 58.77
+   },
+   "train_mean": 25.52,
+   "pharma": 58.77,
+   "sweep_s": 170
+  },
+  "cross-encoder/ms-marco-MiniLM-L-6-v2|1500|fusion": {
+   "packs": {
+    "vidore_v3_energy": 17.28,
+    "vidore_v3_finance_en": 38.66,
+    "vidore_v3_industrial": 28.35,
+    "vidore_v3_physics": 16.79,
+    "vidore_v3_pharmaceuticals": 59.14
+   },
+   "train_mean": 25.27,
+   "pharma": 59.14,
+   "sweep_s": 171
+  },
+  "BAAI/bge-reranker-base|600|replace": {
+   "packs": {
+    "vidore_v3_energy": 22.15,
+    "vidore_v3_finance_en": 32.9,
+    "vidore_v3_industrial": 19.83,
+    "vidore_v3_physics": 15.77,
+    "vidore_v3_pharmaceuticals": 55.68
+   },
+   "train_mean": 22.66,
+   "pharma": 55.68,
+   "sweep_s": 465
+  },
+  "BAAI/bge-reranker-base|600|fusion": {
+   "packs": {
+    "vidore_v3_energy": 19.55,
+    "vidore_v3_finance_en": 36.8,
+    "vidore_v3_industrial": 25.28,
+    "vidore_v3_physics": 17.05,
+    "vidore_v3_pharmaceuticals": 58.2
+   },
+   "train_mean": 24.67,
+   "pharma": 58.2,
+   "sweep_s": 465
+  },
+  "BAAI/bge-reranker-base|1500|replace": {
+   "packs": {
+    "vidore_v3_energy": 23.4,
+    "vidore_v3_finance_en": 35.76,
+    "vidore_v3_industrial": 29.32,
+    "vidore_v3_physics": 17.04,
+    "vidore_v3_pharmaceuticals": 57.1
+   },
+   "train_mean": 26.38,
+   "pharma": 57.1,
+   "sweep_s": 929
+  },
+  "BAAI/bge-reranker-base|1500|fusion": {
+   "packs": {
+    "vidore_v3_energy": 19.51,
+    "vidore_v3_finance_en": 36.48,
+    "vidore_v3_industrial": 30.03,
+    "vidore_v3_physics": 15.93,
+    "vidore_v3_pharmaceuticals": 58.74
+   },
+   "train_mean": 25.49,
+   "pharma": 58.74,
+   "sweep_s": 929
+  },
+  "BAAI/bge-reranker-v2-m3|600|replace": {
+   "packs": {
+    "vidore_v3_energy": 21.43,
+    "vidore_v3_finance_en": 35.93,
+    "vidore_v3_industrial": 23.09,
+    "vidore_v3_physics": 17.75,
+    "vidore_v3_pharmaceuticals": 57.54
+   },
+   "train_mean": 24.55,
+   "pharma": 57.54,
+   "sweep_s": 1822
+  },
+  "BAAI/bge-reranker-v2-m3|600|fusion": {
+   "packs": {
+    "vidore_v3_energy": 19.11,
+    "vidore_v3_finance_en": 36.73,
+    "vidore_v3_industrial": 26.24,
+    "vidore_v3_physics": 17.92,
+    "vidore_v3_pharmaceuticals": 58.64
+   },
+   "train_mean": 25.0,
+   "pharma": 58.64,
+   "sweep_s": 1822
+  },
+  "BAAI/bge-reranker-v2-m3|1500|replace": {
+   "packs": {
+    "vidore_v3_energy": 25.08,
+    "vidore_v3_finance_en": 38.77,
+    "vidore_v3_industrial": 31.25,
+    "vidore_v3_physics": 20.23,
+    "vidore_v3_pharmaceuticals": 59.49
+   },
+   "train_mean": 28.83,
+   "pharma": 59.49,
+   "sweep_s": 2260
+  },
+  "BAAI/bge-reranker-v2-m3|1500|fusion": {
+   "packs": {
+    "vidore_v3_energy": 19.25,
+    "vidore_v3_finance_en": 38.6,
+    "vidore_v3_industrial": 28.78,
+    "vidore_v3_physics": 18.99,
+    "vidore_v3_pharmaceuticals": 59.17
+   },
+   "train_mean": 26.41,
+   "pharma": 59.17,
+   "sweep_s": 2260
+  },
+  "mixedbread-ai/mxbai-rerank-xsmall-v1|600|replace": {
+   "packs": {
+    "vidore_v3_energy": 25.14,
+    "vidore_v3_finance_en": 34.33,
+    "vidore_v3_industrial": 22.57,
+    "vidore_v3_physics": 16.14,
+    "vidore_v3_pharmaceuticals": 54.85
+   },
+   "train_mean": 24.54,
+   "pharma": 54.85,
+   "sweep_s": 183
+  },
+  "mixedbread-ai/mxbai-rerank-xsmall-v1|600|fusion": {
+   "packs": {
+    "vidore_v3_energy": 19.89,
+    "vidore_v3_finance_en": 37.66,
+    "vidore_v3_industrial": 26.46,
+    "vidore_v3_physics": 18.04,
+    "vidore_v3_pharmaceuticals": 58.45
+   },
+   "train_mean": 25.51,
+   "pharma": 58.45,
+   "sweep_s": 183
+  },
+  "mixedbread-ai/mxbai-rerank-xsmall-v1|1500|replace": {
+   "packs": {
+    "vidore_v3_energy": 22.15,
+    "vidore_v3_finance_en": 34.91,
+    "vidore_v3_industrial": 29.05,
+    "vidore_v3_physics": 17.31,
+    "vidore_v3_pharmaceuticals": 57.96
+   },
+   "train_mean": 25.85,
+   "pharma": 57.96,
+   "sweep_s": 862
+  },
+  "mixedbread-ai/mxbai-rerank-xsmall-v1|1500|fusion": {
+   "packs": {
+    "vidore_v3_energy": 20.66,
+    "vidore_v3_finance_en": 37.1,
+    "vidore_v3_industrial": 28.2,
+    "vidore_v3_physics": 18.44,
+    "vidore_v3_pharmaceuticals": 59.31
+   },
+   "train_mean": 26.1,
+   "pharma": 59.31,
+   "sweep_s": 862
+  }
+ },
+ "latency": {
+  "BAAI/bge-reranker-v2-m3": {
+   "chars": 1500,
+   "p50_s": 8.936,
+   "p90_s": 10.257,
+   "params_M": 567.8,
+   "fp32_MB": 2166,
+   "rss_delta_MB": 972,
+   "n": 50
+  },
+  "BAAI/bge-reranker-base": {
+   "chars": 1500,
+   "p50_s": 2.784,
+   "p90_s": 3.239,
+   "params_M": 278.0,
+   "fp32_MB": 1061,
+   "rss_delta_MB": -268,
+   "n": 50
+  }
+ },
+ "failed": {},
+ "args": {
+  "data": "~/crb-tune",
+  "index_root": "~/crb-tune-index/potion-base-8M",
+  "per_pack": 50,
+  "valid_n": 100,
+  "cands": 30,
+  "chars": [
+   600,
+   1500
+  ],
+  "models": [
+   "cross-encoder/ms-marco-MiniLM-L-6-v2",
+   "BAAI/bge-reranker-base",
+   "BAAI/bge-reranker-v2-m3",
+   "mixedbread-ai/mxbai-rerank-xsmall-v1"
+  ],
+  "device": "mps",
+  "batch": 32,
+  "timing_n": 50
+ }
+}
