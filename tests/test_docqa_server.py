@@ -434,12 +434,12 @@ def test_display_page_is_the_only_page():
         assert not re.findall(r"url\(\s*['\"]?(?:https?:)?//", page) and "fonts.googleapis" not in page
         for want in ('src="/marked.min.js"', 'src="/katex/katex.min.js"', 'src="/katex/auto-render.min.js"', 'href="/katex/katex.min.css"',
                      "protectMath", "renderMathInElement", "/api/events", "/api/ingest/progress", "/api/display/stats", "/api/cite",
-                     "/api/ingest", "/api/dbs/select", "/api/voice", "/api/ask", "/api/stop", "prefers-reduced-motion"):
+                     "/api/ingest", "/api/ingest/url", "/api/dbs/select", "/api/voice", "/api/ask", "/api/stop", "prefers-reduced-motion"):
             assert want in page, want
         # the markup (scripts left out) holds exactly the operator controls and nothing else to press
         markup = re.sub(r"<script\b.*?</script>", "", page, flags=re.S)
-        assert re.findall(r"<button\b[^>]*\bid=\"(\w+)\"", markup) == ["coll", "typebtn"]          # collection menu, Type a question
-        assert len(re.findall(r"<button\b", markup)) == 2
+        assert re.findall(r"<button\b[^>]*\bid=\"(\w+)\"", markup) == ["coll", "typebtn", "jobclose"]   # collection menu, Type a question, close the agent result
+        assert len(re.findall(r"<button\b", markup)) == 3
         assert len(re.findall(r"<input\b", markup)) == 2                                    # the file picker and the ask line
         assert 'type="file"' in markup and 'accept=".zip' in markup and 'id="askin"' in markup and "Ask Watson" in markup
         assert "<textarea" not in markup and "<select" not in markup and "<form" not in markup

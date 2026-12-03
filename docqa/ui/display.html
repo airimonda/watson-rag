@@ -239,7 +239,7 @@ kbd { font-family: var(--mono); font-size: 12px; color: var(--muted); border: 1p
   </footer>
   <div id="askbox" class="hidden" role="dialog" aria-label="Ask Watson">
     <div class="row"><label class="label" for="askin">Ask Watson</label><span class="keys"><kbd>Enter</kbd> to ask · <kbd>Esc</kbd> to close</span></div>
-    <input type="text" id="askin" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="Type your question about the documents">
+    <input type="text" id="askin" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="Type your question, or paste a GitHub / Drive link to load it">
   </div>
   <div id="note" class="hidden" role="status" aria-live="polite"></div>
   <div id="jobs" aria-live="polite"></div>
@@ -714,6 +714,7 @@ function viewIngest() {
   const pctA = total ? Math.min(100, 100 * done / total) : 0;
   const pctB = aDone ? (capTotal ? 100 * capDone / capTotal : 100) : 0;
   const aText = aDone ? done + " / " + total + " files · done" + (ing.phase_a_s ? " in " + fmtDur(ing.phase_a_s) : "")
+              : phase === "downloading" ? "downloading " + fmtBytes(p.done || 0) + (p.total ? " of " + fmtBytes(p.total) : "")
               : phase === "unpack" || phase === "starting" ? "unpacking" : done + " / " + total + " files";
   const bText = !aDone ? (capTotal ? capTotal + " queued · starts after the text" : "starts after the text")
               : capTotal ? capDone + " / " + capTotal + etaText(capDone, capTotal) : "nothing to describe";
@@ -909,6 +910,8 @@ function menuHTML() {
   }
   h += '<button type="button" class="mi" role="menuitem" data-act="upload"><span class="tick">' + icon("upload", 16) +
        '</span><span class="mt">Upload documents…</span><span class="mm">.zip</span></button>';
+  h += '<button type="button" class="mi" role="menuitem" data-act="link"><span class="tick">' + icon("upload", 16) +
+       '</span><span class="mt">Load from a link…</span><span class="mm">GitHub · Drive</span></button>';
   if (S.voiceEnabled) {
     const on = !!(S.voice && S.voice.on);
     h += '<button type="button" class="mi" role="menuitemcheckbox" aria-checked="' + on + '" data-act="mic"><span class="tick">' +
@@ -943,6 +946,7 @@ $("menu").addEventListener("click", async (e) => {
   const act = b.dataset.act;
   closeMenu(act !== "upload");
   if (act === "upload") $("file").click();
+  if (act === "link") { openAsk(); $("askin").placeholder = "Paste a GitHub, Google Drive or download link, then Enter"; }
   else if (act === "select") {
     const name = b.dataset.name;
     if (name === S.selected) return;
@@ -972,6 +976,7 @@ function renderUpload() {
   if (!upload) { el.classList.add("hidden"); el._html = null; return; }
   el.classList.remove("hidden");
   const u = upload, pct = u.total ? Math.min(100, 100 * u.loaded / u.total) : 0, sent = u.total && u.loaded >= u.total;
+  if (u.link) { el.innerHTML = '<div class="row"><span>Asking <b>' + esc(u.name) + "</b> for the files</span><span></span></div>"; return; }
   el.innerHTML = '<div class="row"><span>' + (sent ? "Upload received, starting to read " : "Uploading ") + "<b>" + esc(u.name) + "</b></span><span>" +
     (sent ? "100%" : Math.round(pct) + "% · " + fmtBytes(u.loaded) + " of " + fmtBytes(u.total)) + '</span></div><div class="track"><div style="width:' + pct.toFixed(1) + '%"></div></div>';
 }
@@ -996,6 +1001,30 @@ function startUpload(f) {
   xhr.onerror = () => { upload = null; renderUpload(); note("Upload failed: the connection dropped"); };
   xhr.send(fd);
 }
+// ---- load from a link: GitHub repo/folder/file, Google Drive file/folder/Doc, or any download URL
+const isLink = (t) => /^https?:\/\/\S+$/i.test((t || "").trim());
+async function startUrl(url) {
+  url = url.trim();
+  if (upload || S.ingest.running) { note("Already reading another collection"); return; }
+  let host = url;
+  try { host = new URL(url).hostname.replace(/^www\./, ""); } catch (e) { /* shown as typed */ }
+  upload = {name: host, loaded: 0, total: 0, link: true};
+  renderUpload();
+  try {
+    await postJSON("/api/ingest/url", {url});
+    upload = null; renderUpload();
+    kickIngest();
+  } catch (e) {
+    upload = null; renderUpload();
+    note("Could not load that link: " + e.message);
+  }
+}
+window.addEventListener("paste", (e) => {
+  const tag = (e.target && e.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA") return;
+  const t = (e.clipboardData && e.clipboardData.getData("text")) || "";
+  if (isLink(t)) { e.preventDefault(); startUrl(t); }
+});
 $("file").addEventListener("change", () => { const f = $("file").files[0]; $("file").value = ""; startUpload(f); });
 let dragDepth = 0;
 const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files");
@@ -1009,11 +1038,18 @@ window.addEventListener("drop", (e) => {
   const files = Array.from(e.dataTransfer.files || []);
   startUpload(files.find((f) => /\.zip$/i.test(f.name)) || files[0]);
 });
+window.addEventListener("dragover", (e) => { if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("text/uri-list")) e.preventDefault(); });
+window.addEventListener("drop", (e) => {
+  if (hasFiles(e) || !e.dataTransfer) return;
+  const t = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text");
+  if (isLink((t || "").split("\n")[0])) { e.preventDefault(); startUrl(t.split("\n")[0]); }
+});
 
 // ---- typed question (when the microphone cannot be used) and Esc to stop
 const askOpen = () => !$("askbox").classList.contains("hidden");
 function openAsk() { closeMenu(false); $("note").classList.add("hidden"); $("askbox").classList.remove("hidden"); $("askin").focus(); }
-function closeAsk() { $("askbox").classList.add("hidden"); $("askin").value = ""; $("askin").blur(); }
+function closeAsk() { $("askbox").classList.add("hidden"); $("askin").value = ""; $("askin").blur();
+  $("askin").placeholder = "Type your question, or paste a GitHub / Drive link to load it"; }
 async function sendQuestion(q) {
   try {
     const r = await fetch("/api/ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question: q})});
@@ -1036,7 +1072,7 @@ $("askin").addEventListener("keydown", (e) => {
     const q = $("askin").value.trim();
     if (!q) return;
     closeAsk();
-    sendQuestion(q);
+    if (isLink(q)) startUrl(q); else sendQuestion(q);
   }
 });
 document.addEventListener("keydown", (e) => {

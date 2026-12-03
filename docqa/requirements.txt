@@ -13,3 +13,4 @@ sounddevice>=0.4   # --voice only (Pi): microphone capture
 onnxruntime>=1.17  # --voice only: Silero VAD
 pywhispercpp>=1.2  # --voice only: Whisper (whisper.cpp)
 numpy
+gdown        # optional: Google Drive folder links in POST /api/ingest/url (docqa/fetch.py)

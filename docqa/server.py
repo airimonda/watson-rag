@@ -7,6 +7,8 @@ Runs on the Pi (it also speaks the answers there); the Mac only runs the browser
   GET  /api/dbs                collections = subfolders of --data holding docs.sqlite
   POST /api/dbs/select         {name}
   POST /api/ingest             multipart zip upload -> `python -m docqa.ingest` subprocess (one at a time)
+  POST /api/ingest/url         {url}: GitHub repo/folder/file, Google Drive file/folder/Doc, or any download
+                               (docqa/fetch.py) -> a zip -> the same ingest; phase "downloading" first
   GET  /api/ingest/progress    latest progress + phase; per-type table once finished
   POST /api/ask                {question, session} -> Server-Sent Events: turn, say, step, show, done,
                                speaking (start/end of each spoken sentence), stopped, final
@@ -39,6 +41,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -46,7 +49,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
-from docqa import agent_tasks, harness, llm, store, type_report
+from docqa import agent_tasks, fetch, harness, llm, store, type_report
 from docqa.speak import Speaker
 
 log = logging.getLogger("docqa.server")
@@ -334,6 +337,26 @@ class Pilot:
 
     # ---------------------------------------------------------- ingest
 
+    def _new_folder(self, stem):
+        stem = re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("._-")[:60] or "upload"
+        name = "%s-%s" % (stem, time.strftime("%Y%m%d-%H%M%S"))
+        folder = os.path.join(self.data, name)
+        os.makedirs(folder, exist_ok=False)
+        return name, folder
+
+    def start_ingest_url(self, url):
+        if self.ingest is not None and self.ingest.running():
+            raise HTTPException(409, "an ingest is already running")
+        try:
+            info = fetch.describe(url)
+        except fetch.FetchError as e:
+            raise HTTPException(400, str(e))
+        name, folder = self._new_folder(os.path.splitext(info["name"])[0])
+        job = IngestJob(name, folder, os.path.join(folder, "source.zip"), spawn_ingest)
+        job.start_from_url(url, self.db_path(name))
+        self.ingest = job
+        return job
+
     def start_ingest(self, upload):
         if self.ingest is not None and self.ingest.running():
             raise HTTPException(409, "an ingest is already running")
@@ -341,10 +364,7 @@ class Pilot:
         stem, ext = os.path.splitext(filename)
         if ext.lower() != ".zip":
             raise HTTPException(400, "upload a .zip file")
-        stem = re.sub(r"[^A-Za-z0-9._-]+", "_", stem).strip("._-")[:60] or "upload"
-        name = "%s-%s" % (stem, time.strftime("%Y%m%d-%H%M%S"))
-        folder = os.path.join(self.data, name)
-        os.makedirs(folder, exist_ok=False)
+        name, folder = self._new_folder(stem)
         zip_path = os.path.join(folder, "source.zip")
         with open(zip_path, "wb") as f:                            # copied in chunks, never held in memory
             shutil.copyfileobj(upload.file, f, 1 << 20)
@@ -365,12 +385,37 @@ class IngestJob:
         self.types = None
         self.error = None
         self.phase_a_s = None                     # seconds until text and tables were done (seen by polling)
+        self.fetching = None                      # download thread, for POST /api/ingest/url
+        self.fetched = {"done": 0, "total": 0}    # bytes downloaded / expected (0: unknown)
+        self.fetch_error = None
+        self.source = None                        # fetch summary: source kind, bytes, files
 
     def start(self, db_path):
         self.db = db_path
         self.proc = self.spawn(self.zip_path, db_path, self.log_path)
 
+    def start_from_url(self, url, db_path):
+        """Download in a thread, then start the ingest as for an upload."""
+        self.db = db_path
+
+        def progress(done, total):
+            self.fetched = {"done": done, "total": total}
+
+        def work():
+            try:
+                self.source = fetch.fetch(url, self.zip_path, progress)
+                self.proc = self.spawn(self.zip_path, db_path, self.log_path)
+            except Exception as e:                    # FetchError or network trouble: shown as the ingest error
+                self.fetch_error = str(e) if isinstance(e, fetch.FetchError) else "%s: %s" % (type(e).__name__, e)
+                log.warning("fetch failed: %s", self.fetch_error)
+                shutil.rmtree(self.folder, ignore_errors=True)
+
+        self.fetching = threading.Thread(target=work, name="fetch", daemon=True)
+        self.fetching.start()
+
     def running(self):
+        if self.fetching is not None and self.fetching.is_alive():
+            return True
         return self.proc is not None and self.proc.poll() is None
 
     def last_progress(self):
@@ -390,6 +435,12 @@ class IngestJob:
             return {}
 
     def status(self):
+        if self.fetching is not None and self.fetching.is_alive():
+            return {"name": self.name, "running": True, "phase": "downloading", "progress": dict(self.fetched),
+                    "elapsed_s": round(time.time() - self.t0, 1)}
+        if self.fetch_error:
+            return {"name": self.name, "running": False, "phase": "error", "progress": {},
+                    "error": "Could not get the files: " + self.fetch_error}
         p = self.last_progress()
         running = self.running()
         out = {"name": self.name, "running": running, "progress": p, "phase": p.get("phase") or "starting",
@@ -618,6 +669,11 @@ def create_app(data_dir="data", speak=True, speaker=None, voice=None):
     @app.post("/api/ingest")
     def ingest(file: UploadFile = File(...)):
         job = pilot.start_ingest(file)
+        return {"name": job.name}
+
+    @app.post("/api/ingest/url")
+    def ingest_url(body: dict):
+        job = pilot.start_ingest_url(str(body.get("url") or ""))
         return {"name": job.name}
 
     @app.get("/api/ingest/progress")
