@@ -67,8 +67,9 @@ DELEGATE_TOOL = {"type": "function", "function": {
         "a quiz or study notes, write or run code, make a file, or any long multi-step task. The agent "
         "works for a few minutes, then the result appears on the screen with a web link and you are told. "
         "It cannot see the documents: pass the pages it needs (for a chapter, its first and last page as "
-        "page labels like p.193, found with search_docs first if the excerpts do not show them), or a "
-        "query to collect passages. Only for jobs; answer questions yourself."),
+        "page labels like p.193, found with search_docs first if the excerpts do not show them). For a "
+        "chapter or section always pass pages; pass a query only for a topic spread over many places. "
+        "Only for jobs; answer questions yourself."),
     "parameters": {"type": "object", "properties": {
         "request": {"type": "string", "description": "the job in one or two full sentences, with the topic"},
         "pages": {"type": "string", "description": "page range in the document, e.g. 193-237"},

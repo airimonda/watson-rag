@@ -267,14 +267,38 @@ PAGE = re.compile(r"^p\.(\d+)$")
 PAGE_MARGIN = 1     # extra pages passed on each side of the asked range
 
 
+def _chunks(db, file=None):
+    """(file name, page, kind, text) for every chunk with a page location; file: part of the name."""
+    import sqlite3
+    con = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
+    try:
+        rows = con.execute(
+            "SELECT f.name, c.loc, c.kind, c.text FROM chunks c JOIN files f ON f.id = c.file_id "
+            "WHERE c.loc LIKE 'p.%' AND (? IS NULL OR f.name LIKE ?) ORDER BY f.name, c.id",
+            (file, "%%%s%%" % file if file else None)).fetchall()
+    finally:
+        con.close()
+    return [(name, int(PAGE.match(loc).group(1)), kind, text) for name, loc, kind, text in rows if PAGE.match(loc or "")]
+
+
+def _format(picked):
+    picked = sorted(picked, key=lambda p: (p[0], p[1], p[2] != "text"))
+    out = []
+    for name, page, kind, text in picked:
+        body = text.split("\n", 1)[1] if text.count("\n") and " > " in text.split("\n", 1)[0] else text
+        tag = "" if kind == "text" else " (%s)" % kind
+        out.append("[%s p.%d]%s\n%s" % (name, page, tag, body.strip()))
+    return "\n\n".join(out)
+
+
 def source_text(db, file=None, pages=None, query=None, limit_chunks=40):
     """The document text a job needs, as markdown with [file p.N] markers.
 
-    pages "193-237" (or "193") with an optional file name part: every chunk on those pages, in page
-    order (text, tables, math transcriptions, picture captions).  Otherwise the top search hits for
-    query.  db is a path to docs.sqlite.
+    pages "193-237" (or "193") with an optional file name part: every chunk on those pages (plus
+    PAGE_MARGIN on each side), in page order (text, tables, math transcriptions, picture captions).
+    Otherwise query: the top limit_chunks search hits, widened to the whole pages they sit on.
+    db is a path to docs.sqlite.
     """
-    import sqlite3
     from docqa import store
     if pages:
         m = re.match(r"\s*p?\.?\s*(\d+)\s*(?:[-–to]+\s*p?\.?\s*(\d+))?\s*$", str(pages))
@@ -286,30 +310,23 @@ def source_text(db, file=None, pages=None, query=None, limit_chunks=40):
             lo, hi = hi, lo
         hi = min(hi, lo + 79)                      # 80 pages at most
         lo, hi = max(1, lo - PAGE_MARGIN), hi + PAGE_MARGIN   # the model's range is often one page off
-        con = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
-        try:
-            rows = con.execute(
-                "SELECT f.name, c.loc, c.kind, c.text FROM chunks c JOIN files f ON f.id = c.file_id "
-                "WHERE c.loc LIKE 'p.%' AND (? IS NULL OR f.name LIKE ?) ORDER BY f.name, c.id",
-                (file, "%%%s%%" % file if file else None)).fetchall()
-        finally:
-            con.close()
-        picked = [(name, int(PAGE.match(loc).group(1)), kind, text) for name, loc, kind, text in rows
-                  if PAGE.match(loc or "") and lo <= int(PAGE.match(loc).group(1)) <= hi]
+        picked = [c for c in _chunks(db, file) if lo <= c[1] <= hi]
         if not picked:
             raise ValueError("no text found on pages %d-%d%s" % (lo, hi, " of %s" % file if file else ""))
-        names = {p[0] for p in picked}
+        names = {c[0] for c in picked}
         if len(names) > 1 and not file:
             raise ValueError("pages %d-%d exist in several files (%s); name the file" % (
                 lo, hi, ", ".join(sorted(names)[:4])))
-        picked.sort(key=lambda p: (p[1], p[2] != "text"))
-        out = []
-        for name, page, kind, text in picked:
-            body = text.split("\n", 1)[1] if text.count("\n") and " > " in text.split("\n", 1)[0] else text
-            tag = "" if kind == "text" else " (%s)" % kind
-            out.append("[%s p.%d]%s\n%s" % (name, page, tag, body.strip()))
-        return "\n\n".join(out)
+        return _format(picked)
     if query:
-        hits = store.search(db, [query], limit_chunks)
-        return "\n\n".join("[%s %s] (%s)\n%s" % (h["file"], h.get("loc") or "", h["kind"], h["text"]) for h in hits)
+        hits = store.search(db, [query], limit_chunks, per_file=limit_chunks)
+        wanted, loose = set(), []
+        for h in hits:
+            m = PAGE.match(h.get("loc") or "")
+            if m:
+                wanted.add((h["file"], int(m.group(1))))
+            else:                                   # slides, sheets, sections: the hit itself
+                loose.append("[%s %s] (%s)\n%s" % (h["file"], h.get("loc") or "", h["kind"], h["text"]))
+        paged = _format([c for c in _chunks(db) if (c[0], c[1]) in wanted]) if wanted else ""
+        return "\n\n".join(x for x in [paged] + loose if x)
     return ""
