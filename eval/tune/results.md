@@ -348,3 +348,27 @@ rerank (gemini-3.5-flash-lite, reasoning off, 20 x 400) only in /retrieve; answe
 *   Latency: dropping the answer-path rerank brought first token back near the kept config, but p90 11.5 s is still
     over the 10 s cap (the kept config's 10.5 s already was). Calls per question match the kept config (e2e 2.01 vs
     1.98); per-call minimax time was higher in this run, so the remaining gap is provider speed.
+
+## OFFICIAL run: stack B on the class sample (run 20261203-132305, crb 4babbc2, class-v1, 1333 questions)
+
+Frozen test set: looked at once, not to be tuned on. Copy in ~/crb-runs/202521746/. The report no longer shows a
+median, so medians below are computed from `results.json` -> `published` (all published rows; "comparable" = the
+rows crb ranks as fitting a Pi 4 4 GB).
+
+| Test | You | Median all published (n) | vs median | Rank comparable | Rank all |
+|---|---|---|---|---|---|
+| L1 retrieval CS nDCG@10 | 61.6 | 70.9 (21) | -9.3 | 7 of 9 | 20 of 22 |
+| L1 retrieval HR nDCG@10 | 51.0 | 53.3 (21) | -2.3 | 3 of 9 | 16 of 22 |
+| L2 gold CS % | 73.0 ± 6.2 | 86.0 (3) | -13.0 | 4 of 4 | 4 of 4 |
+| L2 gold HR % | 60.0 ± 8.3 | 71.1 (3) | -11.1 | 4 of 4 | 4 of 4 |
+| L3 e2e CS % | 72.0 ± 6.6 | 82.8 (8) | -10.8 | none comparable | 9 of 9 |
+| L3 e2e HR % | 50.0 ± 8.3 | 63.5 (8) | -13.5 | none comparable | 9 of 9 |
+| L4 CRAG truthfulness | 21.8 ± 6.9 | -14.0 (8) | +35.7 | 1 of 9 | 1 of 9 |
+
+Above the all-published median on 1 of 7 (CRAG), as in the 2026-12-01 light run (tuned-candidate-2).
+First token p50 4.3 s / p90 11.5 s; system $2.49, judges $1.48; ingest CS 1236 s, HR 1504 s; adapter RSS max 545 MB.
+
+*   Retrieval did not transfer: on the same full retrieval sets, tuned-candidate-2 (BM25 only, light run
+    20261201-150148) scored CS 64.5 / HR 50.1; stack B scores CS 61.6 (-2.9) / HR 51.0 (+0.9). The +7.2 nDCG on
+    pharmaceuticals (tuning) does not show on the benchmark packs.
+*   Gold and e2e sit 11-14 points under the medians; those are answer-model limits (gold pages are given in L2).
