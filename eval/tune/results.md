@@ -303,3 +303,24 @@ The check calls `crb_adapter.do_retrieve` itself on the arctic indexes, same que
     rerank gain to be lost; raise `WATSON_RERANK_TIMEOUT` if the demo network is slower or the answer can wait.
 *   Voice path: the rerank delays the first spoken answer sentence by the call time (1.7-2.5 s on 5 questions; mean
     first_say 4.4 s -> 5.7 s); the filler is spoken before it.
+
+## Stack A judged on the Pi (run 20261203-083248, crb main a4ba400, tune-validation)
+
+Adapter `crb-1+default+hybrid+k12+arctic-s-int8-256+llm30+vecall+chart`: BM25 + arctic-embed-s int8 (256 tokens)
+fusion over all vectors, LLM rerank of 30 (4 s timeout), prefetch 12, chart reading. CRAG per-question corpora keyword-only.
+Base = tuned-candidate-2 run 20261130-235132.
+
+| Axis | Base | Stack A | Note |
+|---|---|---|---|
+| nDCG@10 pharmaceuticals | 58.3 | **68.1** | +9.8, no judge involved |
+| Gold pages % correct | 56.0 ± 8.5 | 75.0 ± 15.5 | only 28 of 100 judged (HTTP 402) |
+| End to end % correct | 47.0 ± 8.5 | 72.2 ± 19.0 | only 18 of 100 judged (HTTP 402) |
+| CRAG truthfulness | 23.2 ± 7.0 | 24.5 ± 7.0 | +1.2, within noise |
+| First token p50 / p90 | 4.2 / 10.5 s | 6.1 / 13.9 s | p90 over the 10 s cap |
+| System cost | $1.01 | $1.59 | |
+
+*   Retrieval gain holds on the Pi (+9.8 nDCG). Pharmaceuticals ingest 1470 s; adapter RSS max 536 MB.
+*   154 judge calls failed with HTTP 402 (OpenRouter credit ran out), so gold and end-to-end are not yet measured;
+    rejudge with `crb score` after a top-up. Paired on the judged overlap (bench/compare_runs.py): gold +10.7 (n 28),
+    e2e +11.1 (n 18).
+*   Latency: the rerank call adds ~2 s to first token; p90 13.9 s breaks the 10 s cap. LLM wait is 85% of answer time.

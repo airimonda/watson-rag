@@ -1,0 +1,41 @@
+{
+ "scores": {
+  "vidore_v3_energy": {
+   "bm25": 13.498174906461362,
+   "fused": 24.665412815295372,
+   "n": 50
+  },
+  "vidore_v3_finance_en": {
+   "bm25": 32.343366736151395,
+   "fused": 43.60338420908845,
+   "n": 50
+  },
+  "vidore_v3_industrial": {
+   "bm25": 26.93919438120495,
+   "fused": 30.9020653449028,
+   "n": 50
+  },
+  "vidore_v3_physics": {
+   "bm25": 15.388546453110703,
+   "fused": 18.778791412290268,
+   "n": 50
+  },
+  "vidore_v3_pharmaceuticals": {
+   "bm25": 55.648872234810106,
+   "fused": 58.18356283959927,
+   "n": 100
+  }
+ },
+ "train": {
+  "bm25": 22.0423206192321,
+  "fused": 29.487413445394225
+ },
+ "pharma": {
+  "bm25": 55.648872234810106,
+  "fused": 58.18356283959927
+ },
+ "version": "crb-1+default+hybrid+k8+arctic-s-fp32-256+off+vecall+chart",
+ "latency_s": [],
+ "rerank_calls": [],
+ "latency_calls": []
+}
