@@ -161,8 +161,11 @@ def decide(text, active, in_window, wake=None):
         return ("ask", text)
     if not wake:
         norm = re.sub(r"[^a-z' ]", "", text.lower()).strip()
-        if norm in _JUNK or len(_TOKEN.findall(text)) < MIN_ASK_WORDS:
+        toks = [t.lower() for t in _TOKEN.findall(text)]
+        if norm in _JUNK or len(toks) < MIN_ASK_WORDS:
             return ("ignore", "too short")
+        if len(toks) >= 6 and len(set(toks)) / len(toks) < 0.4:
+            return ("ignore", "repeated words")              # Whisper looping on noise: "in this, in this, ..."
         return ("ask", text)
     return ("ignore", "no wake word")
 

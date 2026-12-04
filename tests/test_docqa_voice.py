@@ -86,6 +86,8 @@ def test_decide_without_wake_word():
     assert d("who is the chancellor of the university") == ("ask", "who is the chancellor of the university")
     assert d("Watson, who is the chancellor?") == ("ask", "who is the chancellor?")     # wake word still stripped
     assert d("Let's go.") == ("ignore", "too short") and d("Thank you.")[0] == "ignore"
+    assert d("In this, in this, in this, in this, in this, in this, in this, in this,") == ("ignore", "repeated words")
+    assert d("is it the one in the box or the one on the shelf")[0] == "ask"
     assert d("[Inaudible]")[0] == "ignore" and d("(speaking in foreign language)")[0] == "ignore"
     assert d("who is the chancellor", active=True)[0] == "ignore"                        # Watson is busy
     assert d("stop", active=True) == ("stop",)
