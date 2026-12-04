@@ -217,7 +217,8 @@ def test_synthetic_with_fake_captioner():
     st = {r[0]: r[1:] for r in conn.execute("SELECT name, status, reason FROM files")}
     assert st["notes.txt"][0] == "ingested" and st["people.csv"][0] == "ingested"
     assert st["data.bin"][0] == "skipped" and "unsupported" in st["data.bin"][1]
-    assert st["old.doc"][0] == "skipped" and st["old.doc"][1]
+    # without LibreOffice: skipped with the reason; with it, LibreOffice opens the bytes as plain text
+    assert (st["old.doc"][0] == "skipped" and st["old.doc"][1]) if not ingest.find_soffice() else st["old.doc"][0] == "ingested", st["old.doc"]
     assert st["broken.pdf"][0] == "error" and st["broken.pdf"][1]   # recorded, run continued
     assert st["inner.zip"][0] == "unpacked" and st["inner.zip/deep.txt"][0] == "ingested"
     assert ".hidden" not in st
@@ -575,7 +576,97 @@ def test_api_key_never_leaks():
     print("ok key not leaked")
 
 
+def test_tables_headers_formulas_and_document_tables():
+    """Title rows above a sheet's header, blank-header columns, never-calculated formula columns,
+    and markdown tables inside documents."""
+    import openpyxl
+    cols = ["sku", "shelf", "back", "total", "cost", "value", "status"]
+    assert ingest.formula_sql("=B2+C2", 2, cols) == ("shelf+back", '"shelf"+"back"')
+    assert ingest.formula_sql("=ROUND(D5*E5,2)", 5, cols)[1] == 'ROUND("total"*"cost",2)'
+    assert ingest.formula_sql("=(B2-C2)/B2", 2, cols)[1] == '((1.0*"shelf")-(1.0*"back"))/(1.0*"shelf")'
+    assert ingest.formula_sql('=IF(D2=0,"Out","OK")', 2, cols) == ('IF(total=0,"Out","OK")', None)
+    assert ingest.formula_sql("=SUM(Inventory!D:D)", 2, cols)[1] is None
+    assert ingest.formula_sql("=B3+C2", 2, cols)[1] is None                 # another row: not computed
+    assert ingest.pick_header([["Inventory Workbook"], ["Report date: today"], ["sku", "qty", "cost"], ["a", 1, 2.0]]) == 2
+    assert ingest.pick_header([["sku", "qty"], ["a", 1]]) == 0
+
+    md = "Intro\n\n## Summary\n\n| | | |\n| --- | --- | --- |\n| Island | Branches | 24/7 |\n| Luzon | 48 | 35 |\n| TOTAL | 1,048 | 64 |\n"
+    [(label, header, rows)] = ingest.markdown_tables(md)
+    assert label == "Summary" and header == ["Island", "Branches", "24/7"] and rows[1] == ["TOTAL", "1,048", "64"]
+    assert ingest.markdown_tables("| a | b |\n| --- | --- |\n| 1 | 2 |\n") == []     # one data row: left as text
+
+    with tempfile.TemporaryDirectory() as d:
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Stock"
+        ws.append(["Shop Inventory Workbook"])
+        ws.append([None, "Simulated store: Corner Branch [CB-1]"])
+        ws.append(["SKU", "Shelf", "Back", "Total", "Cost", "Value", "Status"])
+        for i, (sku, a, b, c) in enumerate([("X1", 2, 3, 1.5), ("X2", 0, 0, 4.0), ("X3", 5, 1, 2.0)], start=4):
+            ws.append([sku, a, b, "=B%d+C%d" % (i, i), c, "=D%d*E%d" % (i, i), '=IF(D%d=0,"Out","OK")' % i])
+        wb.save(os.path.join(d, "shop.xlsx"))           # openpyxl saves no cached values, like a never-opened file
+        with open(os.path.join(d, "dir.md"), "w") as f:
+            f.write("# Directory\n\n" + md)
+        z = os.path.join(d, "docs.zip")
+        with zipfile.ZipFile(z, "w") as zf:
+            zf.write(os.path.join(d, "shop.xlsx"), "shop.xlsx")
+            zf.write(os.path.join(d, "dir.md"), "dir.md")
+        assert ingest.uncalculated_formulas(os.path.join(d, "shop.xlsx")) == 9
+        db = os.path.join(d, "out", "docs.sqlite")
+        real_soffice = ingest.find_soffice
+        ingest.find_soffice = lambda: None              # no LibreOffice: same-row arithmetic is done in SQL
+        try:
+            quiet_run(z, db, vision=False)
+        finally:
+            ingest.find_soffice = real_soffice
+        conn = sqlite3.connect(db)
+        assert conn.execute('SELECT sum(total), sum(value), sum(total = 0) FROM t_shop_stock').fetchone() == (11, 19.5, 1)
+        card = conn.execute("SELECT text FROM chunks WHERE kind = 'schema' AND text LIKE '%t_shop_stock%'").fetchone()[0]
+        assert "computed at load as total = shelf+back" in card and 'status = IF(total=0,"Out","OK")' in card
+        conn.close()
+        if real_soffice():                              # LibreOffice recalculates every formula, IF included
+            db2 = os.path.join(d, "out2", "docs.sqlite")
+            quiet_run(z, db2, vision=False)
+            c2 = sqlite3.connect(db2)
+            assert [r[0] for r in c2.execute("SELECT status FROM t_shop_stock ORDER BY rowid")] == ["OK", "Out", "OK"]
+            assert c2.execute('SELECT sum(total), sum(value) FROM t_shop_stock').fetchone() == (11, 19.5)
+            card2 = c2.execute("SELECT text FROM chunks WHERE kind = 'schema' AND text LIKE '%t_shop_stock%'").fetchone()[0]
+            assert "9 formula cells" in card2 and "computed at load time" in card2
+            c2.close()
+            print("ok libreoffice recalculation")
+        conn = sqlite3.connect(db)
+        assert conn.execute("SELECT count(*) FROM chunks WHERE text LIKE '%Corner Branch [CB-1]%'").fetchone()[0] >= 1
+        assert conn.execute("SELECT c_24_7 FROM t_dir_table_1 WHERE island = 'TOTAL'").fetchone() == (64,)
+        assert conn.execute("SELECT branches FROM t_dir_table_1 WHERE island = 'TOTAL'").fetchone() == (1048,)
+
+
+def test_records_and_diagram_pages():
+    """Repeated 'Key: value' profiles become a table; a page of boxes and lines is a diagram, a text page is not."""
+    import pymupdf
+    profile = ("## %03d · Shop %s\n\n**Address:** %d Main St.\n\n**Manager:** Person %d\n\n"
+               "**Profile:** Standard · Hours 24/7 · Staff %d\n\n**Opened:** 20%02d-01-0%d · Class A\n\n")
+    md = "# Directory\n\n" + "".join(profile % (i, chr(65 + i), i, i, 5 + i, 10 + i, 1 + i % 8) for i in range(6))
+    md += "## Help\n\nContact: someone\n\nOther: thing\n"       # a lone 2-key block is not a record
+    [(label, header, rows)] = ingest.record_tables(md)
+    assert header == ["record", "Address", "Manager", "Profile", "Profile Hours", "Profile Staff",
+                      "Opened", "Opened Class"], header
+    assert len(rows) == 6 and rows[0] == ["000 · Shop A", "0 Main St.", "Person 0", "Standard", "24/7", 5,
+                                          "2010-01-01", "A"], rows[0]
+
+    doc = pymupdf.open()
+    page = doc.new_page()
+    for i in range(70):                                         # an org chart: boxes and connectors
+        page.draw_rect(pymupdf.Rect(20 + (i % 10) * 55, 40 + (i // 10) * 100, 60 + (i % 10) * 55, 70 + (i // 10) * 100))
+        page.draw_line((40 + (i % 10) * 55, 70 + (i // 10) * 100), (300, 140 + (i // 10) * 100))
+        page.draw_line((300, 20), (40 + (i % 10) * 55, 40))
+    text_page = doc.new_page()
+    text_page.insert_text((50, 72), "A plain page of running text.")
+    assert ingest.pdf_is_diagram(doc[0]) and not ingest.pdf_is_diagram(doc[1])
+
+
 if __name__ == "__main__":
+    test_records_and_diagram_pages()
+    test_tables_headers_formulas_and_document_tables()
     test_chunking()
     test_demo_no_vision()
     test_synthetic_with_fake_captioner()

@@ -254,6 +254,28 @@ async def t_round_cap(tmp):
     assert done["rounds"] == 4 and done["say"] and done["error"] is None, done
 
 
+async def t_tool_call_text_is_never_spoken(tmp):
+    """A model that writes its tool call as text (DeepSeek's DSML) gets asked again; the markup never
+    reaches SAY or SHOW, also when it arrives split across deltas.  A plain '<' in an answer passes."""
+    db = make_db(tmp)
+    leak = ["<", "｜DSML｜ calls>\n<｜DSML｜ invoke name=\"sql\">", "SELECT 1</｜DSML｜ invoke>"]
+    fake = FakeLLM([leak, ["SAY: Alaska 500ml is out of stock.\nSHOW:\nAlaska 500ml"]])
+    events, done = await run(db, "Which item is out of stock?", fake)
+    text = json.dumps(events, ensure_ascii=False)
+    assert "DSML" not in text and "invoke" not in text, text
+    assert done["say"] == "Alaska 500ml is out of stock." and done["rounds"] == 2, done
+    assert done["timings"]["tool_text_rounds"] == 1
+    assert "tool call as plain text" in fake.calls[1][0][-1]["content"]
+    # leaking on the last round: a short fallback, still no markup
+    fake = FakeLLM([[call("search_docs", queries=["x"])]] * 3 + [["SAY: <tool_call>{\"name\": \"sql\"}</tool_call>"]])
+    events, done = await run(db, "q", fake)
+    assert "tool_call" not in json.dumps(events) and done["say"] == "I could not work out an answer in time.", done
+    # an ordinary "<" is not markup
+    fake = FakeLLM([["SAY: Fewer than 5 items have stock < 3.\nSHOW:\n", "stock < 3: 4 items"]])
+    events, done = await run(db, "q", fake)
+    assert done["say"] == "Fewer than 5 items have stock < 3." and done["show"] == "stock < 3: 4 items", done
+
+
 async def t_reasoning_effort(tmp):
     saved = os.environ.get("WATSON_REASONING_EFFORT")
     try:
@@ -547,7 +569,7 @@ def without_tmp(fn):
 TESTS = [test_scoring_rules, test_parser_labeled_and_split_everywhere, test_parser_emits_sentence_as_soon_as_it_ends,
          test_parser_without_labels_and_variants, test_screen_pointer_only_for_long_show]
 TESTS += [with_tmp(f) for f in (t_basic, t_say_streams_before_show_finishes, t_tools_parallel_and_filler_once,
-                                t_round_cap, t_reasoning_effort, t_wall_clock_cap, t_tool_timeout_and_errors, t_result_truncated,
+                                t_round_cap, t_tool_call_text_is_never_spoken, t_reasoning_effort, t_wall_clock_cap, t_tool_timeout_and_errors, t_result_truncated,
                                 t_cancel_mid_stream, t_cancel_during_tools, t_llm_error_gives_spoken_fallback,
                                 t_images, t_history_keeps_last_four)]
 TESTS += [without_tmp(f) for f in (t_llm_stream_parses_text_and_tool_calls,

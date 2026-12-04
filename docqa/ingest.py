@@ -32,14 +32,18 @@ PDF_DPI = 110
 MATH_MIN_SHARE = 0.03      # a page is math-heavy when this share of its characters is math ...
 MATH_MIN_LINES = 2         # ... and at least this many lines are mostly math (displayed equations)
 MAX_MATH_PAGES = 30        # per file: the pages with the most math are read by the vision model
+MAX_DIAGRAM_PAGES = 30     # per file: diagram pages (org charts, flowcharts) read by the vision model
+DIAGRAM_MIN_SEGMENTS = 120  # drawn lines and curves on a page before it counts as a diagram (tables: < 60)
 MAX_TABLE_ROWS = 200_000   # rows loaded into a real SQL table per sheet
 MAX_TEXT_ROWS = 1000       # rows of a table that are also written out as searchable text
 MAX_ZIP_DEPTH = 5
 
 IMAGE_EXT = {"png", "jpg", "jpeg", "gif", "bmp", "tif", "tiff", "webp"}
-OLD_OFFICE = {"doc": "docx", "ppt": "pptx", "xls": "xlsx"}
+# converted with LibreOffice first: old binary Office and OpenDocument / RTF files
+OLD_OFFICE = {"doc": "docx", "ppt": "pptx", "xls": "xlsx", "odt": "docx", "rtf": "docx", "odp": "pptx", "ods": "xlsx"}
+SHEET_EXT = {"xlsx", "xlsm"}
 MARKITDOWN_EXT = {"docx", "pptx", "html", "htm"}
-PLAIN_EXT = {"md", "markdown", "txt"}
+PLAIN_EXT = {"md", "markdown", "txt", "xml", "yaml", "yml", "log", "ini", "cfg"}
 
 # fonts that TeX, Word and LibreOffice use for mathematics (Computer Modern math italic/symbols/extension,
 # Latin Modern Math, txfonts/newtx, AMS symbols, STIX, Cambria Math, Symbol, MathType, ...)
@@ -361,7 +365,7 @@ def prepare_image(im, data, fmt):
 
 def embedded_images(path, ext):
     """Yield (loc, bytes) for pictures inside a docx/pptx/xlsx container."""
-    prefix = {"docx": "word/media/", "pptx": "ppt/media/", "xlsx": "xl/media/"}[ext]
+    prefix = {"docx": "word/media/", "pptx": "ppt/media/", "xlsx": "xl/media/", "xlsm": "xl/media/"}[ext]
     with zipfile.ZipFile(path) as z:
         names = z.namelist()
         slide_of = {}
@@ -471,14 +475,24 @@ def column_values(cols, types, rows, max_list=40, top=12):
     return "\n".join(lines)
 
 
-def load_table(ctx, file_id, name, stem, sheet, header, rows):
-    """Create a real SQL table from header + rows and register it.  Returns number of chunks."""
-    width = len(header)
-    while width and header[width - 1] is None:  # trailing blank header cells
-        width -= 1
+def _last_filled(r):
+    for i in range(len(r) - 1, -1, -1):
+        if r[i] is not None and str(r[i]).strip() != "":
+            return i + 1
+    return 0
+
+
+def load_table(ctx, file_id, name, stem, sheet, header, rows, formulas=None, text=True, loc=None, note=None):
+    """Create a real SQL table from header + rows and register it.  Returns number of chunks.
+
+    Every column that holds data is kept, also when its header cell is blank (it becomes colN).
+    formulas: {column index: (formula, sheet row)} for columns that are empty in the file because
+    their formulas were never calculated (see apply_formulas).  text=False: the rows are already in
+    the searchable text (a table inside a document), so only the SQL table and its card are added."""
+    width = max([_last_filled(header)] + [_last_filled(r) for r in rows]) if rows else 0
     if not width or not rows:
         return 0
-    header = header[:width]
+    header = (list(header) + [None] * width)[:width]
     rows = [(list(r) + [None] * width)[:width] for r in rows]
     for r in rows:
         for i, v in enumerate(r):
@@ -506,6 +520,12 @@ def load_table(ctx, file_id, name, stem, sheet, header, rows):
         'INSERT INTO "%s" VALUES (%s)' % (table, ",".join("?" * width)),
         ([convert(v, t) for v, t in zip(r, types)] for r in rows),
     )
+    notes = [note] if note else []
+    if formulas:
+        notes, changed = apply_formulas(ctx.conn, table, cols, formulas)
+        if changed:     # the computed values belong in the card and the text too
+            rows = [list(r) for r in ctx.conn.execute('SELECT * FROM "%s" ORDER BY rowid' % table)]
+            types = [column_type(r[j] for r in rows) if j in changed else t for j, t in enumerate(types)]
     columns = [{"name": c, "type": t, "header": None if h is None else str(h)}
                for c, t, h in zip(cols, types, header)]
     ctx.conn.execute(
@@ -513,16 +533,238 @@ def load_table(ctx, file_id, name, stem, sheet, header, rows):
         (table, name, sheet or "", json.dumps(columns), len(rows)),
     )
 
-    loc = "sheet " + sheet if sheet else ""
-    card = "Table %s (from %s%s) has %d rows. Columns: %s.\n%s\nSample rows:\n%s" % (
-        table, name, ", sheet " + sheet if sheet else "", len(rows),
+    if loc is None:
+        loc = "sheet " + sheet if sheet else ""
+    card = "Table %s (from %s%s) has %d rows. Columns: %s.\n%s%s\nSample rows:\n%s" % (
+        table, name, ", " + loc if loc else "", len(rows),
         ", ".join("%s %s" % (c, t) for c, t in zip(cols, types)),
+        "".join(note + "\n" for note in notes),
         column_values(cols, types, rows),
         md_table(cols, rows[:3]))
     store.add_chunk(ctx.conn, file_id, loc, table, "schema", "%s › %s\n%s" % (name, loc or "table", card))
     ctx.p["chunks"] += 1
-    n = 1 + add_text(ctx, file_id, name, md_table(header, rows[:MAX_TEXT_ROWS]), loc)
+    n = 1
+    if text:
+        n += add_text(ctx, file_id, name, md_table(header, rows[:MAX_TEXT_ROWS]), loc)
     return n
+
+
+# ---------------------------------------------------------------- spreadsheet formulas
+
+_REF = re.compile(r"(?<![A-Za-z0-9_!$])\$?([A-Z]{1,3})\$?([0-9]+)(?![0-9(])")
+_SAFE_FUNCS = {"ROUND", "ABS"}
+
+
+def formula_sql(formula, row, cols):
+    """(description, SQL expression or None) for one cell formula, e.g. '=K2+L2' on row 2 ->
+    ('shelf_qty+stockroom_qty', '"shelf_qty"+"stockroom_qty"').
+
+    Only arithmetic on cells of the same row (plus ROUND / ABS) becomes SQL.  Anything else (other
+    rows, other sheets, ranges, IF, VLOOKUP, text) is only described, with the same-row cell
+    references renamed to column names so the model can work it out itself."""
+    from openpyxl.utils import column_index_from_string
+    f = formula.lstrip("=")
+    ok = "!" not in f and ":" not in f and '"' not in f
+    funcs = set(re.findall(r"([A-Za-z_][A-Za-z0-9_.]*)\s*\(", f))
+    if funcs - _SAFE_FUNCS:
+        ok = False
+
+    def col(m):
+        j = column_index_from_string(m.group(1)) - 1
+        return cols[j] if int(m.group(2)) == row and j < len(cols) else None
+
+    refs = list(_REF.finditer(f))
+    if any(col(m) is None for m in refs):
+        ok = False
+    described = _REF.sub(lambda m: col(m) or m.group(0), f)
+    if not ok:
+        return described, None
+    expr = _REF.sub(lambda m: ('(1.0*"%s")' if "/" in f else '"%s"') % col(m), f)
+    rest = re.sub(r'"[^"]*"|ROUND|ABS', "", expr)
+    if re.search(r"[A-Za-z_;'\[\]]", rest):
+        return described, None
+    return described, expr
+
+
+def apply_formulas(conn, table, cols, formulas):
+    """Fill empty formula columns that are plain same-row arithmetic; describe the others.
+    Returns (card notes, set of filled column indexes)."""
+    notes, todo = [], []
+    for j, (formula, row) in sorted(formulas.items()):
+        described, expr = formula_sql(formula, row, cols)
+        if expr:
+            todo.append((j, expr))
+            notes.append("Column %s was empty in the file (formula never calculated); computed at load as "
+                         "%s = %s." % (cols[j], cols[j], described))
+        else:
+            notes.append("Column %s is empty in the file; its sheet formula is %s = %s (not computed: work it "
+                         "out from the other columns)." % (cols[j], cols[j], described))
+    changed = set()
+    for _ in range(3):              # formulas may use other formula columns: a few passes settle them
+        for j, expr in todo:
+            try:
+                conn.execute('UPDATE "%s" SET "%s" = %s' % (table, cols[j], expr))
+                changed.add(j)
+            except Exception:
+                pass
+    return notes, changed
+
+
+def sheet_formulas(path, sheet, header_row, blank_cols):
+    """{column index: (formula, sheet row)} for columns that are empty in calamine's cached values.
+    header_row is 1-based.  openpyxl (slow) is only opened for sheets that have such columns."""
+    try:
+        import openpyxl
+        wb = openpyxl.load_workbook(path, read_only=True, data_only=False)
+        ws = wb[sheet]
+    except Exception:
+        return {}
+    out = {}
+    try:
+        for i, r in enumerate(ws.iter_rows(min_row=header_row + 1, max_row=header_row + 50, values_only=True)):
+            for j in blank_cols:
+                if j not in out and j < len(r) and isinstance(r[j], str) and r[j].startswith("="):
+                    out[j] = (r[j], header_row + 1 + i)
+            if len(out) == len(blank_cols):
+                break
+    finally:
+        wb.close()
+    return out
+
+
+def pick_header(rows, look=10):
+    """Index of the header row: the first of the top rows whose text labels fill most of the table's
+    width.  Title and note rows above it ("Inventory Workbook", "Report date: ...") are not headers."""
+    width = max(_last_filled(r) for r in rows[:200])
+    for i, r in enumerate(rows[:look]):
+        filled = [v for v in r[:width] if v is not None and str(v).strip() != ""]
+        texts = [v for v in filled if isinstance(v, str)]
+        if len(filled) >= 2 and len(filled) >= 0.6 * width and len(texts) >= 0.8 * len(filled):
+            return i
+    return 0
+
+
+# ---------------------------------------------------------------- tables inside documents
+
+_MD_RULE = re.compile(r"^\s*\|?\s*:?-{3,}")
+_MD_SPLIT = re.compile(r"(?<!\\)\|")
+
+
+def markdown_tables(md):
+    """(label, header, rows) for each markdown table with 2+ data rows; label = nearest text line above."""
+    out, lines, i = [], md.splitlines(), 0
+    while i < len(lines):
+        if lines[i].lstrip().startswith("|") and i + 1 < len(lines) and _MD_RULE.match(lines[i + 1]):
+            j = i + 2
+            while j < len(lines) and lines[j].lstrip().startswith("|"):
+                j += 1
+
+            def split(line):
+                return [c.strip().replace("\\|", "|") or None for c in _MD_SPLIT.split(line.strip().strip("|"))]
+
+            header, rows = split(lines[i]), [split(l) for l in lines[i + 2:j]]
+            while rows and not any(header):     # docx tables often come out with a blank header row
+                header = rows.pop(0)
+            label = ""
+            for k in range(i - 1, max(-1, i - 6), -1):
+                t = lines[k].strip().lstrip("#").strip()
+                if t and not t.startswith("|"):
+                    label = t[:60]
+                    break
+            if len(rows) >= 2:
+                out.append((label, header, rows))
+            i = j
+        else:
+            i += 1
+    return out
+
+
+def _number(v):
+    if not isinstance(v, str):
+        return v
+    t = v.replace(",", "")
+    if re.fullmatch(r"-?\d+", t):
+        return int(t)
+    if re.fullmatch(r"-?\d*\.\d+", t):
+        return float(t)
+    return v
+
+
+_KEY_LINE = re.compile(r"^\s*[*_]{0,2}([A-Z][A-Za-z0-9 /&()'.-]{0,40}?)\s*:\s*[*_]{0,2}\s*(\S.*?)\s*$")
+_SUB_PART = re.compile(r"^([A-Z][A-Za-z-]*(?: [a-z][A-Za-z-]*){0,2}) (\S.*)$")
+RECORD_MIN_KEYS = 3     # "Key: value" lines that make a block a record
+RECORD_MIN_COUNT = 5    # records with the same keys before they become a table
+
+
+def record_tables(md):
+    """Repeated 'Key: value' blocks in a document (staff profiles, branch sheets, product specs) as
+    (label, header, rows).  Each record is a run of 3+ 'Key: value' lines under a title line; records
+    that share most keys become one table: title, one column per key, plus a column for each
+    'Label value' part after a ' · ' that most records have (e.g. 'Staff 9' -> store_profile staff)."""
+    runs, title, cur = [], "", None
+    for line in md.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        m = _KEY_LINE.match(s) if not s.startswith(("|", "#")) else None
+        if m and not m.group(1).lower().startswith(("http", "note")):
+            if cur is None:
+                cur = {"_title": title}
+                runs.append(cur)
+            cur.setdefault(m.group(1).strip(), m.group(2).strip().strip("*_ ").strip())
+        else:
+            cur = None
+            title = s.lstrip("#").strip().strip("*_ ")[:120]
+    runs = [r for r in runs if len(r) - 1 >= RECORD_MIN_KEYS]
+    groups = collections.defaultdict(list)
+    for r in runs:
+        groups[tuple(sorted(k for k in r if k != "_title"))].append(r)
+    out = []
+    for keys, recs in groups.items():
+        if len(recs) < RECORD_MIN_COUNT:
+            continue
+        keys = [k for k in recs[0] if k != "_title"]          # document order
+        subs = collections.OrderedDict()
+        for k in keys:
+            counts = collections.Counter()
+            for r in recs:
+                for part in r[k].split(" · ")[1:]:
+                    sm = _SUB_PART.match(part.strip())
+                    if sm:
+                        counts[sm.group(1)] += 1
+            subs[k] = [lab for lab, c in counts.items() if c >= 0.6 * len(recs)]
+        header = ["record"]
+        for k in keys:
+            header.append(k)
+            header += ["%s %s" % (k, lab) for lab in subs[k]]
+        rows = []
+        for r in recs:
+            row = [r["_title"]]
+            for k in keys:
+                parts = [p.strip() for p in r[k].split(" · ")]
+                row.append(r[k] if not subs[k] else parts[0])
+                found = {}
+                for part in parts[1:]:
+                    sm = _SUB_PART.match(part)
+                    if sm and sm.group(1) in subs[k]:
+                        found.setdefault(sm.group(1), sm.group(2))
+                row += [_number(found.get(lab)) for lab in subs[k]]
+            rows.append(row)
+        out.append(("records: " + ", ".join(keys[:3]), header, rows))
+    return out
+
+
+def load_markdown_tables(ctx, file_id, name, path, md):
+    """Tables inside documents (docx, html, md) also become SQL tables, so counts and sums over them work.
+    So do repeated 'Key: value' records (see record_tables)."""
+    stem = os.path.splitext(os.path.basename(path))[0]
+    for k, (label, header, rows) in enumerate(markdown_tables(md), 1):
+        loc = "table %d%s" % (k, " (%s)" % label if label else "")
+        load_table(ctx, file_id, name, stem, "table_%d" % k, header,
+                   [[_number(v) for v in r] for r in rows], text=False, loc=loc)
+    for k, (label, header, rows) in enumerate(record_tables(md), 1):
+        load_table(ctx, file_id, name, stem, "records_%d" % k, header, rows, text=False,
+                   loc="%d %s" % (len(rows), label))
 
 
 def read_csv_rows(path):
@@ -562,20 +804,59 @@ def ingest_xlsx(ctx, file_id, name, path):
     from python_calamine import CalamineWorkbook
 
     n = 0
-    wb = CalamineWorkbook.from_path(path)
+    note = None
+    stale = uncalculated_formulas(path)
+    if stale:
+        # Formula cells saved without results (written by a script, never opened in Excel): every
+        # summary, lookup and status column would read as empty.  LibreOffice recalculates the whole
+        # workbook; TODAY() becomes the load date, so the tables say which day the values are for.
+        fresh = soffice_convert(ctx, path, "xlsx")
+        if fresh:
+            note = ("Note: %d formula cells in this workbook were never calculated in the file; their values "
+                    "were computed at load time on %s (TODAY() = that date)." % (stale, datetime.date.today().isoformat()))
+            ctx.p["recalculated"] = ctx.p.get("recalculated", 0) + 1
+    wb = CalamineWorkbook.from_path(fresh if stale and fresh else path)
     stem = os.path.splitext(os.path.basename(path))[0]
     for sheet in wb.sheet_names:
-        rows = []
-        for r in wb.get_sheet_by_name(sheet).to_python(skip_empty_area=False):
+        rows, numbers = [], []
+        for i, r in enumerate(wb.get_sheet_by_name(sheet).to_python(skip_empty_area=False)):
             # calamine returns "" for empty cells and floats for whole numbers
             r = [None if v == "" else (int(v) if isinstance(v, float) and v.is_integer() else v) for v in r]
             if any(v is not None and str(v).strip() != "" for v in r):
                 rows.append(r)
+                numbers.append(i + 1)           # 1-based sheet row, for formula lookups
             if len(rows) > MAX_TABLE_ROWS:
                 break
-        if rows:
-            header = [None if v is None else str(v).strip() or None for v in rows[0]]
-            n += load_table(ctx, file_id, name, stem, sheet, header, rows[1:])
+        if not rows:
+            continue
+        h = pick_header(rows)
+        if h:   # title and note lines above the header: searchable text, not table rows
+            above = "\n".join(" ".join(str(v) for v in r if v is not None and str(v).strip()) for r in rows[:h])
+            n += add_text(ctx, file_id, name, above, "sheet " + sheet)
+        header = [None if v is None else str(v).strip() or None for v in rows[h]]
+        data = rows[h + 1:]
+        blank = [j for j, v in enumerate(header) if v and data and all(j >= len(r) or r[j] is None for r in data)]
+        formulas = sheet_formulas(path, sheet, numbers[h], blank) if blank else {}
+        n += load_table(ctx, file_id, name, stem, sheet, header, data, formulas=formulas, note=note)
+    return n
+
+
+_CELL = re.compile(rb"<c\b[^>]*?(?:/>|>(.*?)</c>)", re.S)
+
+
+def uncalculated_formulas(path):
+    """Number of formula cells stored without a computed value (0 when the file cannot be read)."""
+    n = 0
+    try:
+        with zipfile.ZipFile(path) as z:
+            for info in z.infolist():
+                if info.filename.startswith("xl/worksheets/") and info.filename.endswith(".xml"):
+                    for m in _CELL.finditer(z.read(info)):
+                        inner = m.group(1) or b""
+                        if b"<f" in inner and not re.search(rb"<v>[^<]", inner):
+                            n += 1
+    except (zipfile.BadZipFile, OSError, KeyError):
+        return 0
     return n
 
 
@@ -643,7 +924,7 @@ def ingest_pdf(ctx, file_id, name, path):
     try:
         if doc.needs_pass:
             raise ValueError("PDF is password protected")
-        figure_pages, math_pages = [], []
+        figure_pages, math_pages, diagram_pages = [], [], []
         for page in doc:
             loc = "p.%d" % (page.number + 1)
             text = pdf_page_text(page)
@@ -659,14 +940,37 @@ def ingest_pdf(ctx, file_id, name, path):
             share = pdf_math_share(page, plain_text)
             if share:
                 math_pages.append((share, page.number))
+            elif len(diagram_pages) < MAX_DIAGRAM_PAGES and pdf_is_diagram(page):
+                diagram_pages.append(page.number)
         # the pages with the most math come first when there are more than the cap
         math_keep = {num for _, num in sorted(math_pages, reverse=True)[:MAX_MATH_PAGES]}
-        for num in sorted(math_keep | set(figure_pages)):
+        diagram_keep = set(diagram_pages) - math_keep
+        for num in sorted(math_keep | diagram_keep | set(figure_pages)):
             png = doc[num].get_pixmap(dpi=PDF_DPI).tobytes("png")
-            queue_image(ctx, file_id, "p.%d" % (num + 1), png, "math" if num in math_keep else "caption")
+            kind = "math" if num in math_keep else "diagram" if num in diagram_keep else "caption"
+            queue_image(ctx, file_id, "p.%d" % (num + 1), png, kind)
     finally:
         doc.close()
     return n
+
+
+def pdf_is_diagram(page):
+    """True for a page drawn mostly as boxes, lines and arrows (org chart, flowchart, network).
+
+    Its text comes out of the PDF as a list of scattered labels with no links between them, so the
+    page is rendered and described by the vision model.  Tables draw lines too: a page whose
+    detected tables cover half of it or more is not a diagram (its text reads fine)."""
+    import pymupdf
+
+    segments = sum(1 for d in page.get_drawings() for item in d["items"] if item[0] in ("l", "c"))
+    if segments < DIAGRAM_MIN_SEGMENTS:
+        return False
+    try:
+        tables = page.find_tables().tables
+    except Exception:
+        tables = []
+    area = page.rect.get_area() or 1.0
+    return sum(pymupdf.Rect(t.bbox).get_area() for t in tables) / area < 0.5
 
 
 def pdf_math_share(page, plain_text=None):
@@ -722,19 +1026,27 @@ def find_soffice():
     return None
 
 
-def convert_old(ctx, path, ext):
-    """Convert .doc/.ppt/.xls to the modern format with LibreOffice.  Returns the new path or None."""
+def soffice_convert(ctx, path, target):
+    """Convert (or, xlsx to xlsx, recalculate) one file with headless LibreOffice.  Returns the new
+    path or None.  A profile folder of our own means a LibreOffice already open, or a stale lock
+    from a crashed one, cannot block it."""
     soffice = find_soffice()
     if not soffice:
         return None
     outdir = tempfile.mkdtemp(dir=ctx.work)
+    profile = "file://" + os.path.join(os.path.abspath(ctx.work), "lo_profile")
     try:
-        subprocess.run([soffice, "--headless", "--convert-to", OLD_OFFICE[ext], "--outdir", outdir, path],
-                       capture_output=True, timeout=180, check=True)
+        subprocess.run([soffice, "-env:UserInstallation=" + profile, "--headless", "--convert-to", target,
+                        "--outdir", outdir, path], capture_output=True, timeout=180, check=True)
     except (subprocess.SubprocessError, OSError):
         return None
-    new = os.path.join(outdir, os.path.splitext(os.path.basename(path))[0] + "." + OLD_OFFICE[ext])
+    new = os.path.join(outdir, os.path.splitext(os.path.basename(path))[0] + "." + target)
     return new if os.path.exists(new) else None
+
+
+def convert_old(ctx, path, ext):
+    """Convert .doc/.ppt/.xls/.odt/.rtf/... to the modern format.  Returns the new path or None."""
+    return soffice_convert(ctx, path, OLD_OFFICE[ext])
 
 
 def parse_file(ctx, file_id, name, path):
@@ -752,17 +1064,24 @@ def parse_file(ctx, file_id, name, path):
         ingest_pdf(ctx, file_id, name, path)
     elif ext == "csv":
         ingest_csv(ctx, file_id, name, path)
-    elif ext == "xlsx":
+    elif ext in SHEET_EXT:
         ingest_xlsx(ctx, file_id, name, path)
+        from docqa import fill
+        fill.keep_original(os.path.dirname(ctx.media), file_id, path, ext)   # for the fill_sheet tool
         for loc, data in embedded_images(path, ext):
             queue_image(ctx, file_id, loc, data)
     elif ext in MARKITDOWN_EXT:
-        add_text(ctx, file_id, name, to_markdown(path, ctx.work))
+        md = to_markdown(path, ctx.work)
+        add_text(ctx, file_id, name, md)
+        load_markdown_tables(ctx, file_id, name, path, md)
         if ext in ("docx", "pptx"):
             for loc, data in embedded_images(path, ext):
                 queue_image(ctx, file_id, loc, data)
     elif ext in PLAIN_EXT:
-        add_text(ctx, file_id, name, read_text(path))
+        text = read_text(path)
+        add_text(ctx, file_id, name, text)
+        if ext == "md":
+            load_markdown_tables(ctx, file_id, name, path, text)
     elif ext == "json":
         add_text(ctx, file_id, name, json_to_text(read_text(path)))
     else:
@@ -847,7 +1166,7 @@ def phase_a(ctx, entries, out):
 
 def chunk_body(name, loc, kind, text):
     """Searchable text of a caption or math chunk: '<file> › <loc> (image)' or '(math)', then the model's text."""
-    tag = "math" if kind == "math" else "image"
+    tag = kind if kind in ("math", "diagram") else "image"
     return "%s › %s (%s)\n%s" % (name, loc, tag, text) if loc else "%s (%s)\n%s" % (name, tag, text)
 
 
@@ -896,7 +1215,7 @@ def phase_b(ctx, model, concurrency, out):
         ctx.embed(1)  # captions are few and searchable as soon as they land
         ctx.emit("B", out, force=False)
 
-    items = [(r[0], os.path.join(base, r[3])) + ((r[5],) if r[5] == "math" else ()) for r in rows]
+    items = [(r[0], os.path.join(base, r[3])) + ((r[5],) if r[5] in ("math", "diagram") else ()) for r in rows]
     asyncio.run(vision.caption_many(items, on_done, model=model, concurrency=concurrency))
 
 

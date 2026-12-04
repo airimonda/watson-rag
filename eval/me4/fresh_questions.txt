@@ -1,0 +1,20 @@
+How many supervised industry hours does the internship course in the BS Applied Intelligence program require?
+What is the street address of the Mighty Mart store?
+Who is the branch manager of the 7-Eleven Tagum View branch?
+Who is the Chancellor of the University of Applied Intelligence?
+Who does the Dean of the School of Engineering report to?
+Which school is the Department Chair of Embedded & Edge AI under, and who holds that post?
+Which courses in the curriculum have Deep Learning Fundamentals (AI 203) as a prerequisite?
+How many units are on hand in total at the 7-Eleven store, counting shelf and stockroom together?
+Which product category has the most SKUs in the 7-Eleven inventory, and how many?
+Which store holds more stock value at cost, 7-Eleven or Mighty Mart, and what are the two totals?
+Which supplier of the 7-Eleven store has the lowest rating, and what is the rating?
+Which store sold more units over the last 30 days, 7-Eleven or Mighty Mart, and how many each?
+How many Flagship-format branches are in Visayas?
+Which 7-Eleven branch was opened earliest, and when?
+Which region has the most branches in the directory, and how many?
+How many Kiosk-format branches are there, and which island group are they in?
+The store in the 7-Eleven inventory workbook is one of the directory branches. Per the branch directory, who manages that branch and when did it open?
+Mighty Mart is a rival to the 7-Eleven store in the inventory workbook. How many 7-Eleven branches does the directory list in the island group where that rival store sits?
+What is the annual tuition fee for the BS Applied Intelligence program?
+Who is the store manager of the Mighty Mart store?

@@ -18,8 +18,12 @@ import httpx
 
 from docqa.openrouter import URL, api_key, retryable
 
-DEFAULT_MODEL = "minimax/minimax-m3.1-flash"
-# Fallback = a different provider, so a minimax outage on demo day is covered.
+# 2026-12-04 bake-off on the ME4 zip after the ingest fixes (18 questions): deepseek-v4.1-flash 17,
+# glm-5.3-flash 16, sonnet-5.5 16/17, opus-5.5 15/15, minimax-m3.1-flash 14 before the fixes. DeepSeek
+# then scored 19/19, 20/20 held out and 26/26 on the probe set, first SAY ~3-4 s, ~$0.001 a question.
+# (It sometimes writes a tool call as text; harness.LeakGuard keeps that off the speaker.)
+DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
+# Fallback = a different provider, so a DeepSeek outage on demo day is covered.
 # claude-haiku-5.5 under the chosen setup (effort medium, 4 rounds) scored 46/60 judged on
 # the held-out papers vs minimax 50/60 (run-to-run noise is ~4), first SAY 4.4 s median.
 FALLBACK_MODEL = os.environ.get("WATSON_LLM_FALLBACK", "anthropic/claude-haiku-5.5")
@@ -112,7 +116,9 @@ class LLM:
 
     # ------------------------------------------------------------ streaming call
 
-    async def stream(self, messages, tools=None, tool_choice=None, max_tokens=1200):
+    # 4000: reasoning tokens count too, and a filled-in sheet of 40 rows needs ~1,500 of its own;
+    # at 1200 such answers were cut off mid-table.  Short answers stop early and cost nothing extra.
+    async def stream(self, messages, tools=None, tool_choice=None, max_tokens=4000):
         """Yield {"type":"text","delta":str} items, then one {"type":"done", ...}.
 
         done carries: text, tool_calls [{id, name, arguments}], cost (USD), model, first_token_s.

@@ -40,8 +40,22 @@ MATH_PROMPT = (
     "Copy each formula exactly as printed: do not solve, simplify, rename symbols or add steps. "
     "Skip the running text, the references and anything that is not mathematics or a definition of it."
 )
-MAX_TOKENS = {"caption": 600, "math": 1500}
-PROMPTS = {"caption": PROMPT, "math": MATH_PROMPT}
+DIAGRAM_PROMPT = (
+    "This page is a diagram: an org chart, flowchart, process or network drawing. Its text is scattered, so "
+    "describe it so that someone who cannot see it can answer questions about what connects to what.\n"
+    "1. First line: what the diagram shows.\n"
+    "2. Every box or node with its full text, grouped the way the drawing groups them (by level, column, "
+    "row, colour band or parent).\n"
+    "3. Every connection as a bullet line '- A -> B', naming boxes by their text, and say what the lines "
+    "mean when the page says it (reports to, is a prerequisite of, flows to). For a tree, also give each "
+    "parent with all of its children on one line. List a connection only when you can follow its line "
+    "from one box to the other; where lines are too dense or crossing to follow, write 'connections in "
+    "this area cannot be read reliably' instead of guessing.\n"
+    "4. Legends, footnotes and notes, verbatim.\n"
+    "Do not speculate or add anything that is not visible. A wrong connection is worse than a missing one."
+)
+MAX_TOKENS = {"caption": 600, "math": 1500, "diagram": 8000}   # diagram: thinking + every box + every link
+PROMPTS = {"caption": PROMPT, "math": MATH_PROMPT, "diagram": DIAGRAM_PROMPT}
 
 
 def default_model():

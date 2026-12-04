@@ -60,7 +60,8 @@ def test_stop_words():
 
 
 def test_decide():
-    d = voice.decide
+    def d(text, active, in_window):
+        return voice.decide(text, active, in_window, wake=True)
     assert d("Watson, how heavy is it?", False, False) == ("ask", "how heavy is it?")
     assert d("Watson, how heavy is it?", True, False) == ("ask", "how heavy is it?")      # barge-in with a question
     assert d("Watson, stop", True, False) == ("stop",)
@@ -75,6 +76,30 @@ def test_decide():
     assert d("Thank you.", False, True)[0] == "ignore" and d("you", False, True)[0] == "ignore"
     assert d("[BLANK_AUDIO]", False, True)[0] == "ignore" and d("(music)", False, False)[0] == "ignore"
     assert d("[BLANK_AUDIO] Watson, hello there", False, False) == ("ask", "hello there")
+
+
+
+def test_decide_without_wake_word():
+    def d(text, active=False, in_window=False):
+        return voice.decide(text, active, in_window, wake=False)
+    assert d("What's in the channel?") == ("ask", "What's in the channel?")
+    assert d("who is the chancellor of the university") == ("ask", "who is the chancellor of the university")
+    assert d("Watson, who is the chancellor?") == ("ask", "who is the chancellor?")     # wake word still stripped
+    assert d("Let's go.") == ("ignore", "too short") and d("Thank you.")[0] == "ignore"
+    assert d("In this, in this, in this, in this, in this, in this, in this, in this,") == ("ignore", "repeated words")
+    assert d("is it the one in the box or the one on the shelf")[0] == "ask"
+    assert d("[Inaudible]")[0] == "ignore" and d("(speaking in foreign language)")[0] == "ignore"
+    assert d("who is the chancellor", active=True)[0] == "ignore"                        # Watson is busy
+    assert d("stop", active=True) == ("stop",)
+    old = os.environ.pop("WATSON_WAKE_WORD", None)
+    try:
+        assert voice.decide("who is the chancellor", False, False) == ("ask", "who is the chancellor")   # default off
+        os.environ["WATSON_WAKE_WORD"] = "on"
+        assert voice.decide("who is the chancellor", False, False) == ("ignore", "no wake word")
+    finally:
+        os.environ.pop("WATSON_WAKE_WORD", None)
+        if old is not None:
+            os.environ["WATSON_WAKE_WORD"] = old
 
 
 # ---------------------------------------------------------------- audio_ctx and prompt
@@ -392,11 +417,29 @@ def test_handle_window_rules_and_wake_only():
             wait_for(lambda: not p.active())
             run(utt("stop", time.monotonic()))                              # idle: a bare "stop" does nothing
             assert v.state == "ignored"
+            os.environ["WATSON_WAKE_WORD"] = "off"                          # wake word off
+            try:
+                wait_for(lambda: not p.active())
+                n = turns()
+                t0 = time.monotonic()
+                p.last_done = t0 - 0.2
+                run(utt("the chancellor is doctor reyes", t0 - 0.1))          # began 0.1 s after Watson stopped: echo
+                assert v.state == "ignored" and turns() == n
+                run(utt("the chancellor is doctor reyes", t0 + 1) | {"during_speech": True})   # heard while he spoke
+                assert v.state == "ignored" and turns() == n
+                run(utt("Waits.", t0 - 0.1))                                  # echo heard as a bare wake word
+                assert v.state == "ignored" and p.last_done == t0 - 0.2
+                p.last_done = t0 - 30
+                run(utt("who is the chancellor", t0))                         # idle, no wake word: a question
+                assert wait_for(lambda: turns() == n + 1)
+                assert _log(e)[-1]["question"] == "who is the chancellor"
+            finally:
+                os.environ["WATSON_WAKE_WORD"] = "on"
     finally:
         harness.answer = orig
 
 
-TESTS = [test_wake_word_matches_and_strips, test_stop_words, test_decide, test_audio_ctx_sizing, test_collapse_repeats_and_token_cap,
+TESTS = [test_wake_word_matches_and_strips, test_stop_words, test_decide, test_decide_without_wake_word, test_audio_ctx_sizing, test_collapse_repeats_and_token_cap,
          test_prompt_from_collection, test_segmenter_cuts_speech_with_preroll_and_hangover,
          test_segmenter_ignores_blips_and_bridges_short_pauses, test_segmenter_max_length_forces_an_end,
          test_voice_turn_end_to_end_with_followup_and_ignored_speech, test_global_events_mirror_a_voice_turn,
@@ -404,6 +447,7 @@ TESTS = [test_wake_word_matches_and_strips, test_stop_words, test_decide, test_a
          test_handle_window_rules_and_wake_only]
 
 if __name__ == "__main__":
+    os.environ["WATSON_WAKE_WORD"] = "on"      # the end-to-end tests below were written for the wake word
     for t in TESTS:
         t()
         print("ok", t.__name__)
