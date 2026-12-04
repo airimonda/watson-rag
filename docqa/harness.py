@@ -127,6 +127,42 @@ def show_is_long(show):
     return len(sentences) > 2 or len(text) > 320
 
 
+# Some models (DeepSeek, MiniMax) now and then write a tool call as plain text
+# ("<｜DSML｜ invoke name=...>", "<tool_call>", "<invoke ...>") instead of calling the tool.
+_TOOL_TEXT = re.compile(r"<\s*[|｜]\s*(DSML|tool)|<\s*/?\s*(tool_calls?|function_calls|invoke|function=)"
+                        r"|<\|?\s*tool[_▁]calls?", re.I)
+LEAK_HOLD = 40      # characters after a "<" held back until it is clear they are not tool-call markup
+
+
+class LeakGuard:
+    """Sits between the model's text stream and the reply parser, so tool-call markup never reaches
+    the speaker or the screen.  feed() passes text on but holds back anything from a "<" until it is
+    clear it is not markup; once markup is seen the rest of the round is dropped and .leaked is set."""
+
+    def __init__(self):
+        self.buf, self.leaked = "", False
+
+    def feed(self, delta):
+        if self.leaked:
+            return ""
+        self.buf += delta
+        m = _TOOL_TEXT.search(self.buf)
+        if m:
+            self.leaked = True
+            out, self.buf = self.buf[:m.start()], ""
+            return out
+        i = self.buf.find("<", max(0, len(self.buf) - LEAK_HOLD))
+        if i == -1:
+            out, self.buf = self.buf, ""
+        else:
+            out, self.buf = self.buf[:i], self.buf[i:]
+        return out
+
+    def finish(self):
+        out, self.buf = ("" if self.leaked else self.buf), ""
+        return out
+
+
 class ReplyParser:
     """Splits the streamed "SAY: ...\\nSHOW: ..." text into say sentences and show deltas.
 
@@ -468,15 +504,19 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
                 messages.append({"role": "system", "content": "Answer now with what you have, in the SAY / SHOW format. Do not call tools."})
             t_round = time.monotonic()
             done = None
+            guard = LeakGuard()
             async with llm_mod.aclosing(llm.stream(messages, tools=tools or None,
                                                 tool_choice=None if not tools else ("none" if final else "auto"))) as gen:
                 async for item in gen:
                     if item["type"] == "text":
                         if "first_token_ms" not in timings:
                             timings["first_token_ms"] = ms()
-                        await push(parser.feed(item["delta"]))
+                        await push(parser.feed(guard.feed(item["delta"])))
                     else:
                         done = item
+            tail = guard.finish()
+            if tail:
+                await push(parser.feed(tail))
             await push(parser.finish() if not (done["tool_calls"] and not final) else [])
             state["cost"] += done.get("cost") or 0.0
             timings["rounds_ms"].append(round((time.monotonic() - t_round) * 1000))
@@ -484,6 +524,16 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
                 timings["first_token_rounds_ms"].append(round(done["first_token_s"] * 1000))
             timings["models"].append(done.get("model"))
             calls = done["tool_calls"]
+            if guard.leaked and not calls:
+                # the model wrote its tool call as text: nothing of it was shown or spoken; ask again
+                timings["tool_text_rounds"] = timings.get("tool_text_rounds", 0) + 1
+                if not final:
+                    if not parser.say_parts:
+                        parser = ReplyParser()
+                    messages.append({"role": "system", "content": "Your last reply wrote a tool call as plain "
+                                     "text. Call tools only through the tool interface, or answer in the SAY / "
+                                     "SHOW format."})
+                    continue
             if not calls or final:
                 break
             # the model wants tools: say a short filler once, then run the whole round in parallel
