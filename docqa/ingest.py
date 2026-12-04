@@ -1066,6 +1066,8 @@ def parse_file(ctx, file_id, name, path):
         ingest_csv(ctx, file_id, name, path)
     elif ext in SHEET_EXT:
         ingest_xlsx(ctx, file_id, name, path)
+        from docqa import fill
+        fill.keep_original(os.path.dirname(ctx.media), file_id, path, ext)   # for the fill_sheet tool
         for loc, data in embedded_images(path, ext):
             queue_image(ctx, file_id, loc, data)
     elif ext in MARKITDOWN_EXT:

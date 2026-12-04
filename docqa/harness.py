@@ -22,13 +22,14 @@ import os
 import re
 import time
 
+from docqa import fill
 from docqa import llm as llm_mod
 from docqa import store
 
 MAX_ROUNDS = 4            # model calls in one answer; the last one has the tools switched off
 PREFETCH_K = 8            # chunks found with the question itself and put in the first prompt
 WALL_SECONDS = 30         # after this the next model call must answer with what it has
-TOOL_TIMEOUT = {"search_docs": 2.0, "sql": 2.0, "web": 15.0}
+TOOL_TIMEOUT = {"search_docs": 2.0, "sql": 2.0, "web": 15.0, "fill_sheet": 10.0}
 RESULT_CHARS = 6000       # about 1,500 tokens per tool result
 HISTORY_TURNS = 4
 MAX_IMAGES = 2
@@ -59,6 +60,24 @@ TOOLS = [
             "are not in the documents (general knowledge, geography, current facts), including the "
             "general-knowledge half of a question that also needs a document fact."),
         "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}},
+    {"type": "function", "function": {
+        "name": "fill_sheet",
+        "description": (
+            "Write values into a COPY of a loaded workbook (.xlsx) and get a download link. Use it when the user "
+            "asks to fill in, complete or update a sheet or form. Fill a column row by row with key_column (a "
+            "header such as 'SKU'), column (a header such as 'Counted Qty') and values {key: value}; fill form "
+            "lines such as 'Counted by: ____' with blanks {label: value}; or set cells {'F4': value}. Formula "
+            "cells are never overwritten, and the copy recalculates its formulas when opened. Put the returned "
+            "link in SHOW."),
+        "parameters": {"type": "object", "properties": {
+            "file": {"type": "string", "description": "workbook file name"},
+            "sheet": {"type": "string"},
+            "key_column": {"type": "string"},
+            "column": {"type": "string"},
+            "values": {"type": "object"},
+            "blanks": {"type": "object"},
+            "cells": {"type": "object"}},
+            "required": ["file", "sheet"]}}},
 ]
 
 SYSTEM = """You are Watson, a voice assistant that answers questions about the user's own documents. \
@@ -100,7 +119,9 @@ and say the date you used.
 - Filling in or recalculating a sheet or form ("fill in", "complete", "what would the sheet show", "if I counted 30"): \
 compute every value with the sql tool from the source tables, using the same formula the sheet uses (the table card \
 and the Field Guide or notes describe them), and put the filled table in SHOW. If a value only the user can supply is \
-missing (a counted quantity, a signature, a name), say which and leave it blank; never invent it.
+missing (a counted quantity, a signature, a name), say which and leave it blank; never invent it. When the user \
+wants the sheet itself filled in, or gives values to enter (counts, names), also call fill_sheet with exactly the \
+values the user gave, and put its download link in SHOW.
 - Questions are often spoken and transcribed by speech recognition, so some are garbled or cut off. If you cannot tell what is being asked, do not search and do not suggest example questions: reply only with SAY: "Sorry, I didn't catch that." and SHOW: "Sorry, I didn't catch that."
 - Copy numbers exactly as written in the sources. Quote units. Do not round.
 - A sheet's own status, flag or summary columns are formulas and can be wrong. For counts by status (expired, overdue, out of stock, late), also check the raw column the status is based on (the dates or quantities) with sql; if the two disagree, give the count from the raw data and say that the sheet's own column shows a different number.
@@ -493,6 +514,8 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
                     state["labels"].update(label_of(h) for h in found)
                 elif name == "sql":
                     result = await asyncio.wait_for(asyncio.to_thread(run_sql, db, args), limit)
+                elif name == "fill_sheet":
+                    result = await asyncio.wait_for(asyncio.to_thread(fill.fill_sheet, db, args), limit)
                 elif name == "web":
                     state["used_web"] = True
                     result, cost = await asyncio.wait_for(run_web(llm, args), limit)
