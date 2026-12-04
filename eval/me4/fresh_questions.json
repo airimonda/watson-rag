@@ -1,0 +1,142 @@
+[
+ {
+  "id": "F1",
+  "category": "simple lookup",
+  "question": "How many supervised industry hours does the internship course in the BS Applied Intelligence program require?",
+  "gold": "At least 240 hours (AI 405, Internship and Practicum in Applied Intelligence, 6 units).",
+  "how_verified": "Curriculum PDF, AI 405 description and summary table"
+ },
+ {
+  "id": "F2",
+  "category": "simple lookup",
+  "question": "What is the street address of the Mighty Mart store?",
+  "gold": "456 Katipunan Ave, Quezon City, Metro Manila, Philippines.",
+  "how_verified": "Mighty_Mart_Inventory.xlsx Store Info sheet"
+ },
+ {
+  "id": "F3",
+  "category": "simple lookup",
+  "question": "Who is the branch manager of the 7-Eleven Tagum View branch?",
+  "gold": "Gilbert Tayag (branch #8, PHM-9354).",
+  "how_verified": "Directory quick reference table row 8; name unique"
+ },
+ {
+  "id": "F4",
+  "category": "simple lookup",
+  "question": "Who is the Chancellor of the University of Applied Intelligence?",
+  "gold": "Dr. Amara V. Reyes (Ph.D. Computer Science, MIT; M.P.A. UP).",
+  "how_verified": "Org chart text"
+ },
+ {
+  "id": "F5",
+  "category": "structure",
+  "question": "Who does the Dean of the School of Engineering report to?",
+  "gold": "Dr. Helena M. Cruz, the Vice Chancellor for Academic Affairs (all schools report to that VC).",
+  "how_verified": "Org chart image and note 'Schools report to the Vice Chancellor for Academic Affairs'"
+ },
+ {
+  "id": "F6",
+  "category": "structure",
+  "question": "Which school is the Department Chair of Embedded & Edge AI under, and who holds that post?",
+  "gold": "School of Engineering (Dean Dr. Omar N. Villanueva); the chair is Dr. Mei L. Castro.",
+  "how_verified": "Org chart rendered image, connector lines under Engineering dean"
+ },
+ {
+  "id": "F7",
+  "category": "structure",
+  "question": "Which courses in the curriculum have Deep Learning Fundamentals (AI 203) as a prerequisite?",
+  "gold": "AI 301 Natural Language Processing, AI 302 Computer Vision, and AI 308 Applied Intelligence Elective I.",
+  "how_verified": "Curriculum prerequisite tables (and flowchart page 2); grep of all AI 203 prereqs"
+ },
+ {
+  "id": "F8",
+  "category": "spreadsheet",
+  "question": "How many units are on hand in total at the 7-Eleven store, counting shelf and stockroom together?",
+  "gold": "77,609 units.",
+  "how_verified": "openpyxl sum of Shelf Qty + Stockroom Qty over 1555 SKUs"
+ },
+ {
+  "id": "F9",
+  "category": "spreadsheet",
+  "question": "Which product category has the most SKUs in the 7-Eleven inventory, and how many?",
+  "gold": "Beverages, with 295 SKUs (next is Snacks, 230).",
+  "how_verified": "Counter on Category column, 1555 rows"
+ },
+ {
+  "id": "F10",
+  "category": "spreadsheet",
+  "question": "Which store holds more stock value at cost, 7-Eleven or Mighty Mart, and what are the two totals?",
+  "gold": "Mighty Mart: about PHP 3,681,388.25 versus 7-Eleven about PHP 2,727,742.23 (Total Qty x Unit Cost).",
+  "how_verified": "Computed 7-Eleven from raw columns; Mighty Mart recomputed and matches stored values"
+ },
+ {
+  "id": "F11",
+  "category": "spreadsheet",
+  "question": "Which supplier of the 7-Eleven store has the lowest rating, and what is the rating?",
+  "gold": "Smart Communications (SUP-020) at 4.0 out of 5 (next lowest Globe Telecom 4.1).",
+  "how_verified": "Suppliers sheet, min Rating, unique"
+ },
+ {
+  "id": "F12",
+  "category": "spreadsheet",
+  "question": "Which store sold more units over the last 30 days, 7-Eleven or Mighty Mart, and how many each?",
+  "gold": "Mighty Mart: 127,130 units versus 7-Eleven: 74,513 units.",
+  "how_verified": "Sum of Units Sold (30d) in both Inventory sheets"
+ },
+ {
+  "id": "F13",
+  "category": "branch",
+  "question": "How many Flagship-format branches are in Visayas?",
+  "gold": "6 Flagship branches in Visayas (13 flagships overall: 4 Luzon, 6 Visayas, 3 Mindanao).",
+  "how_verified": "Parsed all 88 profiles: format x island counts"
+ },
+ {
+  "id": "F14",
+  "category": "branch",
+  "question": "Which 7-Eleven branch was opened earliest, and when?",
+  "gold": "7-Eleven Quezon City Corner (PHV-8374 / #71), opened 1998-04-19.",
+  "how_verified": "Min of Opened over 88 profiles; next is Ozamiz Central 1998-09-24, no tie"
+ },
+ {
+  "id": "F15",
+  "category": "branch",
+  "question": "Which region has the most branches in the directory, and how many?",
+  "gold": "Ilocos, with 13 branches (next Western Visayas 12).",
+  "how_verified": "Parsed Region / Island for 88 profiles"
+ },
+ {
+  "id": "F16",
+  "category": "branch",
+  "question": "How many Kiosk-format branches are there, and which island group are they in?",
+  "gold": "4 Kiosk branches, all in Visayas.",
+  "how_verified": "Format x island counts: Visayas Kiosk 4, none elsewhere"
+ },
+ {
+  "id": "F17",
+  "category": "two files",
+  "question": "The store in the 7-Eleven inventory workbook is one of the directory branches. Per the branch directory, who manages that branch and when did it open?",
+  "gold": "It is 7-Eleven San Juan Corner [PHB-5524]; the directory lists Glenn Borja as branch manager, opened 2022-08-23.",
+  "how_verified": "Inventory Store Info names the branch; directory profile #007"
+ },
+ {
+  "id": "F18",
+  "category": "two files",
+  "question": "Mighty Mart is a rival to the 7-Eleven store in the inventory workbook. How many 7-Eleven branches does the directory list in the island group where that rival store sits?",
+  "gold": "The rival 7-Eleven store (San Juan Corner) is in Luzon; the directory lists 48 branches in Luzon.",
+  "how_verified": "Mighty Mart Store Info -> 7-Eleven store -> San Juan, Metro Manila/Luzon; directory summary Luzon 48"
+ },
+ {
+  "id": "F19",
+  "category": "not in files",
+  "question": "What is the annual tuition fee for the BS Applied Intelligence program?",
+  "gold": "Not in the documents; the curriculum gives units, courses and requirements but no tuition.",
+  "how_verified": "Searched curriculum, flowchart, org chart for tuition/fee: none"
+ },
+ {
+  "id": "F20",
+  "category": "not in files",
+  "question": "Who is the store manager of the Mighty Mart store?",
+  "gold": "Not in the documents; the Mighty Mart Store Info lists no store manager.",
+  "how_verified": "Mighty Mart Store Info rows reviewed: no manager row"
+ }
+]

@@ -1,0 +1,19 @@
+Who is the chancellor of the University of Applied Intelligence?
+How many units is the BS Applied Intelligence program?
+What is the prerequisite of Deep Learning Fundamentals?
+How many internship hours are needed to graduate?
+Who manages the 7-Eleven Lapu-Lapu Square branch?
+Who chairs the NLP and Speech department, and which school is it under?
+Which semester has the most units?
+What must I finish before Large Language Models and Generative AI?
+How many SKUs does Mighty Mart carry, and how many are shared with 7-Eleven?
+What is Mighty Mart's total stock value?
+Which 7-Eleven item is out of stock?
+How many 7-Eleven items are at or below reorder point?
+Compare the Coca-Cola Can 330ml price at 7-Eleven and Mighty Mart.
+Who manages the store in the 7-Eleven inventory workbook?
+What is the total stock value of the 7-Eleven store?
+Which 7-Eleven branch opened first?
+How many 7-Eleven branches are open 24/7?
+What is the tuition per unit at UAI?
+What is the real number of 7-Eleven stores in the Philippines today?
