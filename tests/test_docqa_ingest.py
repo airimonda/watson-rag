@@ -621,7 +621,32 @@ def test_tables_headers_formulas_and_document_tables():
         assert conn.execute("SELECT branches FROM t_dir_table_1 WHERE island = 'TOTAL'").fetchone() == (1048,)
 
 
+def test_records_and_diagram_pages():
+    """Repeated 'Key: value' profiles become a table; a page of boxes and lines is a diagram, a text page is not."""
+    import pymupdf
+    profile = ("## %03d · Shop %s\n\n**Address:** %d Main St.\n\n**Manager:** Person %d\n\n"
+               "**Profile:** Standard · Hours 24/7 · Staff %d\n\n**Opened:** 20%02d-01-0%d · Class A\n\n")
+    md = "# Directory\n\n" + "".join(profile % (i, chr(65 + i), i, i, 5 + i, 10 + i, 1 + i % 8) for i in range(6))
+    md += "## Help\n\nContact: someone\n\nOther: thing\n"       # a lone 2-key block is not a record
+    [(label, header, rows)] = ingest.record_tables(md)
+    assert header == ["record", "Address", "Manager", "Profile", "Profile Hours", "Profile Staff",
+                      "Opened", "Opened Class"], header
+    assert len(rows) == 6 and rows[0] == ["000 · Shop A", "0 Main St.", "Person 0", "Standard", "24/7", 5,
+                                          "2010-01-01", "A"], rows[0]
+
+    doc = pymupdf.open()
+    page = doc.new_page()
+    for i in range(70):                                         # an org chart: boxes and connectors
+        page.draw_rect(pymupdf.Rect(20 + (i % 10) * 55, 40 + (i // 10) * 100, 60 + (i % 10) * 55, 70 + (i // 10) * 100))
+        page.draw_line((40 + (i % 10) * 55, 70 + (i // 10) * 100), (300, 140 + (i // 10) * 100))
+        page.draw_line((300, 20), (40 + (i % 10) * 55, 40))
+    text_page = doc.new_page()
+    text_page.insert_text((50, 72), "A plain page of running text.")
+    assert ingest.pdf_is_diagram(doc[0]) and not ingest.pdf_is_diagram(doc[1])
+
+
 if __name__ == "__main__":
+    test_records_and_diagram_pages()
     test_tables_headers_formulas_and_document_tables()
     test_chunking()
     test_demo_no_vision()

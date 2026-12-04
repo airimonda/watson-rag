@@ -32,6 +32,8 @@ PDF_DPI = 110
 MATH_MIN_SHARE = 0.03      # a page is math-heavy when this share of its characters is math ...
 MATH_MIN_LINES = 2         # ... and at least this many lines are mostly math (displayed equations)
 MAX_MATH_PAGES = 30        # per file: the pages with the most math are read by the vision model
+MAX_DIAGRAM_PAGES = 30     # per file: diagram pages (org charts, flowcharts) read by the vision model
+DIAGRAM_MIN_SEGMENTS = 120  # drawn lines and curves on a page before it counts as a diagram (tables: < 60)
 MAX_TABLE_ROWS = 200_000   # rows loaded into a real SQL table per sheet
 MAX_TEXT_ROWS = 1000       # rows of a table that are also written out as searchable text
 MAX_ZIP_DEPTH = 5
@@ -686,13 +688,81 @@ def _number(v):
     return v
 
 
+_KEY_LINE = re.compile(r"^\s*[*_]{0,2}([A-Z][A-Za-z0-9 /&()'.-]{0,40}?)\s*:\s*[*_]{0,2}\s*(\S.*?)\s*$")
+_SUB_PART = re.compile(r"^([A-Z][A-Za-z-]*(?: [a-z][A-Za-z-]*){0,2}) (\S.*)$")
+RECORD_MIN_KEYS = 3     # "Key: value" lines that make a block a record
+RECORD_MIN_COUNT = 5    # records with the same keys before they become a table
+
+
+def record_tables(md):
+    """Repeated 'Key: value' blocks in a document (staff profiles, branch sheets, product specs) as
+    (label, header, rows).  Each record is a run of 3+ 'Key: value' lines under a title line; records
+    that share most keys become one table: title, one column per key, plus a column for each
+    'Label value' part after a ' · ' that most records have (e.g. 'Staff 9' -> store_profile staff)."""
+    runs, title, cur = [], "", None
+    for line in md.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        m = _KEY_LINE.match(s) if not s.startswith(("|", "#")) else None
+        if m and not m.group(1).lower().startswith(("http", "note")):
+            if cur is None:
+                cur = {"_title": title}
+                runs.append(cur)
+            cur.setdefault(m.group(1).strip(), m.group(2).strip().strip("*_ ").strip())
+        else:
+            cur = None
+            title = s.lstrip("#").strip().strip("*_ ")[:120]
+    runs = [r for r in runs if len(r) - 1 >= RECORD_MIN_KEYS]
+    groups = collections.defaultdict(list)
+    for r in runs:
+        groups[tuple(sorted(k for k in r if k != "_title"))].append(r)
+    out = []
+    for keys, recs in groups.items():
+        if len(recs) < RECORD_MIN_COUNT:
+            continue
+        keys = [k for k in recs[0] if k != "_title"]          # document order
+        subs = collections.OrderedDict()
+        for k in keys:
+            counts = collections.Counter()
+            for r in recs:
+                for part in r[k].split(" · ")[1:]:
+                    sm = _SUB_PART.match(part.strip())
+                    if sm:
+                        counts[sm.group(1)] += 1
+            subs[k] = [lab for lab, c in counts.items() if c >= 0.6 * len(recs)]
+        header = ["record"]
+        for k in keys:
+            header.append(k)
+            header += ["%s %s" % (k, lab) for lab in subs[k]]
+        rows = []
+        for r in recs:
+            row = [r["_title"]]
+            for k in keys:
+                parts = [p.strip() for p in r[k].split(" · ")]
+                row.append(r[k] if not subs[k] else parts[0])
+                found = {}
+                for part in parts[1:]:
+                    sm = _SUB_PART.match(part)
+                    if sm and sm.group(1) in subs[k]:
+                        found.setdefault(sm.group(1), sm.group(2))
+                row += [_number(found.get(lab)) for lab in subs[k]]
+            rows.append(row)
+        out.append(("records: " + ", ".join(keys[:3]), header, rows))
+    return out
+
+
 def load_markdown_tables(ctx, file_id, name, path, md):
-    """Tables inside documents (docx, html, md) also become SQL tables, so counts and sums over them work."""
+    """Tables inside documents (docx, html, md) also become SQL tables, so counts and sums over them work.
+    So do repeated 'Key: value' records (see record_tables)."""
     stem = os.path.splitext(os.path.basename(path))[0]
     for k, (label, header, rows) in enumerate(markdown_tables(md), 1):
         loc = "table %d%s" % (k, " (%s)" % label if label else "")
         load_table(ctx, file_id, name, stem, "table_%d" % k, header,
                    [[_number(v) for v in r] for r in rows], text=False, loc=loc)
+    for k, (label, header, rows) in enumerate(record_tables(md), 1):
+        load_table(ctx, file_id, name, stem, "records_%d" % k, header, rows, text=False,
+                   loc="%d %s" % (len(rows), label))
 
 
 def read_csv_rows(path):
@@ -822,7 +892,7 @@ def ingest_pdf(ctx, file_id, name, path):
     try:
         if doc.needs_pass:
             raise ValueError("PDF is password protected")
-        figure_pages, math_pages = [], []
+        figure_pages, math_pages, diagram_pages = [], [], []
         for page in doc:
             loc = "p.%d" % (page.number + 1)
             text = pdf_page_text(page)
@@ -838,14 +908,37 @@ def ingest_pdf(ctx, file_id, name, path):
             share = pdf_math_share(page, plain_text)
             if share:
                 math_pages.append((share, page.number))
+            elif len(diagram_pages) < MAX_DIAGRAM_PAGES and pdf_is_diagram(page):
+                diagram_pages.append(page.number)
         # the pages with the most math come first when there are more than the cap
         math_keep = {num for _, num in sorted(math_pages, reverse=True)[:MAX_MATH_PAGES]}
-        for num in sorted(math_keep | set(figure_pages)):
+        diagram_keep = set(diagram_pages) - math_keep
+        for num in sorted(math_keep | diagram_keep | set(figure_pages)):
             png = doc[num].get_pixmap(dpi=PDF_DPI).tobytes("png")
-            queue_image(ctx, file_id, "p.%d" % (num + 1), png, "math" if num in math_keep else "caption")
+            kind = "math" if num in math_keep else "diagram" if num in diagram_keep else "caption"
+            queue_image(ctx, file_id, "p.%d" % (num + 1), png, kind)
     finally:
         doc.close()
     return n
+
+
+def pdf_is_diagram(page):
+    """True for a page drawn mostly as boxes, lines and arrows (org chart, flowchart, network).
+
+    Its text comes out of the PDF as a list of scattered labels with no links between them, so the
+    page is rendered and described by the vision model.  Tables draw lines too: a page whose
+    detected tables cover half of it or more is not a diagram (its text reads fine)."""
+    import pymupdf
+
+    segments = sum(1 for d in page.get_drawings() for item in d["items"] if item[0] in ("l", "c"))
+    if segments < DIAGRAM_MIN_SEGMENTS:
+        return False
+    try:
+        tables = page.find_tables().tables
+    except Exception:
+        tables = []
+    area = page.rect.get_area() or 1.0
+    return sum(pymupdf.Rect(t.bbox).get_area() for t in tables) / area < 0.5
 
 
 def pdf_math_share(page, plain_text=None):
@@ -1031,7 +1124,7 @@ def phase_a(ctx, entries, out):
 
 def chunk_body(name, loc, kind, text):
     """Searchable text of a caption or math chunk: '<file> › <loc> (image)' or '(math)', then the model's text."""
-    tag = "math" if kind == "math" else "image"
+    tag = kind if kind in ("math", "diagram") else "image"
     return "%s › %s (%s)\n%s" % (name, loc, tag, text) if loc else "%s (%s)\n%s" % (name, tag, text)
 
 
@@ -1080,7 +1173,7 @@ def phase_b(ctx, model, concurrency, out):
         ctx.embed(1)  # captions are few and searchable as soon as they land
         ctx.emit("B", out, force=False)
 
-    items = [(r[0], os.path.join(base, r[3])) + ((r[5],) if r[5] == "math" else ()) for r in rows]
+    items = [(r[0], os.path.join(base, r[3])) + ((r[5],) if r[5] in ("math", "diagram") else ()) for r in rows]
     asyncio.run(vision.caption_many(items, on_done, model=model, concurrency=concurrency))
 
 
