@@ -76,3 +76,20 @@ order rescues; H8 gives each row but not the net total.
 
 Run with the microphone switched off (`POST /api/voice {"on": false}`): without a wake word, room
 speech such as "Stop." cancels a running answer.
+
+## Final held-out set
+
+`final_tasks.json`: 20 more hard tasks (F1-F20), written on 2026-12-04 by a separate agent from the
+raw ME4 files after the hard-task fixes, avoiding every earlier topic, with golds recomputed in
+Python. Fill tasks carry the cells to be written. Nothing was tuned on this set.
+
+Result (Pi, deepseek-v4.1-flash, microphone off): 17 right, 2 partly, 1 wrong; median first SAY
+6.9 s; $0.068. Filled workbooks recalculated in LibreOffice: F9 and F10 match the gold exactly.
+
+- F6 wrong: the budget walk down the reorder report put an item with zero sales (no days of
+  cover) second instead of last, giving 4 lines / 8,916.00 instead of 5 lines / 13,517.28.
+- F11 partly: values and early/late right, status and date written, but the invoice numbers are
+  missing from the file although SHOW says they were written. Cause: four fill_sheet calls in
+  one round ran in parallel, each building on the same earlier copy, so the last one won.
+- F16 partly: facts right (four 220 sqm branches tied), but opened with "Yes" where the gold
+  answer is "only partly".
