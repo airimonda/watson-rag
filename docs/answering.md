@@ -14,7 +14,9 @@ which the server forwards to the speaker and the screen.
    label + the last 4 turns of this session + the question.
 4. **Model rounds.** The reply streams in. If the model calls tools, Watson says "Let me check."
    once, runs all calls of that round in parallel, adds the results and calls the model again.
-   At most 4 rounds and 30 s; the final round has tools switched off and a note to answer now.
+   At most 4 rounds and 30 s; the final round has every tool switched off except fill_sheet, and a note
+   to answer now. If the model still writes a sheet there, one more round without tools gives the answer,
+   so a sheet the user asked for is written even when the lookups used up the rounds.
 5. **Wrap-up.** Citations are the bracketed labels in SHOW that match excerpts Watson actually
    saw, plus any URLs. The `done` event carries SAY, SHOW, citations, rounds, timings, cost and
    steps, and the server logs it to `data/pilot_log.jsonl`.
@@ -51,6 +53,15 @@ to say what to write, which can be combined:
 - `blanks`: form lines such as `Counted by: ________` (`{"Counted by": "Ana Cruz"}`), or a label
   cell with an empty cell to its right.
 - `cells`: single cells, `{"F4": 30}`.
+- `values_sql`: a SELECT returning (row key, value) pairs, to fill a whole column in one call;
+  `values` given by the user override it. Example for "everything matched except two items":
+  `values_sql = "SELECT product_name, system_qty FROM t_..._cycle_count"` plus
+  `values = {"Oreo Mango 10s Pack": 66, "Cobra Honey Can 330ml": 57}`.
+
+Row keys match ignoring case, spacing and punctuation, so the model can key rows by the product names
+the user said (`key_column: "Product Name"`) in its first round, with no lookup and no guessed codes. Keys
+that match no row are reported as `NOT WRITTEN` so the model can correct them. A second fill_sheet call in
+the same answer builds on the first copy.
 
 The copy is written by editing only the touched cells in the sheet XML inside the zip, so charts,
 styles and all other cells are kept. Formula cells are never overwritten. The workbook is flagged

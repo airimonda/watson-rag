@@ -56,3 +56,23 @@ done < eval/me4/fresh_questions.txt
 | p23 | Tagum City, population from the web (~300,000) |
 | pf | Gilbert Tayag; opened 2012-01-24 |
 | p25 | 14.93 PHP |
+
+## Hard task set
+
+`hard_tasks.json`: 20 hard tasks written on 2026-12-04 by a separate agent from the raw ME4 files
+only (no repo, no earlier sets): multi-sheet joins, what-ifs, fill-in requests, date-dependent
+questions, cross-document reasoning, traps (a name mismatch between documents, a false premise, a
+dashboard formula pointing at the wrong cell, a discontinued item on the reorder report) and hard
+PDF and org-chart reading. Each entry has `gold`, `must_mention` and `how_verified`. Dates assume
+2026-12-04.
+
+| Run | Result |
+|---|---|
+| first run | 16 right, 3 partly (H8 and H10 wrote no file; H9 missed "Discontinued"), 1 wrong (H17 dropped lines whose stock had expired and missed the open order); $0.069 |
+| after fixes | 20/20 on what was asked; every requested sheet written and checked after recalculation (H8 -119.68, H9 +143.17, H10 all 40 rows, -35.93 PHP); median first SAY 6.4 s; $0.061 |
+
+Small omissions in the second run: H5 gives the counts but does not name the SKU that the in-transit
+order rescues; H8 gives each row but not the net total.
+
+Run with the microphone switched off (`POST /api/voice {"on": false}`): without a wake word, room
+speech such as "Stop." cancels a running answer.

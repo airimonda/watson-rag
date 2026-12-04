@@ -65,11 +65,13 @@ class FakeLLM:
     def __init__(self, rounds, web_text="Davao is on Mindanao. https://example.org/davao", web_delay=0.0, pause=0.0):
         self.rounds = list(rounds)
         self.calls = []
+        self.tools_seen = []      # tool names offered in each call
         self.web_text, self.web_delay, self.pause = web_text, web_delay, pause
         self.closed = 0
 
     async def stream(self, messages, tools=None, tool_choice=None, max_tokens=1200):
         self.calls.append((json.loads(json.dumps(messages)), tool_choice))
+        self.tools_seen.append([t["function"]["name"] for t in tools or []])
         script = self.rounds.pop(0) if self.rounds else ["SAY: done.\nSHOW:\ndone"]
         text, calls = [], []
         try:
@@ -246,12 +248,30 @@ async def t_round_cap(tmp):
     fake = FakeLLM([[call("search_docs", queries=["x"])]] * 3 + [["SAY: Best I have.\nSHOW:\nx"]])
     events, done = await run(db, "q", fake)
     assert done["rounds"] == harness.MAX_ROUNDS == 4 and len(fake.calls) == 4
-    assert [c[1] for c in fake.calls] == ["auto", "auto", "auto", "none"], [c[1] for c in fake.calls]
+    # the last call may still write a sheet the user asked for: fill_sheet is the only tool left
+    assert [c[1] for c in fake.calls] == ["auto", "auto", "auto", "auto"], [c[1] for c in fake.calls]
+    assert fake.tools_seen[-1] == ["fill_sheet"] and "search_docs" in fake.tools_seen[0], fake.tools_seen
     assert done["say"] == "Best I have." and sum(1 for e in events if e.get("filler")) == 1
     # and a model that ignores that and still calls a tool: we give a plain fallback, not a hang
     fake = FakeLLM([[call("search_docs", queries=["x"])]] * 9)
     events, done = await run(db, "q", fake)
     assert done["rounds"] == 4 and done["say"] and done["error"] is None, done
+
+
+async def t_fill_sheet_in_last_round(tmp):
+    """A sheet asked for is still written when the rounds run out: one fill_sheet round, then an answer without tools."""
+    db = make_db(tmp)
+    fill_call = call("fill_sheet", file="x.xlsx", sheet="S", cells={"A1": 1})
+    fake = FakeLLM([[call("sql", query="SELECT 1")]] * 3 + [[fill_call], ["SAY: Filled.\nSHOW:\nlink"]])
+    events, done = await run(db, "fill in the sheet", fake)
+    assert done["rounds"] == 5 and len(fake.calls) == 5, (done["rounds"], len(fake.calls))
+    assert [c[1] for c in fake.calls][-2:] == ["auto", "none"] and fake.tools_seen[3] == ["fill_sheet"]
+    assert [st["tool"] for st in done["steps"]] == ["sql", "sql", "sql", "fill_sheet"], done["steps"]
+    assert done["say"] == "Filled."
+    # only one extra round: a model that asks for fill_sheet again gets no more tools
+    fake = FakeLLM([[call("sql", query="SELECT 1")]] * 3 + [[fill_call]] * 5)
+    events, done = await run(db, "fill in the sheet", fake)
+    assert done["rounds"] == 5 and done["say"], done
 
 
 async def t_tool_call_text_is_never_spoken(tmp):
@@ -310,7 +330,8 @@ async def t_wall_clock_cap(tmp):
     finally:
         harness.WALL_SECONDS = real
         harness.run_search = real_search
-    assert [c[1] for c in fake.calls] == ["auto", "none"], "past the time cap the model must answer now"
+    # past the time cap the model must answer now: only fill_sheet (a sheet the user asked for) stays callable
+    assert [c[1] for c in fake.calls] == ["auto", "auto"] and fake.tools_seen[1] == ["fill_sheet"], fake.tools_seen
     assert fake.calls[1][0][-1]["role"] == "system" and done["say"] == "With what I have."
 
 
@@ -569,7 +590,7 @@ def without_tmp(fn):
 TESTS = [test_scoring_rules, test_parser_labeled_and_split_everywhere, test_parser_emits_sentence_as_soon_as_it_ends,
          test_parser_without_labels_and_variants, test_screen_pointer_only_for_long_show]
 TESTS += [with_tmp(f) for f in (t_basic, t_say_streams_before_show_finishes, t_tools_parallel_and_filler_once,
-                                t_round_cap, t_tool_call_text_is_never_spoken, t_reasoning_effort, t_wall_clock_cap, t_tool_timeout_and_errors, t_result_truncated,
+                                t_round_cap, t_fill_sheet_in_last_round, t_tool_call_text_is_never_spoken, t_reasoning_effort, t_wall_clock_cap, t_tool_timeout_and_errors, t_result_truncated,
                                 t_cancel_mid_stream, t_cancel_during_tools, t_llm_error_gives_spoken_fallback,
                                 t_images, t_history_keeps_last_four)]
 TESTS += [without_tmp(f) for f in (t_llm_stream_parses_text_and_tool_calls,

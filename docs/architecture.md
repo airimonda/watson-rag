@@ -159,7 +159,8 @@ Key points (details in [answering.md](answering.md)):
 - **Tools.** `search_docs` (2-3 keyword queries), `sql` (one read-only SELECT over the loaded
   tables and the file list), `web` (a separate model call with OpenRouter's web plugin, only for
   outside facts), `fill_sheet` (writes a filled copy of a workbook and returns a download link).
-- **Limits.** At most 4 model calls and 30 s; the last call has tools switched off and must
+- **Limits.** At most 4 model calls and 30 s; the last call has tools switched off (except fill_sheet,
+  which gets one extra round so a requested sheet is still written) and must
   answer with what it has.
 - **Two-part reply.** `ReplyParser` splits the stream into SAY sentences and SHOW markdown. A
   short answer is spoken in full; a long one is spoken as a one-sentence gist plus "Details are on
@@ -201,6 +202,9 @@ Key points (details in [answering.md](answering.md)):
 - Counting things mentioned in running text (not in a table) relies on the top search results
   and can undercount.
 - Whisper tiny.en understands English only. Typed questions in other languages work.
+- Without a wake word, speech from people near the Pi counts: a "Stop." in the room cancels the
+  answer, and a full sentence becomes a question. Switch Listening off for typed demos and tests, or set
+  `WATSON_WAKE_WORD=on` in a noisy room.
 - A collection uploaded without the screen open is not selected automatically; the screen selects
   it, or `POST /api/dbs/select`.
 - Changes to a workbook happen in a downloadable copy. The loaded collection keeps the original

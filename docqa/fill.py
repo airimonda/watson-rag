@@ -71,9 +71,10 @@ def _same_header(cell, wanted):
 
 
 def _key(v):
+    """Row keys match ignoring case, spacing and punctuation: "Camel Pack 20s" = "camel pack 20s"."""
     if isinstance(v, float) and v.is_integer():
         v = int(v)
-    return str(v).strip().lower() if v is not None else ""
+    return _norm(v) if v is not None else ""
 
 
 def plan(rows, formulas, key_column=None, column=None, values=None, blanks=None, cells=None):
@@ -105,7 +106,8 @@ def plan(rows, formulas, key_column=None, column=None, values=None, blanks=None,
                 found.add(k)
         missing = [str(k) for k in values if _key(k) not in found]
         if missing:
-            notes.append("no row with %s = %s" % (key_column, ", ".join(missing[:10])))
+            notes.append("NOT WRITTEN, no row with %s = %s (use the exact %s from the sheet)" % (
+                key_column, ", ".join(missing[:10]), key_column))
     for label, value in (blanks or {}).items():
         done = False
         pat = re.compile(r"(%s\s*:?\s*)_{3,}" % re.escape(str(label).strip()), re.I)
@@ -316,16 +318,33 @@ def find_workbook(db, name):
     raise ValueError("the original of %s was not kept (collection loaded before fill-in support); reload the zip" % fname)
 
 
-def fill_sheet(db, args):
-    """The fill_sheet tool.  Returns the text given back to the model."""
+def sql_values(db, query):
+    """{key: value} from a SELECT whose first two columns are the row key and the value."""
+    res = store.sql(db, str(query), max_rows=MAX_CELLS)
+    if "error" in res:
+        raise ValueError("values_sql: %s" % res["error"])
+    if len(res["columns"]) < 2:
+        raise ValueError("values_sql must return two columns: the row key and the value")
+    return {r[0]: r[1] for r in res["rows"] if r[0] is not None}
+
+
+def fill_sheet(db, args, fills=None):
+    """The fill_sheet tool.  Returns the text given back to the model.
+
+    fills: {workbook name: path of the copy written earlier in the same answer}.  A second call in one
+    answer builds on the first copy instead of starting again from the original."""
     file, sheet = args.get("file"), args.get("sheet")
     if not file or not sheet:
         return "error: give file and sheet"
     try:
         fid, fname, src = find_workbook(db, file)
+        if fills is not None and fills.get(fname) and os.path.exists(fills[fname]):
+            src = fills[fname]
+        values = dict(sql_values(db, args["values_sql"])) if args.get("values_sql") else {}
+        values.update(args.get("values") or {})          # values the user gave win over the query's
         rows, formulas = read_sheet(src, sheet)
         writes, notes = plan(rows, formulas, args.get("key_column"), args.get("column"),
-                             args.get("values"), args.get("blanks"), args.get("cells"))
+                             values, args.get("blanks"), args.get("cells"))
         if not writes:
             return "nothing written. " + "; ".join(notes)
         collection_dir = os.path.dirname(os.path.abspath(_db_file(db)))
@@ -337,6 +356,8 @@ def fill_sheet(db, args):
             n += 1
         out_name = "%s_filled_%d.xlsx" % (stem, n)
         write_copy(src, os.path.join(out_dir, out_name), sheet, writes)
+        if fills is not None:
+            fills[fname] = os.path.join(out_dir, out_name)
     except (ValueError, KeyError, zipfile.BadZipFile, OSError) as e:
         return "error: %s" % e
     url = "/api/media/%s/exports/%s" % (os.path.basename(collection_dir), out_name)
