@@ -575,7 +575,54 @@ def test_api_key_never_leaks():
     print("ok key not leaked")
 
 
+def test_tables_headers_formulas_and_document_tables():
+    """Title rows above a sheet's header, blank-header columns, never-calculated formula columns,
+    and markdown tables inside documents."""
+    import openpyxl
+    cols = ["sku", "shelf", "back", "total", "cost", "value", "status"]
+    assert ingest.formula_sql("=B2+C2", 2, cols) == ("shelf+back", '"shelf"+"back"')
+    assert ingest.formula_sql("=ROUND(D5*E5,2)", 5, cols)[1] == 'ROUND("total"*"cost",2)'
+    assert ingest.formula_sql("=(B2-C2)/B2", 2, cols)[1] == '((1.0*"shelf")-(1.0*"back"))/(1.0*"shelf")'
+    assert ingest.formula_sql('=IF(D2=0,"Out","OK")', 2, cols) == ('IF(total=0,"Out","OK")', None)
+    assert ingest.formula_sql("=SUM(Inventory!D:D)", 2, cols)[1] is None
+    assert ingest.formula_sql("=B3+C2", 2, cols)[1] is None                 # another row: not computed
+    assert ingest.pick_header([["Inventory Workbook"], ["Report date: today"], ["sku", "qty", "cost"], ["a", 1, 2.0]]) == 2
+    assert ingest.pick_header([["sku", "qty"], ["a", 1]]) == 0
+
+    md = "Intro\n\n## Summary\n\n| | | |\n| --- | --- | --- |\n| Island | Branches | 24/7 |\n| Luzon | 48 | 35 |\n| TOTAL | 1,048 | 64 |\n"
+    [(label, header, rows)] = ingest.markdown_tables(md)
+    assert label == "Summary" and header == ["Island", "Branches", "24/7"] and rows[1] == ["TOTAL", "1,048", "64"]
+    assert ingest.markdown_tables("| a | b |\n| --- | --- |\n| 1 | 2 |\n") == []     # one data row: left as text
+
+    with tempfile.TemporaryDirectory() as d:
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Stock"
+        ws.append(["Shop Inventory Workbook"])
+        ws.append([None, "Simulated store: Corner Branch [CB-1]"])
+        ws.append(["SKU", "Shelf", "Back", "Total", "Cost", "Value", "Status"])
+        for i, (sku, a, b, c) in enumerate([("X1", 2, 3, 1.5), ("X2", 0, 0, 4.0), ("X3", 5, 1, 2.0)], start=4):
+            ws.append([sku, a, b, "=B%d+C%d" % (i, i), c, "=D%d*E%d" % (i, i), '=IF(D%d=0,"Out","OK")' % i])
+        wb.save(os.path.join(d, "shop.xlsx"))           # openpyxl saves no cached values, like a never-opened file
+        with open(os.path.join(d, "dir.md"), "w") as f:
+            f.write("# Directory\n\n" + md)
+        z = os.path.join(d, "docs.zip")
+        with zipfile.ZipFile(z, "w") as zf:
+            zf.write(os.path.join(d, "shop.xlsx"), "shop.xlsx")
+            zf.write(os.path.join(d, "dir.md"), "dir.md")
+        db = os.path.join(d, "out", "docs.sqlite")
+        quiet_run(z, db, vision=False)
+        conn = sqlite3.connect(db)
+        assert conn.execute('SELECT sum(total), sum(value), sum(total = 0) FROM t_shop_stock').fetchone() == (11, 19.5, 1)
+        card = conn.execute("SELECT text FROM chunks WHERE kind = 'schema' AND text LIKE '%t_shop_stock%'").fetchone()[0]
+        assert "computed at load as total = shelf+back" in card and 'status = IF(total=0,"Out","OK")' in card
+        assert conn.execute("SELECT count(*) FROM chunks WHERE text LIKE '%Corner Branch [CB-1]%'").fetchone()[0] >= 1
+        assert conn.execute("SELECT c_24_7 FROM t_dir_table_1 WHERE island = 'TOTAL'").fetchone() == (64,)
+        assert conn.execute("SELECT branches FROM t_dir_table_1 WHERE island = 'TOTAL'").fetchone() == (1048,)
+
+
 if __name__ == "__main__":
+    test_tables_headers_formulas_and_document_tables()
     test_chunking()
     test_demo_no_vision()
     test_synthetic_with_fake_captioner()

@@ -471,14 +471,24 @@ def column_values(cols, types, rows, max_list=40, top=12):
     return "\n".join(lines)
 
 
-def load_table(ctx, file_id, name, stem, sheet, header, rows):
-    """Create a real SQL table from header + rows and register it.  Returns number of chunks."""
-    width = len(header)
-    while width and header[width - 1] is None:  # trailing blank header cells
-        width -= 1
+def _last_filled(r):
+    for i in range(len(r) - 1, -1, -1):
+        if r[i] is not None and str(r[i]).strip() != "":
+            return i + 1
+    return 0
+
+
+def load_table(ctx, file_id, name, stem, sheet, header, rows, formulas=None, text=True, loc=None):
+    """Create a real SQL table from header + rows and register it.  Returns number of chunks.
+
+    Every column that holds data is kept, also when its header cell is blank (it becomes colN).
+    formulas: {column index: (formula, sheet row)} for columns that are empty in the file because
+    their formulas were never calculated (see apply_formulas).  text=False: the rows are already in
+    the searchable text (a table inside a document), so only the SQL table and its card are added."""
+    width = max([_last_filled(header)] + [_last_filled(r) for r in rows]) if rows else 0
     if not width or not rows:
         return 0
-    header = header[:width]
+    header = (list(header) + [None] * width)[:width]
     rows = [(list(r) + [None] * width)[:width] for r in rows]
     for r in rows:
         for i, v in enumerate(r):
@@ -506,6 +516,12 @@ def load_table(ctx, file_id, name, stem, sheet, header, rows):
         'INSERT INTO "%s" VALUES (%s)' % (table, ",".join("?" * width)),
         ([convert(v, t) for v, t in zip(r, types)] for r in rows),
     )
+    notes = []
+    if formulas:
+        notes, changed = apply_formulas(ctx.conn, table, cols, formulas)
+        if changed:     # the computed values belong in the card and the text too
+            rows = [list(r) for r in ctx.conn.execute('SELECT * FROM "%s" ORDER BY rowid' % table)]
+            types = [column_type(r[j] for r in rows) if j in changed else t for j, t in enumerate(types)]
     columns = [{"name": c, "type": t, "header": None if h is None else str(h)}
                for c, t, h in zip(cols, types, header)]
     ctx.conn.execute(
@@ -513,16 +529,170 @@ def load_table(ctx, file_id, name, stem, sheet, header, rows):
         (table, name, sheet or "", json.dumps(columns), len(rows)),
     )
 
-    loc = "sheet " + sheet if sheet else ""
-    card = "Table %s (from %s%s) has %d rows. Columns: %s.\n%s\nSample rows:\n%s" % (
-        table, name, ", sheet " + sheet if sheet else "", len(rows),
+    if loc is None:
+        loc = "sheet " + sheet if sheet else ""
+    card = "Table %s (from %s%s) has %d rows. Columns: %s.\n%s%s\nSample rows:\n%s" % (
+        table, name, ", " + loc if loc else "", len(rows),
         ", ".join("%s %s" % (c, t) for c, t in zip(cols, types)),
+        "".join(note + "\n" for note in notes),
         column_values(cols, types, rows),
         md_table(cols, rows[:3]))
     store.add_chunk(ctx.conn, file_id, loc, table, "schema", "%s › %s\n%s" % (name, loc or "table", card))
     ctx.p["chunks"] += 1
-    n = 1 + add_text(ctx, file_id, name, md_table(header, rows[:MAX_TEXT_ROWS]), loc)
+    n = 1
+    if text:
+        n += add_text(ctx, file_id, name, md_table(header, rows[:MAX_TEXT_ROWS]), loc)
     return n
+
+
+# ---------------------------------------------------------------- spreadsheet formulas
+
+_REF = re.compile(r"(?<![A-Za-z0-9_!$])\$?([A-Z]{1,3})\$?([0-9]+)(?![0-9(])")
+_SAFE_FUNCS = {"ROUND", "ABS"}
+
+
+def formula_sql(formula, row, cols):
+    """(description, SQL expression or None) for one cell formula, e.g. '=K2+L2' on row 2 ->
+    ('shelf_qty+stockroom_qty', '"shelf_qty"+"stockroom_qty"').
+
+    Only arithmetic on cells of the same row (plus ROUND / ABS) becomes SQL.  Anything else (other
+    rows, other sheets, ranges, IF, VLOOKUP, text) is only described, with the same-row cell
+    references renamed to column names so the model can work it out itself."""
+    from openpyxl.utils import column_index_from_string
+    f = formula.lstrip("=")
+    ok = "!" not in f and ":" not in f and '"' not in f
+    funcs = set(re.findall(r"([A-Za-z_][A-Za-z0-9_.]*)\s*\(", f))
+    if funcs - _SAFE_FUNCS:
+        ok = False
+
+    def col(m):
+        j = column_index_from_string(m.group(1)) - 1
+        return cols[j] if int(m.group(2)) == row and j < len(cols) else None
+
+    refs = list(_REF.finditer(f))
+    if any(col(m) is None for m in refs):
+        ok = False
+    described = _REF.sub(lambda m: col(m) or m.group(0), f)
+    if not ok:
+        return described, None
+    expr = _REF.sub(lambda m: ('(1.0*"%s")' if "/" in f else '"%s"') % col(m), f)
+    rest = re.sub(r'"[^"]*"|ROUND|ABS', "", expr)
+    if re.search(r"[A-Za-z_;'\[\]]", rest):
+        return described, None
+    return described, expr
+
+
+def apply_formulas(conn, table, cols, formulas):
+    """Fill empty formula columns that are plain same-row arithmetic; describe the others.
+    Returns (card notes, set of filled column indexes)."""
+    notes, todo = [], []
+    for j, (formula, row) in sorted(formulas.items()):
+        described, expr = formula_sql(formula, row, cols)
+        if expr:
+            todo.append((j, expr))
+            notes.append("Column %s was empty in the file (formula never calculated); computed at load as "
+                         "%s = %s." % (cols[j], cols[j], described))
+        else:
+            notes.append("Column %s is empty in the file; its sheet formula is %s = %s (not computed: work it "
+                         "out from the other columns)." % (cols[j], cols[j], described))
+    changed = set()
+    for _ in range(3):              # formulas may use other formula columns: a few passes settle them
+        for j, expr in todo:
+            try:
+                conn.execute('UPDATE "%s" SET "%s" = %s' % (table, cols[j], expr))
+                changed.add(j)
+            except Exception:
+                pass
+    return notes, changed
+
+
+def sheet_formulas(path, sheet, header_row, blank_cols):
+    """{column index: (formula, sheet row)} for columns that are empty in calamine's cached values.
+    header_row is 1-based.  openpyxl (slow) is only opened for sheets that have such columns."""
+    try:
+        import openpyxl
+        wb = openpyxl.load_workbook(path, read_only=True, data_only=False)
+        ws = wb[sheet]
+    except Exception:
+        return {}
+    out = {}
+    try:
+        for i, r in enumerate(ws.iter_rows(min_row=header_row + 1, max_row=header_row + 50, values_only=True)):
+            for j in blank_cols:
+                if j not in out and j < len(r) and isinstance(r[j], str) and r[j].startswith("="):
+                    out[j] = (r[j], header_row + 1 + i)
+            if len(out) == len(blank_cols):
+                break
+    finally:
+        wb.close()
+    return out
+
+
+def pick_header(rows, look=10):
+    """Index of the header row: the first of the top rows whose text labels fill most of the table's
+    width.  Title and note rows above it ("Inventory Workbook", "Report date: ...") are not headers."""
+    width = max(_last_filled(r) for r in rows[:200])
+    for i, r in enumerate(rows[:look]):
+        filled = [v for v in r[:width] if v is not None and str(v).strip() != ""]
+        texts = [v for v in filled if isinstance(v, str)]
+        if len(filled) >= 2 and len(filled) >= 0.6 * width and len(texts) >= 0.8 * len(filled):
+            return i
+    return 0
+
+
+# ---------------------------------------------------------------- tables inside documents
+
+_MD_RULE = re.compile(r"^\s*\|?\s*:?-{3,}")
+_MD_SPLIT = re.compile(r"(?<!\\)\|")
+
+
+def markdown_tables(md):
+    """(label, header, rows) for each markdown table with 2+ data rows; label = nearest text line above."""
+    out, lines, i = [], md.splitlines(), 0
+    while i < len(lines):
+        if lines[i].lstrip().startswith("|") and i + 1 < len(lines) and _MD_RULE.match(lines[i + 1]):
+            j = i + 2
+            while j < len(lines) and lines[j].lstrip().startswith("|"):
+                j += 1
+
+            def split(line):
+                return [c.strip().replace("\\|", "|") or None for c in _MD_SPLIT.split(line.strip().strip("|"))]
+
+            header, rows = split(lines[i]), [split(l) for l in lines[i + 2:j]]
+            while rows and not any(header):     # docx tables often come out with a blank header row
+                header = rows.pop(0)
+            label = ""
+            for k in range(i - 1, max(-1, i - 6), -1):
+                t = lines[k].strip().lstrip("#").strip()
+                if t and not t.startswith("|"):
+                    label = t[:60]
+                    break
+            if len(rows) >= 2:
+                out.append((label, header, rows))
+            i = j
+        else:
+            i += 1
+    return out
+
+
+def _number(v):
+    if not isinstance(v, str):
+        return v
+    t = v.replace(",", "")
+    if re.fullmatch(r"-?\d+", t):
+        return int(t)
+    if re.fullmatch(r"-?\d*\.\d+", t):
+        return float(t)
+    return v
+
+
+def load_markdown_tables(ctx, file_id, name, path, md):
+    """Tables inside documents (docx, html, md) also become SQL tables, so counts and sums over them work."""
+    stem = os.path.splitext(os.path.basename(path))[0]
+    for k, (label, header, rows) in enumerate(markdown_tables(md), 1):
+        loc = "table %d%s" % (k, " (%s)" % label if label else "")
+        load_table(ctx, file_id, name, stem, "table_%d" % k, header,
+                   [[_number(v) for v in r] for r in rows], text=False, loc=loc)
 
 
 def read_csv_rows(path):
@@ -565,17 +735,26 @@ def ingest_xlsx(ctx, file_id, name, path):
     wb = CalamineWorkbook.from_path(path)
     stem = os.path.splitext(os.path.basename(path))[0]
     for sheet in wb.sheet_names:
-        rows = []
-        for r in wb.get_sheet_by_name(sheet).to_python(skip_empty_area=False):
+        rows, numbers = [], []
+        for i, r in enumerate(wb.get_sheet_by_name(sheet).to_python(skip_empty_area=False)):
             # calamine returns "" for empty cells and floats for whole numbers
             r = [None if v == "" else (int(v) if isinstance(v, float) and v.is_integer() else v) for v in r]
             if any(v is not None and str(v).strip() != "" for v in r):
                 rows.append(r)
+                numbers.append(i + 1)           # 1-based sheet row, for formula lookups
             if len(rows) > MAX_TABLE_ROWS:
                 break
-        if rows:
-            header = [None if v is None else str(v).strip() or None for v in rows[0]]
-            n += load_table(ctx, file_id, name, stem, sheet, header, rows[1:])
+        if not rows:
+            continue
+        h = pick_header(rows)
+        if h:   # title and note lines above the header: searchable text, not table rows
+            above = "\n".join(" ".join(str(v) for v in r if v is not None and str(v).strip()) for r in rows[:h])
+            n += add_text(ctx, file_id, name, above, "sheet " + sheet)
+        header = [None if v is None else str(v).strip() or None for v in rows[h]]
+        data = rows[h + 1:]
+        blank = [j for j, v in enumerate(header) if v and data and all(j >= len(r) or r[j] is None for r in data)]
+        formulas = sheet_formulas(path, sheet, numbers[h], blank) if blank else {}
+        n += load_table(ctx, file_id, name, stem, sheet, header, data, formulas=formulas)
     return n
 
 
@@ -757,12 +936,17 @@ def parse_file(ctx, file_id, name, path):
         for loc, data in embedded_images(path, ext):
             queue_image(ctx, file_id, loc, data)
     elif ext in MARKITDOWN_EXT:
-        add_text(ctx, file_id, name, to_markdown(path, ctx.work))
+        md = to_markdown(path, ctx.work)
+        add_text(ctx, file_id, name, md)
+        load_markdown_tables(ctx, file_id, name, path, md)
         if ext in ("docx", "pptx"):
             for loc, data in embedded_images(path, ext):
                 queue_image(ctx, file_id, loc, data)
     elif ext in PLAIN_EXT:
-        add_text(ctx, file_id, name, read_text(path))
+        text = read_text(path)
+        add_text(ctx, file_id, name, text)
+        if ext == "md":
+            load_markdown_tables(ctx, file_id, name, path, text)
     elif ext == "json":
         add_text(ctx, file_id, name, json_to_text(read_text(path)))
     else:
