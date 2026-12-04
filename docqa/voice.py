@@ -12,6 +12,11 @@ transcript goes back to the server's event loop, which decides what it means (de
   - within FOLLOWUP_S after Watson finished speaking, a follow-up needs no wake word
   - anything else is ignored (the page shows "ignored: ...")
 
+The wake word is off by default (env WATSON_WAKE_WORD=off): then any clear sentence of MIN_ASK_WORDS or more
+words, heard while Watson is idle, is a question. A leading "Watson" is still stripped, stop words still work,
+and while Watson speaks a long clip still needs "Watson" or a stop word (his own voice comes back through the
+mic). WATSON_WAKE_WORD=on restores the wake word.
+
 Settings: env WATSON_WHISPER_MODEL (ggml file), WATSON_VAD_MODEL (silero_vad.onnx), WATSON_WHISPER_THREADS (4).
 `feed_wav` plays a WAV file through the same path in real time instead of the microphone (test mode).
 Everything heavy (sounddevice, onnxruntime, pywhispercpp) is imported lazily, so the pure logic here
@@ -51,11 +56,17 @@ ECHO_TAIL_S = 0.4                    # speech starting this soon after Watson we
 STALE_S = 8.0                        # a clip that ended longer ago than this is not transcribed
 BARGE_MAX_S = 2.5                    # while Watson speaks, longer clips are his own echo and are skipped
 MIN_ASR_S = 0.3
+MIN_ASK_WORDS = 3                    # wake word off: shorter transcripts ("Let's go.") are ignored
 MAX_PENDING = 4                      # utterances waiting for Whisper; older ones are dropped
 
 DEFAULT_WHISPER = "~/docqa-bench/models/ggml-tiny.en-q5_1.bin"
 DEFAULT_VAD = "~/docqa-dev/models/silero_vad.onnx"
 SESSION = "voice"
+
+
+def wake_required():
+    """WATSON_WAKE_WORD=on: questions must start with "Watson". Default off (any clear sentence is a question)."""
+    return (os.environ.get("WATSON_WAKE_WORD") or "off").strip().lower() in ("1", "on", "true", "yes")
 
 
 def whisper_path():
@@ -124,15 +135,18 @@ def is_stop(text):
     return t in _STOP
 
 
-def decide(text, active, in_window):
+def decide(text, active, in_window, wake=None):
     """What a transcript means.  Returns ("ask", question) | ("stop",) | ("wake",) | ("ignore", why).
 
-    active: Watson is answering or speaking right now.  in_window: a follow-up without wake word is allowed."""
+    active: Watson is answering or speaking right now.  in_window: a follow-up without wake word is allowed.
+    wake: whether questions need the wake word (default: wake_required())."""
+    if wake is None:
+        wake = wake_required()
     text = clean_transcript(text)
     if not re.search(r"[A-Za-z0-9]", text):
         return ("ignore", "nothing heard")
-    wake, rest = wake_split(text)
-    if wake:
+    has_wake, rest = wake_split(text)
+    if has_wake:
         if is_stop(rest):
             return ("stop",)
         if not re.search(r"[A-Za-z0-9]", rest):
@@ -144,6 +158,11 @@ def decide(text, active, in_window):
         norm = re.sub(r"[^a-z' ]", "", text.lower()).strip()
         if norm in _JUNK or len(_TOKEN.findall(text)) < 2:
             return ("ignore", "too short for a follow-up")
+        return ("ask", text)
+    if not wake:
+        norm = re.sub(r"[^a-z' ]", "", text.lower()).strip()
+        if norm in _JUNK or len(_TOKEN.findall(text)) < MIN_ASK_WORDS:
+            return ("ignore", "too short")
         return ("ask", text)
     return ("ignore", "no wake word")
 
@@ -660,7 +679,15 @@ class VoiceController:
         in_window = (pilot.last_done is not None and not pilot.active()
                      and utt["start_t"] >= pilot.last_done + ECHO_TAIL_S
                      and utt["start_t"] - pilot.last_done <= FOLLOWUP_S)
-        action = decide(text, pilot.active(), in_window)
+        # A clip heard while Watson spoke, or just after, is usually his own voice from the speaker: treat
+        # it as "Watson is busy" (only "Watson, ..." or a stop word gets through), wake word on or off.
+        echo = bool(utt.get("during_speech")) or (pilot.last_done is not None
+                                                  and utt["start_t"] < pilot.last_done + ECHO_TAIL_S)
+        action = decide(text, pilot.active() or echo, in_window)
+        if action[0] == "stop" and not pilot.active():
+            action = ("ignore", "nothing to stop")
+        if action[0] == "wake" and (echo or not wake_required()):
+            action = ("ignore", "wake word alone")
         log.info("heard %r -> %s (whisper %d ms, ctx %d)", text, action[0], utt["whisper_ms"], utt["audio_ctx"])
         self._log_heard(utt, action, in_window)
         quiet = not self.seg.in_speech and self._work.empty()

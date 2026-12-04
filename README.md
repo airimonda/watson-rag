@@ -77,14 +77,17 @@ process (`docqa/voice.py`): USB mic -> Silero VAD -> Whisper tiny.en (whisper.cp
 path. The page has a **Listening** switch and shows what state it is in (listening, hearing,
 transcribing, ignored) and what it heard; a question asked by voice shows up as a normal turn.
 
-- Say **"Watson, how heavy is the parcel?"**. Questions must start with the wake word (Whisper's
-  spellings "What's on," / "What'sen" are accepted too). Up to 8 s after Watson finishes speaking a
-  follow-up needs no wake word. Other speech is ignored (shown as "ignored: ...").
+- Just ask: **"How heavy is the parcel?"**. No wake word by default: any clear sentence of 3 or more
+  words heard while Watson is idle is a question (shorter ones and Whisper's noise tags such as
+  "[Inaudible]" are ignored, shown as "ignored: ..."). A leading "Watson" is stripped. Set
+  `WATSON_WAKE_WORD=on` to require the wake word again (Whisper's spellings "What's on," / "What'sen"
+  are accepted; up to 8 s after Watson finishes speaking a follow-up needs no wake word).
 - **Barge-in**: while Watson answers or speaks, "Watson, <new question>" replaces the answer, and
   "Watson, stop", or just stop / wait / cancel / never mind / that's enough, silences it.
 - Whisper gets a short prompt built from the selected collection (document titles and its frequent
   capitalised terms) so names come out right; each prompt character costs ~1.3 ms on a Pi 4B.
-- No echo cancellation: Watson's own voice is ignored because it does not start with the wake word.
+- No echo cancellation: speech heard while Watson speaks, or within 0.4 s after, is treated as his own
+  voice and ignored unless it starts with "Watson" or is a stop word.
   PipeWire's WebRTC echo cancel is an option if the speaker is loud next to the mic (module
   `libpipewire-module-echo-cancel` with `monitor.mode = true`); it costs ~10% of a core and cut
   the mic level ten-fold in our test, so it is off.
