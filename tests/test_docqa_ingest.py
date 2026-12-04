@@ -217,7 +217,8 @@ def test_synthetic_with_fake_captioner():
     st = {r[0]: r[1:] for r in conn.execute("SELECT name, status, reason FROM files")}
     assert st["notes.txt"][0] == "ingested" and st["people.csv"][0] == "ingested"
     assert st["data.bin"][0] == "skipped" and "unsupported" in st["data.bin"][1]
-    assert st["old.doc"][0] == "skipped" and st["old.doc"][1]
+    # without LibreOffice: skipped with the reason; with it, LibreOffice opens the bytes as plain text
+    assert (st["old.doc"][0] == "skipped" and st["old.doc"][1]) if not ingest.find_soffice() else st["old.doc"][0] == "ingested", st["old.doc"]
     assert st["broken.pdf"][0] == "error" and st["broken.pdf"][1]   # recorded, run continued
     assert st["inner.zip"][0] == "unpacked" and st["inner.zip/deep.txt"][0] == "ingested"
     assert ".hidden" not in st
@@ -610,12 +611,30 @@ def test_tables_headers_formulas_and_document_tables():
         with zipfile.ZipFile(z, "w") as zf:
             zf.write(os.path.join(d, "shop.xlsx"), "shop.xlsx")
             zf.write(os.path.join(d, "dir.md"), "dir.md")
+        assert ingest.uncalculated_formulas(os.path.join(d, "shop.xlsx")) == 9
         db = os.path.join(d, "out", "docs.sqlite")
-        quiet_run(z, db, vision=False)
+        real_soffice = ingest.find_soffice
+        ingest.find_soffice = lambda: None              # no LibreOffice: same-row arithmetic is done in SQL
+        try:
+            quiet_run(z, db, vision=False)
+        finally:
+            ingest.find_soffice = real_soffice
         conn = sqlite3.connect(db)
         assert conn.execute('SELECT sum(total), sum(value), sum(total = 0) FROM t_shop_stock').fetchone() == (11, 19.5, 1)
         card = conn.execute("SELECT text FROM chunks WHERE kind = 'schema' AND text LIKE '%t_shop_stock%'").fetchone()[0]
         assert "computed at load as total = shelf+back" in card and 'status = IF(total=0,"Out","OK")' in card
+        conn.close()
+        if real_soffice():                              # LibreOffice recalculates every formula, IF included
+            db2 = os.path.join(d, "out2", "docs.sqlite")
+            quiet_run(z, db2, vision=False)
+            c2 = sqlite3.connect(db2)
+            assert [r[0] for r in c2.execute("SELECT status FROM t_shop_stock ORDER BY rowid")] == ["OK", "Out", "OK"]
+            assert c2.execute('SELECT sum(total), sum(value) FROM t_shop_stock').fetchone() == (11, 19.5)
+            card2 = c2.execute("SELECT text FROM chunks WHERE kind = 'schema' AND text LIKE '%t_shop_stock%'").fetchone()[0]
+            assert "9 formula cells" in card2 and "computed at load time" in card2
+            c2.close()
+            print("ok libreoffice recalculation")
+        conn = sqlite3.connect(db)
         assert conn.execute("SELECT count(*) FROM chunks WHERE text LIKE '%Corner Branch [CB-1]%'").fetchone()[0] >= 1
         assert conn.execute("SELECT c_24_7 FROM t_dir_table_1 WHERE island = 'TOTAL'").fetchone() == (64,)
         assert conn.execute("SELECT branches FROM t_dir_table_1 WHERE island = 'TOTAL'").fetchone() == (1048,)

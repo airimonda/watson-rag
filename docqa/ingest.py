@@ -39,9 +39,11 @@ MAX_TEXT_ROWS = 1000       # rows of a table that are also written out as search
 MAX_ZIP_DEPTH = 5
 
 IMAGE_EXT = {"png", "jpg", "jpeg", "gif", "bmp", "tif", "tiff", "webp"}
-OLD_OFFICE = {"doc": "docx", "ppt": "pptx", "xls": "xlsx"}
+# converted with LibreOffice first: old binary Office and OpenDocument / RTF files
+OLD_OFFICE = {"doc": "docx", "ppt": "pptx", "xls": "xlsx", "odt": "docx", "rtf": "docx", "odp": "pptx", "ods": "xlsx"}
+SHEET_EXT = {"xlsx", "xlsm"}
 MARKITDOWN_EXT = {"docx", "pptx", "html", "htm"}
-PLAIN_EXT = {"md", "markdown", "txt"}
+PLAIN_EXT = {"md", "markdown", "txt", "xml", "yaml", "yml", "log", "ini", "cfg"}
 
 # fonts that TeX, Word and LibreOffice use for mathematics (Computer Modern math italic/symbols/extension,
 # Latin Modern Math, txfonts/newtx, AMS symbols, STIX, Cambria Math, Symbol, MathType, ...)
@@ -363,7 +365,7 @@ def prepare_image(im, data, fmt):
 
 def embedded_images(path, ext):
     """Yield (loc, bytes) for pictures inside a docx/pptx/xlsx container."""
-    prefix = {"docx": "word/media/", "pptx": "ppt/media/", "xlsx": "xl/media/"}[ext]
+    prefix = {"docx": "word/media/", "pptx": "ppt/media/", "xlsx": "xl/media/", "xlsm": "xl/media/"}[ext]
     with zipfile.ZipFile(path) as z:
         names = z.namelist()
         slide_of = {}
@@ -480,7 +482,7 @@ def _last_filled(r):
     return 0
 
 
-def load_table(ctx, file_id, name, stem, sheet, header, rows, formulas=None, text=True, loc=None):
+def load_table(ctx, file_id, name, stem, sheet, header, rows, formulas=None, text=True, loc=None, note=None):
     """Create a real SQL table from header + rows and register it.  Returns number of chunks.
 
     Every column that holds data is kept, also when its header cell is blank (it becomes colN).
@@ -518,7 +520,7 @@ def load_table(ctx, file_id, name, stem, sheet, header, rows, formulas=None, tex
         'INSERT INTO "%s" VALUES (%s)' % (table, ",".join("?" * width)),
         ([convert(v, t) for v, t in zip(r, types)] for r in rows),
     )
-    notes = []
+    notes = [note] if note else []
     if formulas:
         notes, changed = apply_formulas(ctx.conn, table, cols, formulas)
         if changed:     # the computed values belong in the card and the text too
@@ -802,7 +804,18 @@ def ingest_xlsx(ctx, file_id, name, path):
     from python_calamine import CalamineWorkbook
 
     n = 0
-    wb = CalamineWorkbook.from_path(path)
+    note = None
+    stale = uncalculated_formulas(path)
+    if stale:
+        # Formula cells saved without results (written by a script, never opened in Excel): every
+        # summary, lookup and status column would read as empty.  LibreOffice recalculates the whole
+        # workbook; TODAY() becomes the load date, so the tables say which day the values are for.
+        fresh = soffice_convert(ctx, path, "xlsx")
+        if fresh:
+            note = ("Note: %d formula cells in this workbook were never calculated in the file; their values "
+                    "were computed at load time on %s (TODAY() = that date)." % (stale, datetime.date.today().isoformat()))
+            ctx.p["recalculated"] = ctx.p.get("recalculated", 0) + 1
+    wb = CalamineWorkbook.from_path(fresh if stale and fresh else path)
     stem = os.path.splitext(os.path.basename(path))[0]
     for sheet in wb.sheet_names:
         rows, numbers = [], []
@@ -824,7 +837,26 @@ def ingest_xlsx(ctx, file_id, name, path):
         data = rows[h + 1:]
         blank = [j for j, v in enumerate(header) if v and data and all(j >= len(r) or r[j] is None for r in data)]
         formulas = sheet_formulas(path, sheet, numbers[h], blank) if blank else {}
-        n += load_table(ctx, file_id, name, stem, sheet, header, data, formulas=formulas)
+        n += load_table(ctx, file_id, name, stem, sheet, header, data, formulas=formulas, note=note)
+    return n
+
+
+_CELL = re.compile(rb"<c\b[^>]*?(?:/>|>(.*?)</c>)", re.S)
+
+
+def uncalculated_formulas(path):
+    """Number of formula cells stored without a computed value (0 when the file cannot be read)."""
+    n = 0
+    try:
+        with zipfile.ZipFile(path) as z:
+            for info in z.infolist():
+                if info.filename.startswith("xl/worksheets/") and info.filename.endswith(".xml"):
+                    for m in _CELL.finditer(z.read(info)):
+                        inner = m.group(1) or b""
+                        if b"<f" in inner and not re.search(rb"<v>[^<]", inner):
+                            n += 1
+    except (zipfile.BadZipFile, OSError, KeyError):
+        return 0
     return n
 
 
@@ -994,19 +1026,27 @@ def find_soffice():
     return None
 
 
-def convert_old(ctx, path, ext):
-    """Convert .doc/.ppt/.xls to the modern format with LibreOffice.  Returns the new path or None."""
+def soffice_convert(ctx, path, target):
+    """Convert (or, xlsx to xlsx, recalculate) one file with headless LibreOffice.  Returns the new
+    path or None.  A profile folder of our own means a LibreOffice already open, or a stale lock
+    from a crashed one, cannot block it."""
     soffice = find_soffice()
     if not soffice:
         return None
     outdir = tempfile.mkdtemp(dir=ctx.work)
+    profile = "file://" + os.path.join(os.path.abspath(ctx.work), "lo_profile")
     try:
-        subprocess.run([soffice, "--headless", "--convert-to", OLD_OFFICE[ext], "--outdir", outdir, path],
-                       capture_output=True, timeout=180, check=True)
+        subprocess.run([soffice, "-env:UserInstallation=" + profile, "--headless", "--convert-to", target,
+                        "--outdir", outdir, path], capture_output=True, timeout=180, check=True)
     except (subprocess.SubprocessError, OSError):
         return None
-    new = os.path.join(outdir, os.path.splitext(os.path.basename(path))[0] + "." + OLD_OFFICE[ext])
+    new = os.path.join(outdir, os.path.splitext(os.path.basename(path))[0] + "." + target)
     return new if os.path.exists(new) else None
+
+
+def convert_old(ctx, path, ext):
+    """Convert .doc/.ppt/.xls/.odt/.rtf/... to the modern format.  Returns the new path or None."""
+    return soffice_convert(ctx, path, OLD_OFFICE[ext])
 
 
 def parse_file(ctx, file_id, name, path):
@@ -1024,7 +1064,7 @@ def parse_file(ctx, file_id, name, path):
         ingest_pdf(ctx, file_id, name, path)
     elif ext == "csv":
         ingest_csv(ctx, file_id, name, path)
-    elif ext == "xlsx":
+    elif ext in SHEET_EXT:
         ingest_xlsx(ctx, file_id, name, path)
         for loc, data in embedded_images(path, ext):
             queue_image(ctx, file_id, loc, data)

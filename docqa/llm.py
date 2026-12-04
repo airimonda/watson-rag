@@ -112,7 +112,9 @@ class LLM:
 
     # ------------------------------------------------------------ streaming call
 
-    async def stream(self, messages, tools=None, tool_choice=None, max_tokens=1200):
+    # 4000: reasoning tokens count too, and a filled-in sheet of 40 rows needs ~1,500 of its own;
+    # at 1200 such answers were cut off mid-table.  Short answers stop early and cost nothing extra.
+    async def stream(self, messages, tools=None, tool_choice=None, max_tokens=4000):
         """Yield {"type":"text","delta":str} items, then one {"type":"done", ...}.
 
         done carries: text, tool_calls [{id, name, arguments}], cost (USD), model, first_token_s.
