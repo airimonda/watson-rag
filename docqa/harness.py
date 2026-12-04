@@ -65,7 +65,8 @@ TOOLS = [
         "description": (
             "Write values into a COPY of a loaded workbook (.xlsx) and get a download link. Use it when the user "
             "asks to fill in, complete or update a sheet or form. Fill a column row by row with key_column (a "
-            "header such as 'SKU'), column (a header such as 'Counted Qty') and values {key: value}; fill form "
+            "header such as 'Product Name' or 'SKU'), column (a header such as 'Counted Qty') and values {key: value} "
+            "(keys match ignoring case and punctuation, so product names as the user said them work); fill form "
             "lines such as 'Counted by: ____' with blanks {label: value}; or set cells {'F4': value}. Formula "
             "cells are never overwritten, and the copy recalculates its formulas when opened. Put the returned "
             "link in SHOW."),
@@ -75,10 +76,13 @@ TOOLS = [
             "key_column": {"type": "string"},
             "column": {"type": "string"},
             "values": {"type": "object"},
+            "values_sql": {"type": "string", "description": "a SELECT returning (row key, value) pairs, for many rows at once; values override it"},
             "blanks": {"type": "object"},
             "cells": {"type": "object"}},
             "required": ["file", "sheet"]}}},
 ]
+
+FILL_TOOL = next(t for t in TOOLS if t["function"]["name"] == "fill_sheet")
 
 SYSTEM = """You are Watson, a voice assistant that answers questions about the user's own documents. \
 Your answer is spoken aloud and also shown on a screen.
@@ -121,7 +125,17 @@ compute every value with the sql tool from the source tables, using the same for
 and the Field Guide or notes describe them), and put the filled table in SHOW. If a value only the user can supply is \
 missing (a counted quantity, a signature, a name), say which and leave it blank; never invent it. When the user \
 wants the sheet itself filled in, or gives values to enter (counts, names), also call fill_sheet with exactly the \
-values the user gave, and put its download link in SHOW.
+values the user gave, and put its download link in SHOW. Call fill_sheet in your FIRST tool round, together with any \
+sql you need, keyed by the names the user said (key_column = the sheet's product-name header, values {name as said: \
+value}); never guess codes. To fill many rows (a whole column), pass values_sql, a SELECT returning (row key, value) \
+pairs, plus values for the rows the user gave, in that one call. Its result lists any row it could not match: fix \
+those with a second fill_sheet call (it builds on the first copy) or tell the user. Never say a sheet was filled in \
+or a file was written unless fill_sheet returned a download link in this answer.
+- Before recommending what to order, buy or reorder, check for open orders of the same items (in transit, pending) \
+and for items that are discontinued or inactive. Expired or expiring stock on hand is a reason to restock fresh, not a \
+reason to skip the order.
+- When asked to check rows or flag anything odd, also read those rows' status columns (active / discontinued, status, \
+notes), not only the numbers.
 - Questions are often spoken and transcribed by speech recognition, so some are garbled or cut off. If you cannot tell what is being asked, do not search and do not suggest example questions: reply only with SAY: "Sorry, I didn't catch that." and SHOW: "Sorry, I didn't catch that."
 - Copy numbers exactly as written in the sources. Quote units. Do not round.
 - A sheet's own status, flag or summary columns are formulas and can be wrong. For counts by status (expired, overdue, out of stock, late), also check the raw column the status is based on (the dates or quantities) with sql; if the two disagree, give the count from the raw data and say that the sheet's own column shows a different number.
@@ -515,7 +529,7 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
                 elif name == "sql":
                     result = await asyncio.wait_for(asyncio.to_thread(run_sql, db, args), limit)
                 elif name == "fill_sheet":
-                    result = await asyncio.wait_for(asyncio.to_thread(fill.fill_sheet, db, args), limit)
+                    result = await asyncio.wait_for(asyncio.to_thread(fill.fill_sheet, db, args, state.setdefault("fills", {})), limit)
                 elif name == "web":
                     state["used_web"] = True
                     result, cost = await asyncio.wait_for(run_web(llm, args), limit)
@@ -543,13 +557,18 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
         while True:
             rounds += 1
             final = rounds >= round_limit or time.monotonic() - t0 > WALL_SECONDS
+            # last round: fill_sheet stays callable once, so a sheet the user asked for is still written
+            fill_last = bool(final and tools and not state.get("fill_round")
+                             and any(t["function"]["name"] == "fill_sheet" for t in tools))
             if final and rounds > 1:
-                messages.append({"role": "system", "content": "Answer now with what you have, in the SAY / SHOW format. Do not call tools."})
+                messages.append({"role": "system", "content": "Answer now with what you have, in the SAY / SHOW format. " + (
+                    "Call no tool except fill_sheet, and only if the user asked for the sheet to be filled in and "
+                    "it is not written yet." if fill_last else "Do not call tools.")})
             t_round = time.monotonic()
             done = None
             guard = LeakGuard()
-            async with llm_mod.aclosing(llm.stream(messages, tools=tools or None,
-                                                tool_choice=None if not tools else ("none" if final else "auto"))) as gen:
+            async with llm_mod.aclosing(llm.stream(messages, tools=([FILL_TOOL] if fill_last else tools) or None,
+                                                tool_choice=None if not tools else ("auto" if fill_last or not final else "none"))) as gen:
                 async for item in gen:
                     if item["type"] == "text":
                         if "first_token_ms" not in timings:
@@ -560,7 +579,7 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
             tail = guard.finish()
             if tail:
                 await push(parser.feed(tail))
-            await push(parser.finish() if not (done["tool_calls"] and not final) else [])
+            await push(parser.finish() if not (done["tool_calls"] and (not final or fill_last)) else [])
             state["cost"] += done.get("cost") or 0.0
             timings["rounds_ms"].append(round((time.monotonic() - t_round) * 1000))
             if done.get("first_token_s") is not None:  # model wait (send -> first token) of this round
@@ -577,8 +596,14 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
                                      "text. Call tools only through the tool interface, or answer in the SAY / "
                                      "SHOW format."})
                     continue
-            if not calls or final:
+            if not calls or (final and not fill_last):
                 break
+            if fill_last:                     # one fill_sheet round after the last; then a round without tools
+                state["fill_round"] = True
+                calls = [c for c in calls if c["name"] == "fill_sheet"]
+                if not calls:
+                    break
+                round_limit = rounds + 1
             # the model wants tools: say a short filler once, then run the whole round in parallel
             if not filler_sent:
                 filler_sent = True

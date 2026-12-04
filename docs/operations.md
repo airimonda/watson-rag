@@ -112,6 +112,7 @@ curl -sN -X POST -H 'Content-Type: application/json' \
 
 | Symptom | Check |
 |---|---|
+| An answer stops by itself, or an odd question appears | The microphone heard the room (no wake word): see `data/voice_log.jsonl`. Switch Listening off while testing by API or typing. |
 | Watson hears nothing | The Listening switch in the collection menu; `GET /api/voice`; the screen's "ignored: ..." line shows what Whisper heard and why it was dropped. |
 | "Sorry, I could not get an answer just now." | OpenRouter: internet, key, credit. `error` in the turn's log line has the message. |
 | An uploaded zip is not used | The screen selects a new collection; without the screen, `POST /api/dbs/select`. |

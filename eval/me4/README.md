@@ -56,3 +56,40 @@ done < eval/me4/fresh_questions.txt
 | p23 | Tagum City, population from the web (~300,000) |
 | pf | Gilbert Tayag; opened 2012-01-24 |
 | p25 | 14.93 PHP |
+
+## Hard task set
+
+`hard_tasks.json`: 20 hard tasks written on 2026-12-04 by a separate agent from the raw ME4 files
+only (no repo, no earlier sets): multi-sheet joins, what-ifs, fill-in requests, date-dependent
+questions, cross-document reasoning, traps (a name mismatch between documents, a false premise, a
+dashboard formula pointing at the wrong cell, a discontinued item on the reorder report) and hard
+PDF and org-chart reading. Each entry has `gold`, `must_mention` and `how_verified`. Dates assume
+2026-12-04.
+
+| Run | Result |
+|---|---|
+| first run | 16 right, 3 partly (H8 and H10 wrote no file; H9 missed "Discontinued"), 1 wrong (H17 dropped lines whose stock had expired and missed the open order); $0.069 |
+| after fixes | 20/20 on what was asked; every requested sheet written and checked after recalculation (H8 -119.68, H9 +143.17, H10 all 40 rows, -35.93 PHP); median first SAY 6.4 s; $0.061 |
+
+Small omissions in the second run: H5 gives the counts but does not name the SKU that the in-transit
+order rescues; H8 gives each row but not the net total.
+
+Run with the microphone switched off (`POST /api/voice {"on": false}`): without a wake word, room
+speech such as "Stop." cancels a running answer.
+
+## Final held-out set
+
+`final_tasks.json`: 20 more hard tasks (F1-F20), written on 2026-12-04 by a separate agent from the
+raw ME4 files after the hard-task fixes, avoiding every earlier topic, with golds recomputed in
+Python. Fill tasks carry the cells to be written. Nothing was tuned on this set.
+
+Result (Pi, deepseek-v4.1-flash, microphone off): 17 right, 2 partly, 1 wrong; median first SAY
+6.9 s; $0.068. Filled workbooks recalculated in LibreOffice: F9 and F10 match the gold exactly.
+
+- F6 wrong: the budget walk down the reorder report put an item with zero sales (no days of
+  cover) second instead of last, giving 4 lines / 8,916.00 instead of 5 lines / 13,517.28.
+- F11 partly: values and early/late right, status and date written, but the invoice numbers are
+  missing from the file although SHOW says they were written. Cause: four fill_sheet calls in
+  one round ran in parallel, each building on the same earlier copy, so the last one won.
+- F16 partly: facts right (four 220 sqm branches tied), but opened with "Yes" where the gold
+  answer is "only partly".

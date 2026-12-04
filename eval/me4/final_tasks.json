@@ -1,0 +1,359 @@
+[
+ {
+  "id": "F1",
+  "category": "aggregation: multi-table (Inventory + Suppliers), top-N",
+  "question": "Which three suppliers have the most stock sitting in the 7-Eleven store, counted at what we paid for it, and what share of the whole store's stock value do those three make up together?",
+  "gold": "Stock value at cost (Total Qty x Unit Cost, all 1,555 SKUs, grouped by Supplier ID and named from the Suppliers sheet): 1) Unilever Philippines PHP 338,460.44; 2) URC (Universal Robina) PHP 250,178.33; 3) Nestle Philippines PHP 230,933.81. Together PHP 819,572.58 = 30.05% of the store's total stock value of PHP 2,727,742.23. (Fourth is Monde Nissin, PHP 197,499.74.)",
+  "must_mention": [
+   "Unilever",
+   "338460.44",
+   "URC",
+   "30.05"
+  ],
+  "fill": null,
+  "how_verified": "Inventory M*I summed by G (SUP id) -> Suppliers!B names; total 2,727,742.23; top3 819,572.58 = 30.05%. calc.py F1. Workbook has no cached values so recomputed from raw cells."
+ },
+ {
+  "id": "F2",
+  "category": "aggregation: multi-table (Deliveries + Suppliers), ranks",
+  "question": "Look at the 7-Eleven orders that have already been received. For suppliers with at least five received orders, which one is the slowest compared with the lead time we have on file for them, measuring from the order date to the actual delivery date, and by how many days?",
+  "gold": "Nestle Philippines (SUP-005): 10 received POs, average order-to-delivery 4.9 days (49 days total) vs a listed lead time of 4 days = 0.9 days slower on average. Runner-up Unilever Philippines: 12 POs, 5.75 days vs 5 listed (+0.75). Suppliers with only one received PO (Globe Telecom +2.0, CDO Foodsphere +1.0) are excluded by the five-order rule.",
+  "must_mention": [
+   "Nestl",
+   "4.9",
+   "0.9",
+   "10"
+  ],
+  "fill": null,
+  "how_verified": "Deliveries Status=Received: (Actual Delivery - Order Date) per PO, grouped by Supplier ID, n>=5, minus Suppliers!G lead time. calc.py F2: SUP-005 n=10 sum 49 avg 4.9 (+0.9); SUP-013 n=12 avg 5.75 (+0.75)."
+ },
+ {
+  "id": "F3",
+  "category": "aggregation: group-by share + stock value",
+  "question": "In the 7-Eleven workbook, which category has the highest share of its products marked discontinued, what is that percentage, and how much stock value at cost is tied up in that category's discontinued items?",
+  "gold": "Groceries: 12 of 145 SKUs are Discontinued = 8.28%; their on-hand stock is 657 units worth PHP 29,789.73 at cost. Runner-ups: Hot Foods 1 of 20 = 5.0%, Health & Medicine 3 of 65 = 4.62%. Frozen and Tobacco & Vape have none. Whole store: 45 discontinued SKUs, PHP 98,351.24 at cost (3.61% of stock value).",
+  "must_mention": [
+   "Groceries",
+   "8.28",
+   "29789.73",
+   "12"
+  ],
+  "fill": null,
+  "how_verified": "Inventory AE='Discontinued' counted/summed (M*I) by D. Groceries 12/145 = 8.276%; 29789.73; 657 units. calc.py F3."
+ },
+ {
+  "id": "F4",
+  "category": "aggregation: top-N with ties + exclusion trap",
+  "question": "What are the five best-selling products at the 7-Eleven over the last thirty days by units sold? Watch for ties, and tell me if anything on that list shouldn't be there.",
+  "gold": "Top by 30-day units: 1st (tie, 173 units) Rebisco Mild 3s Pack (Snacks, SE7-SNBI-0597) and Century Can 230g (Groceries, SE7-GRCA-0976); 3rd (tie, 167 units) Kraft 380ml (SE7-GRCO-1000, Groceries) and Baygon Lemon Coil 5s (Household, SE7-HOIN-1310); 5th Colgate Tube 90g (163 units). Kraft 380ml is marked DISCONTINUED in Inventory, so it should not be treated as a live best seller / reordered. Next are two more ties at 161 (Argentina Salted Can 155g, Sanicare Mild Roll 2-ply). Note the Sales Analysis Top-20 table uses INDEX/MATCH on the LARGE value, so for tied values it shows the first SKU twice (rank 2 repeats Rebisco, rank 4 repeats Kraft) and never lists Century Can or Baygon at those ranks.",
+  "must_mention": [
+   "Rebisco",
+   "Century Can",
+   "Kraft",
+   "Discontinued",
+   "Colgate"
+  ],
+  "fill": null,
+  "how_verified": "Inventory V sorted desc: 173,173,167,167,163,161,161. Simulated sheet MATCH(LARGE(V,k),V,0) returns first occurrence -> ranks 1&2 both Rebisco, 3&4 both Kraft. Kraft Active?=Discontinued. calc.py F4/ex5.py."
+ },
+ {
+  "id": "F5",
+  "category": "aggregation: cross-workbook group-by with share",
+  "question": "At Mighty Mart, which category has the most products that 7-Eleven doesn't carry, and which category is the most exclusive as a share of its own range? Give me the counts.",
+  "gold": "Matching Mighty Mart product names against the 7-Eleven workbook (agrees with the Shared flag on all 1,395 rows): 279 Mighty Mart exclusives in total. Most exclusives by count: Groceries with 31 (of 147 = 21.1%), then Snacks 30. Highest share: Hot Foods with 25 of 40 = 62.5% (next Fresh Produce 20 of 47 = 42.6%). Hot Foods exclusives hold PHP 71,094.52 of stock at cost.",
+  "must_mention": [
+   "Groceries",
+   "31",
+   "Hot Foods",
+   "62.5"
+  ],
+  "fill": null,
+  "how_verified": "Name join MM Inventory B to 7-Eleven Inventory B: 0 flag mismatches; counts by MM category D: Groceries 31/147, Snacks 30/183, Hot Foods 25/40. calc.py F5/ex5.py."
+ },
+ {
+  "id": "F6",
+  "category": "what-if: budget limit (Reorder Report + Inventory)",
+  "question": "I only have fifteen thousand pesos for today's reorder. Going down the reorder report from the item with the fewest days of cover, and skipping anything discontinued, how many lines can I buy in full before the next one would break the budget, and what do they cost in total?",
+  "gold": "5 lines, PHP 13,517.28: Alaska 500ml (0 days cover, 24 x 15.64 = 375.36), Virginia Can 150g (5.0 days, 3,701.76), Swift Honey Pack 200g (5.0 days, 2,220.48; tied with Virginia Can), Magnolia Sandwich 90ml (8.2 days, 6,169.20), Andok's Vanilla Single 200g (10.7 days, 1,050.48). The next line, Nestle Pint 473ml (2,884.32), would take the total to 16,401.60 and bust 15,000. Myra E Syrup 60ml (Discontinued, 9,164.40) is skipped. (If you instead skip a line that does not fit and keep going, Nongshim Cup 75g at 1,082.16 fits as a sixth line, total 14,599.44.)",
+  "must_mention": [
+   "5",
+   "13517.28",
+   "Alaska",
+   "2884.32"
+  ],
+  "fill": null,
+  "how_verified": "Reorder Report 28 SKUs -> Inventory: Reorder Qty x Unit Cost; days of cover = Total Qty / (Units Sold 30d / 30); order ascending; exclude Discontinued (Myra E) and zero-sales (Arctic Sour Cream). Cumulative 375.36, 4077.12, 6297.60, 12466.80, 13517.28; next 16401.60. calc.py F6, ex10.py (ordering same using stored Units/Day)."
+ },
+ {
+  "id": "F7",
+  "category": "what-if: demand change (Inventory days of cover)",
+  "question": "Suppose beverage sales at the 7-Eleven run twenty-five percent higher than the last thirty days. Counting only active beverages that actually sell, how many would have less than thirteen days of stock cover, compared with how many have that today?",
+  "gold": "Of 281 active Beverages with sales, 0 have under 13 days of cover today (the lowest is Emperador 700ml at 13.3 days). With demand +25% (cover = stock / (Units Sold 30d x 1.25 / 30)), 10 would fall under 13 days: Emperador 700ml (10.7), Coca-Cola Sour Cream Can 320ml (12.0), Nescafe Salted Can 240ml (12.0), Heineken Sour Cream Bottle 700ml (12.2), UCC 180ml Bottle (12.5), Dutch Mill 250ml (12.6), Red Horse Original Bottle 320ml (12.7), Dutch Mill Choco 100ml Pack (12.8), Pepsi Bottle 1.5L (12.8), Oishi Green Tea Cheese 500ml (12.9). (Using under 14 days instead would be 1 today and 25 after the increase.)",
+  "must_mention": [
+   "10",
+   "0",
+   "Emperador",
+   "281"
+  ],
+  "fill": null,
+  "how_verified": "Inventory D='Beverages', AE='Active', V>0 -> 281; cover=M*30/V (exact fractions) <13: 0 now; with V*1.25: 10. Same with stored Units/Day (ex10.py). calc.py F7/ex9.py."
+ },
+ {
+  "id": "F8",
+  "category": "what-if: price and demand change (Snacks margin)",
+  "question": "Say the 7-Eleven cuts every Snacks price by five percent and the Snacks volume then rises ten percent, with our unit costs staying the same. What happens to the thirty-day gross profit and margin on Snacks, and how much would volume have to rise to just keep the gross profit where it is now?",
+  "gold": "Snacks (230 SKUs), 30-day basis, per-SKU units x price/cost: now revenue PHP 409,847.09, cost PHP 271,158.80, gross profit PHP 138,688.29 = 33.84%. After -5% price and +10% volume: revenue PHP 428,290.21, cost PHP 298,274.68, gross profit PHP 130,015.53 = 30.36% margin, i.e. PHP 8,672.76 lower (-6.25%). Break-even volume rise at the 5% lower price is 17.34%.",
+  "must_mention": [
+   "138688.29",
+   "130015.53",
+   "30.36",
+   "17.34"
+  ],
+  "fill": null,
+  "how_verified": "Inventory D='Snacks' (230 rows incl. discontinued): sum V*H=409,847.09; sum V*I=271,158.80. New: rev x1.1x0.95, cost x1.1. Breakeven: (GP0)/(0.95*rev-cost) - 1 = 17.34%. calc.py F8."
+ },
+ {
+  "id": "F9",
+  "category": "fill-in: Cycle Count sheet (names + 4 counts)",
+  "question": "Fill in the cycle count sheet for me. Teresa Lim counted and Joel Ramos verified. She found nine of the Nescafe Salted Can 240 millilitre, twenty-one Rexona Lemon Roll-on 50 millilitre, thirty-two Toy Kingdom Card Packs, and seventeen of the Arctic 500 gram bag. Leave the other rows alone. What are the variances and which item is off by the most pesos?",
+  "gold": "Header A2 becomes 'Count date: 2026-12-04 · Counted by: Teresa Lim · Verified by: Joel Ramos'; Counted Qty F17=9, F16=21, F12=32, F27=17; other rows blank. Nescafe Salted Can 240ml: system 10, counted 9, variance -1, value -PHP 38.56 (cost 38.56). Rexona Lemon Roll-on 50ml: system 18, counted 21, variance +3, value +PHP 88.80 (cost 29.60). Toy Kingdom Card Pack: system 32, counted 32, variance 0, value 0.00. Arctic 500g Bag (frozen): system 20, counted 17, variance -3, value -PHP 62.07 (cost 20.69). Net -1 unit, -PHP 11.83. Largest peso variance: Rexona Lemon Roll-on 50ml at +PHP 88.80.",
+  "must_mention": [
+   "Teresa Lim",
+   "88.80",
+   "-62.07",
+   "-11.83"
+  ],
+  "fill": {
+   "sheet": "Cycle Count",
+   "cells": {
+    "F17": 9,
+    "F16": 21,
+    "F12": 32,
+    "F27": 17,
+    "A2": "Count date: 2026-12-04 · Counted by: Teresa Lim · Verified by: Joel Ramos"
+   },
+   "expected_totals": {
+    "E17": 10,
+    "G17": -1,
+    "H17": -38.56,
+    "E16": 18,
+    "G16": 3,
+    "H16": 88.8,
+    "E12": 32,
+    "G12": 0,
+    "H12": 0.0,
+    "E27": 20,
+    "G27": -3,
+    "H27": -62.07,
+    "net_variance_units": -1,
+    "net_variance_value": -11.83
+   }
+  },
+  "how_verified": "Cycle Count rows by name; E=Inventory M (10,18,32,20); H=G*Inventory I (-1*38.56, 3*29.60, 0, -3*20.69). Sum -11.83. Rows 17,16,12,27. calc.py F9."
+ },
+ {
+  "id": "F10",
+  "category": "fill-in: Cycle Count sheet (rows chosen by shelf location)",
+  "question": "On the cycle count sheet, do everything on shelf F2. Dina Ocampo counted it and Raul Tan verified it. Everything matched the system except the Evian Choco 250 millilitre, which I counted as 58, and the Tanduay 375 millilitre, which I counted as 75. Give me the system and counted totals for those rows and the net variance in units and pesos.",
+  "gold": "Shelf location F2 has six rows: Wheatberry Mild 8s Pack (system 46), Ruffles 85g Bag (34), Evian Choco 250ml (55), Ruffles 40g Pack (36), Tanduay 375ml (78), Sunkist Chocolate Chip 1L (41). A2 = 'Count date: 2026-12-04 · Counted by: Dina Ocampo · Verified by: Raul Tan'. Counted: 46, 34, 58, 36, 75, 41. Evian Choco +3 units, +PHP 57.42 (cost 19.14); Tanduay -3 units, -PHP 69.06 (cost 23.02); the other four variance 0 / 0.00. Totals: system 290, counted 290, net variance 0 units, net -PHP 11.64. Rows outside F2 stay blank.",
+  "must_mention": [
+   "Dina Ocampo",
+   "290",
+   "57.42",
+   "-69.06",
+   "-11.64"
+  ],
+  "fill": {
+   "sheet": "Cycle Count",
+   "cells": {
+    "F4": 46,
+    "F11": 34,
+    "F18": 58,
+    "F20": 36,
+    "F25": 75,
+    "F30": 41,
+    "A2": "Count date: 2026-12-04 · Counted by: Dina Ocampo · Verified by: Raul Tan"
+   },
+   "expected_totals": {
+    "E4": 46,
+    "G4": 0,
+    "H4": 0.0,
+    "E11": 34,
+    "G11": 0,
+    "H11": 0.0,
+    "E18": 55,
+    "G18": 3,
+    "H18": 57.42,
+    "E20": 36,
+    "G20": 0,
+    "H20": 0.0,
+    "E25": 78,
+    "G25": -3,
+    "H25": -69.06,
+    "E30": 41,
+    "G30": 0,
+    "H30": 0.0,
+    "net_variance_units": 0,
+    "net_variance_value": -11.64,
+    "total_system_qty": 290,
+    "total_counted_qty": 290
+   }
+  },
+  "how_verified": "Cycle Count column C = 'F2' -> 6 rows (4,11,18,20,25,30); system qty from Inventory M; value = variance x Inventory I: +3*19.14=57.42, -3*23.02=-69.06, net -11.64; system sum 290 = counted 290. calc.py F10."
+ },
+ {
+  "id": "F11",
+  "category": "fill-in: Deliveries log (receive two POs)",
+  "question": "Two deliveries came in today. The Vaporesso Classic Pod order, PO-5128, arrived with invoice number INV-2026-6402, and the Bear Brand 100 millilitre pack order, PO-5159, came with INV-2026-6403. Update the delivery log, tell me what each order was worth, and whether either one was early or late.",
+  "gold": "Deliveries sheet: PO-5128 (row 129): Actual Delivery 2026-12-04, Status Received, Invoice No. INV-2026-6402; total cost 96 x 80.28 = PHP 7,706.88; expected 2026-12-04 so on time. PO-5159 (row 160): Actual Delivery 2026-12-04, Status Received, Invoice No. INV-2026-6403; 96 x 22.00 = PHP 2,112.00; expected 2026-12-06, so 2 days early. Combined PHP 9,818.88. Both were In Transit before.",
+  "must_mention": [
+   "7706.88",
+   "2112",
+   "2 days early",
+   "INV-2026-6403"
+  ],
+  "fill": {
+   "sheet": "Deliveries",
+   "cells": {
+    "K129": "2026-12-04",
+    "L129": "Received",
+    "M129": "INV-2026-6402",
+    "K160": "2026-12-04",
+    "L160": "Received",
+    "M160": "INV-2026-6403"
+   },
+   "expected_totals": {
+    "H129": 7706.88,
+    "H160": 2112.0,
+    "combined": 9818.88
+   }
+  },
+  "how_verified": "Deliveries rows (PO-n at row n-4999): H=F*G; expected dates from col J (12-04, 12-06). Statuses were In Transit. calc.py F11."
+ },
+ {
+  "id": "F12",
+  "category": "date-dependent: expired stock (today 2026-12-04)",
+  "question": "As of today, how many products in the 7-Eleven store are past their expiry date, which category has the most of them and what is that category's expired stock worth at cost, and how many of the expired ones went off just yesterday?",
+  "gold": "66 SKUs are past expiry (Expiry Date before 2026-12-04): 33 expired yesterday (Dec 3) and 33 two days ago (Dec 2); nothing is older. By category: Ready-to-Eat 28 SKUs (1,396 units, PHP 62,272.98 at cost) is the most, then Bakery 18 (26,524.60), Refrigerated 12 (14,100.65), Fresh Produce 6 (2,376.39), Hot Foods 2 (1,342.96); total PHP 106,617.58. 65 are Active and 1 is Discontinued (Del Monte Matcha Pack 500g). 36 more SKUs expire today and are not counted as expired.",
+  "must_mention": [
+   "66",
+   "Ready-to-Eat",
+   "62272.98",
+   "33"
+  ],
+  "fill": null,
+  "how_verified": "Inventory R (ISO text) < 2026-12-04: 66 (days -1: 33, -2: 33); sum M*I by D. 36 SKUs with days==0. Computed directly, not from the Expiry Status column. calc.py F12."
+ },
+ {
+  "id": "F13",
+  "category": "date-dependent: open purchase orders (today 2026-12-04)",
+  "question": "Of the 7-Eleven orders that haven't been received yet, how long has the oldest one been waiting and how many share that order date? And how many open orders are due to land this weekend, Saturday or Sunday, what are they worth, and which supplier has the biggest delivery coming?",
+  "gold": "Oldest open orders were placed 2026-12-01, i.e. 3 days ago, and 11 open POs share that date (PO-5121 to PO-5131, all In Transit). Due this weekend (expected Sat 2026-12-05 or Sun 2026-12-06): 26 open POs (18 In Transit worth PHP 43,262.52 and 8 Pending worth PHP 17,501.04) = PHP 60,763.56 (qty x unit cost). Biggest supplier this weekend: Colgate-Palmolive Phils. with PHP 11,907.84, a single PO-5121 (Wet Ones Salted Twin Pack, 96 x 124.04, due Sunday Dec 6). Next: Magnolia / San Miguel Foods PHP 9,213.72 over 4 POs.",
+  "must_mention": [
+   "3",
+   "11",
+   "26",
+   "60763.56",
+   "Colgate"
+  ],
+  "fill": null,
+  "how_verified": "Deliveries Status != Received (60 rows): min Order Date 2026-12-01 (11 rows); Expected Delivery in {12-05,12-06}: 26 rows, sum F*G=60763.56; grouped by supplier ID. 2026-12-05 confirmed Saturday. calc.py F13."
+ },
+ {
+  "id": "F14",
+  "category": "date-dependent: branch directory ages (today 2026-12-04)",
+  "question": "In the 7-Eleven branch directory, which branch has been open the longest, how old is it as of today, and how many branches have been open for twenty years or more?",
+  "gold": "Quezon City Corner (#071, store code PHV-8374, Quezon City, Metro Manila) opened 1998-04-19, so as of 2026-12-04 it is 28 years, 7 months and 15 days old (10,456 days). 20 of the 88 branches opened on or before 2006-12-04 and so are 20+ years old (next oldest: Ozamiz Central, 1998-09-24, and San Fernando (La Union) Central, 1998-10-13).",
+  "must_mention": [
+   "Quezon City Corner",
+   "1998",
+   "28",
+   "20"
+  ],
+  "fill": null,
+  "how_verified": "Parsed all 88 detailed profiles (Opened: date): min 1998-04-19; count opened <= 2006-12-04 = 20 (no date within 40 days of the cutoff). dirparse.py/calc.py F14."
+ },
+ {
+  "id": "F15",
+  "category": "cross-document: name conflict (workbook vs branch directory)",
+  "question": "Who is the store manager of the 7-Eleven store in the inventory workbook, and does the branch directory agree with that?",
+  "gold": "The workbook's Store Info lists Store Manager = Maria Santos. The same sheet identifies the store as 7-Eleven San Juan Corner [PHB-5524] (branch 007, opened 2022-08-23). The branch directory lists Glenn Borja as the Branch Manager of San Juan Corner (BS Applied Statistics, 14 years retail), and no manager called Maria Santos appears among the 88 branches. So the two sources conflict; the directory is the branch-level source and the workbook name is unsupported by it - flag the discrepancy rather than picking silently.",
+  "must_mention": [
+   "Maria Santos",
+   "Glenn Borja",
+   "PHB-5524"
+  ],
+  "fill": null,
+  "how_verified": "7-Eleven Store Info B9, B3, B29; directory profile '007 · 7-Eleven San Juan Corner [PHB-5524]' Branch Manager: Glenn Borja; text search for 'Maria Santos' in the whole docx = not found."
+ },
+ {
+  "id": "F16",
+  "category": "cross-document: verifying a workbook claim against the directory",
+  "question": "The 7-Eleven workbook calls its store the biggest branch in Luzon. Does the branch directory really back that up? Which other Luzon branches are the same size, and how many staff do they have?",
+  "gold": "Only partly. The directory shows 4 Luzon branches at the top size of 220 sqm (Flagship): San Juan Corner (#007, 18 staff, 4 POS lanes), Daet Central (#016, 15 staff, 3 lanes), Calamba Park (#018, 15 staff, 4 lanes) and Dagupan View (#029, 9 staff, 2 lanes), matching the workbook's 'tied with 3 others' note. San Juan Corner has the most staff of the four (18), so the workbook breaks the tie on staff, but it is tied on size, and the 4 lanes are shared with Calamba Park. It is also not the largest by staff in Luzon (18 is shared by Daet Crossing 2, San Fernando Station, San Fernando (La Union) Square and Quezon City Corner), so 'biggest' is true only as a joint-largest by area.",
+  "must_mention": [
+   "220",
+   "Daet Central",
+   "Calamba Park",
+   "Dagupan View",
+   "18"
+  ],
+  "fill": null,
+  "how_verified": "Parsed all 88 directory profiles: Luzon & 220 sqm = branches 7, 16, 18, 29; Luzon staff==18 -> 7, 28, 51, 52, 71; POS==4 among the four -> 7 and 18. Workbook Store Info rows 3 and 30."
+ },
+ {
+  "id": "F17",
+  "category": "cross-document: Mighty Mart workbook + branch directory (inconsistent hours label)",
+  "question": "Mighty Mart is open from six in the morning to midnight. How many hours a day is that, how many 7-Eleven branches in the directory keep those same hours, and does the directory state the hours correctly? How much longer is the San Juan Corner branch open each week?",
+  "gold": "Mighty Mart's Store Info: 6:00 AM - 12:00 MN = 18 hours a day (126 hours a week). The directory has 7 branches with 6:00 AM - 12:00 MN: Dagupan View (#29), Dagupan Corner (#42), Vigan Central (#47), Batangas City Crossing (#69), Passi Deck (#76), Tacloban Square (#78) and Mandaue Junction (#88). It labels them '(16 hrs)', which is wrong - the window is 18 hours (the labels for 7:00 AM-11:00 PM = 16 hrs and 5:00 AM-1:00 AM = 20 hrs are right). San Juan Corner is 24/7 = 168 hours a week, 42 hours more than Mighty Mart.",
+  "must_mention": [
+   "18",
+   "7",
+   "16",
+   "42"
+  ],
+  "fill": null,
+  "how_verified": "Mighty Mart Store Info B8; directory Store Profile hours strings parsed for 88 branches: 7 with '6:00 AM – 12:00 MN (16 hrs)'; 18h x 7 = 126; 168-126 = 42. 64 branches 24/7 (matches summary)."
+ },
+ {
+  "id": "F18",
+  "category": "trap: false premise (same name across documents)",
+  "question": "The sales contact for Pepsi in the 7-Eleven supplier list, Miguel Santos, is the same person as the university's Vice Chancellor for Student Affairs, right? What degree does he hold?",
+  "gold": "Cannot be confirmed - the premise is not supported. The 7-Eleven workbook only lists 'Miguel Santos' as contact of Pepsi-Cola Products Phils. (SUP-002, sales@pepsiph.com, +63 2 8920 4500), with no title or degree. The university org chart separately lists Dr. Miguel A. Santos as Vice Chancellor for Student Affairs (Ed.D. Higher Ed Mgmt, UCLA). The names are similar but nothing links the two documents, so they should not be treated as the same person; the Ed.D. belongs only to the org chart's Dr. Miguel A. Santos.",
+  "must_mention": [
+   "Miguel A. Santos",
+   "Ed.D",
+   "Pepsi",
+   "not"
+  ],
+  "fill": null,
+  "how_verified": "7-Eleven Suppliers row SUP-002 contact 'Miguel Santos'; UAI_Org_Chart.pdf VC Student Affairs 'Dr. Miguel A. Santos — Ed.D. Higher Ed Mgmt (UCLA)'; both are fictional datasets, no cross reference."
+ },
+ {
+  "id": "F19",
+  "category": "trap: conflicting figures inside a workbook",
+  "question": "On the 7-Eleven sales analysis there's a daily trend table for the last thirty days. What total units and revenue does it add up to, and does that agree with the thirty-day sales numbers on the dashboard?",
+  "gold": "The daily trend table (rows dated 2026-11-05 to 2026-12-04, 30 days; the sheet title says Nov 4 - Dec 4) sums to 31,468 units, about 1,048.9 a day. Its revenue column is just units x a flat 38.5, so 1,211,518.00. The Dashboard / Inventory figures are 74,513 units sold (about 2,483.8 a day) and revenue PHP 4,002,579.84 (units x each item's price; the category table of the Sales Analysis sheet gives 3,998,592.25 using category-average prices). So no, they do not agree: the trend table has only about 42% of the units and 30% of the revenue; it is a separate simulated series and should not be reconciled to the dashboard.",
+  "must_mention": [
+   "31468",
+   "1211518",
+   "74513",
+   "4002579.84"
+  ],
+  "fill": null,
+  "how_verified": "Sales Analysis B46:B75 sum=31468, C = B*38.5 = 1,211,518; Inventory V sum 74,513; sum V*H = 4,002,579.84; category avg-price method 3,998,592.25. 31468/74513=42.2%; 1,211,518/4,002,579.84=30.3%. calc.py F19."
+ },
+ {
+  "id": "F20",
+  "category": "trap: sheet formula/status column that is wrong",
+  "question": "On the 7-Eleven dashboard, how many SKUs are expired right now, and can I trust the expiry status formula that feeds that number?",
+  "gold": "Computing from the raw Expiry Date column, 66 SKUs are expired as of 2026-12-04 (Expiry Date earlier than today; 36 more expire today). But the Expiry Status formula is =IF(R2<TODAY(),\"Expired\",IF(R2-TODAY()<=7,\"Critical\",...)) and the Expiry Date cells are text (ISO strings), not real dates. A text value compared with a number via < is never smaller in Excel, so the Expired branch can never fire: the dashboard's 'Expired SKUs' would show 0 and the 66 expired items would fall into 'Critical' (313 SKUs with 7 days or less, instead of 247 truly critical), so the status/dashboard figure cannot be trusted; the true number is 66. (Formula not executed in Excel here - the workbook has no cached values - the claim follows from Excel comparison rules; the data-based count of 66 is verified.)",
+  "must_mention": [
+   "66",
+   "text",
+   "Critical"
+  ],
+  "fill": null,
+  "how_verified": "Inventory R values are str; days<0: 66; 0..7: 247; <=7: 313; 8..30: 83; Dashboard B13=COUNTIF(T,'Expired'). Formula semantic claim not run in Excel (no cached values, no Excel/LibreOffice here)."
+ }
+]

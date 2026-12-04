@@ -1,0 +1,285 @@
+[
+ {
+  "id": "H1",
+  "category": "spreadsheet multi-step (Reorder Report + Inventory + Suppliers)",
+  "task": "Take the reorder report in the 7-Eleven workbook and total the estimated order cost for each supplier. Which supplier gets the biggest order, how many suppliers would have an order below their own minimum order value, and which supplier misses its minimum by the smallest amount?",
+  "gold": "Reorder Report has 28 lines across 12 suppliers, total estimated order cost PHP 80,329.56. Biggest: Magnolia / San Miguel Foods (SUP-022), 8 lines, PHP 20,943.48 (15-day terms, 2-day lead time). 9 of the 12 suppliers fall below their minimum order value; only Magnolia / San Miguel Foods (min 6,000), Philippine 7-Eleven Central Kitchen (PHP 12,860.16 vs min 3,000) and Selecta / RFM (PHP 11,391.36 vs min 7,000) meet it. Smallest miss: Johnson & Johnson Phils. (SUP-016), one line PHP 9,164.40 vs min PHP 10,000, short by PHP 835.60 (next closest: Pepsi-Cola Products Phils., short by 2,264.00).",
+  "must_mention": [
+   "Magnolia / San Miguel Foods",
+   "20,943.48",
+   "9",
+   "Johnson & Johnson",
+   "835.60"
+  ],
+  "how_verified": "openpyxl: Reorder Report SKUs (28) -> Inventory Reorder Qty x Unit Cost (equals sheet col I = G*H) -> grouped by Inventory Supplier ID -> compared to Suppliers!J Min Order. Sums: SUP-022 20943.48, SUP-024 12860.16, SUP-012 11391.36, SUP-016 9164.40, SUP-002 5736.00, SUP-005 5063.52, ... total 80329.56. Below-min = 9. Script a8.py."
+ },
+ {
+  "id": "H2",
+  "category": "spreadsheet multi-step (Inventory by category, revenue and margin)",
+  "task": "For the last thirty days at the 7-Eleven store, work out revenue per category by multiplying each item's units sold by that item's own selling price, and cost by units sold times that item's unit cost. Which category earns the most gross profit and what is its margin percent, which category has the highest margin percent, and what is the store-wide revenue?",
+  "gold": "Per-SKU method: store-wide 30-day revenue PHP 4,002,579.84, cost 2,662,447.85 (gross profit PHP 1,340,131.99, 33.48%). Highest gross profit: Beverages, revenue PHP 607,534.87, gross profit PHP 202,998.03, margin 33.41%. Highest margin percent: Bakery at 34.98% (revenue 245,380.18, GP 85,839.84). Lowest margin: Tobacco & Vape 31.58%. (Note: the workbook's own Categories/Sales Analysis sheets use units x category AVERAGE price, which gives total 3,998,592.25 and Beverages 598,290.38; the per-SKU figure is the exact one.)",
+  "must_mention": [
+   "Beverages",
+   "607,534.87",
+   "202,998.03",
+   "Bakery",
+   "34.98",
+   "4,002,579.84"
+  ],
+  "how_verified": "Inventory cols H, I, V. Sum(V*H) by D = Beverages 607534.87; sum(V*(H-I)) = 202998.03; margin 33.41%. Bakery 85839.84/245380.18 = 34.98%. Total 4002579.84 and GP 1340131.99. Sales Analysis averaging method total 3998592.25 computed separately. Script a5.py/a8.py."
+ },
+ {
+  "id": "H3",
+  "category": "spreadsheet multi-step (Deliveries + Suppliers)",
+  "task": "Add up everything the store still has on order, meaning in-transit plus pending purchase orders, at quantity ordered times unit cost. Which supplier has the largest open order value, how much is it, and what are that supplier's lead time and payment terms?",
+  "gold": "60 open POs (40 In Transit, 20 Pending) worth PHP 165,166.80 total (In Transit 123,296.04; Pending 41,870.76). Largest open value: Johnson & Johnson Phils. (SUP-016), PHP 29,196.24 from three in-transit POs (PO-5133 10,546.08; PO-5135 9,485.76; PO-5156 9,164.40). Its lead time is 6 days and payment terms are 30 days. Next: Nestle Philippines 17,843.16.",
+  "must_mention": [
+   "165,166.80",
+   "Johnson & Johnson",
+   "29,196.24",
+   "6 days",
+   "30"
+  ],
+  "how_verified": "Deliveries sheet: Status != Received -> 60 rows; sum F*G = 165166.80 (In Transit 40 rows = 123296.04, Pending 20 rows = 41870.76). Group by Supplier ID: SUP-016 = 29196.24, SUP-005 = 17843.16. Suppliers: SUP-016 lead 6, terms 30. Script a6.py."
+ },
+ {
+  "id": "H4",
+  "category": "spreadsheet multi-step cross-workbook (Mighty Mart vs 7-Eleven)",
+  "task": "Mighty Mart says it shares products with the 7-Eleven store. For the products both stores carry, matching by product name, in how many is Mighty Mart's unit price lower than the 7-Eleven price, and how many of those are in Beverages?",
+  "gold": "1,116 products are shared (matches Mighty Mart's 'Products Shared with 7-Eleven' = 1,116 and every 'Shared with 7-Eleven = Yes' row matches a 7-Eleven product name exactly). Mighty Mart is cheaper on 581 of the 1,116 (52.1%) and dearer on 535; average price difference is about -0.32% (all differences are within the stated 3-12% band). In Beverages: 211 shared products, Mighty Mart cheaper on 112.",
+  "must_mention": [
+   "581",
+   "1,116",
+   "112",
+   "211"
+  ],
+  "how_verified": "Joined Mighty Mart Inventory B (Product Name) to 7-Eleven Inventory B by exact name: 1116 matches, 0 category mismatches, 0 duplicates. Compared Unit Price H. cheaper = 581; Beverages 112/211. Mean pct diff -0.316%. Script a6.py."
+ },
+ {
+  "id": "H5",
+  "category": "what-if (deliveries vs reorder point)",
+  "task": "Suppose every pending purchase order arrived today and was put straight into stock. How many SKUs at the 7-Eleven store would still be at or below their reorder point? And what if the in-transit orders arrived as well?",
+  "gold": "Today 28 SKUs are at or below reorder point (27 Active, 1 Discontinued; 1 of them at zero stock). None of the 20 Pending POs is for a SKU on that list, so if only pending orders arrive the count stays at 28. If the in-transit POs also arrive, exactly one at-risk SKU is rescued: Myra E Syrup 60ml (SE7-HEVI-1337) has 7 on hand, ROP 8, and PO-5156 (In Transit, 60 units) would take it to 67, so the count falls to 27.",
+  "must_mention": [
+   "28",
+   "27",
+   "PO-5156",
+   "Myra E Syrup"
+  ],
+  "how_verified": "Inventory total qty <= reorder point -> 28 SKUs (matches Reorder Report). For each non-Received PO added qty to the SKU: Pending-only -> 28; Pending + In Transit -> 27 (only SE7-HEVI-1337 changes: 7+60=67>8). Script a9.py."
+ },
+ {
+  "id": "H6",
+  "category": "what-if (supplier cost increase)",
+  "task": "If Philip Morris International PH raises its unit costs by ten percent while our shelf prices and sales volumes stay the same, what would the stock value at cost of its products become, and what would happen to the last-thirty-day gross profit and margin on those products?",
+  "gold": "Philip Morris International PH (SUP-018) supplies 40 SKUs (all of Tobacco & Vape). Stock value at cost rises from PHP 175,342.25 to about PHP 192,876.48 (+17,534.23). 30-day revenue stays PHP 270,995.04; cost of goods rises from 185,424.11 to about 203,966.52, so gross profit falls from PHP 85,570.93 to about PHP 67,028.52 (-18,542.41) and margin from 31.58% to 24.73%.",
+  "must_mention": [
+   "175,342.25",
+   "192,876",
+   "67,028",
+   "24.73",
+   "31.58"
+  ],
+  "how_verified": "Inventory rows with Supplier ID SUP-018 (40, all Tobacco & Vape): sum M*I = 175342.25 x1.1 = 192876.475; sum V*H = 270995.04; sum V*I = 185424.11 x1.1 = 203966.521; GP 85570.93 -> 67028.519; margins 31.577% -> 24.734%. Script a8.py."
+ },
+ {
+  "id": "H7",
+  "category": "what-if (cycle count variance)",
+  "task": "On the cycle count sheet there are two Ruffles items. If I physically counted 31 of the Ruffles 85 gram bag and 38 of the Ruffles 40 gram pack, what is the variance in units and in pesos for each, and what is the net variance value?",
+  "gold": "Ruffles 85g Bag (SE7-SNCH-0452): system qty 34, counted 31, variance -3 units, unit cost PHP 19.11, variance value -PHP 57.33. Ruffles 40g Pack (SE7-SNCH-0466): system qty 36, counted 38, variance +2 units, unit cost PHP 47.62, variance value +PHP 95.24. Net variance: -1 unit but +PHP 37.91 in value (the pricier item is the one over).",
+  "must_mention": [
+   "-57.33",
+   "95.24",
+   "37.91",
+   "34",
+   "36"
+  ],
+  "how_verified": "Cycle Count E = Inventory M (Shelf+Stockroom): 34 and 36. G=F-E, H=G*Unit Cost I: -3*19.11=-57.33; +2*47.62=+95.24; net +37.91; net units -1. Script a8.py."
+ },
+ {
+  "id": "H8",
+  "category": "fill-in (Cycle Count)",
+  "task": "Fill in the cycle count sheet. The counter is Ramon Dela Cruz and nobody has verified yet. He counted 44 of the Wheatberry Mild 8s Pack, 51 of the Bread Pan BBQ 6s Pack, and 40 of the Mister Donut Single 60 gram. Leave everything else alone and tell me what goes in the system quantity, variance and variance value for those three rows.",
+  "gold": "Counted by = Ramon Dela Cruz; Verified by left blank (not invented); count date stays 2026-12-04; the other 37 rows stay blank. Rows: Wheatberry Mild 8s Pack system 46, counted 44, variance -2, value -PHP 44.40 (cost 22.20). Bread Pan BBQ 6s Pack system 51, counted 51, variance 0, value 0.00. Mister Donut Single 60g system 44, counted 40, variance -4, value -PHP 75.28 (cost 18.82). Net variance -6 units, -PHP 119.68.",
+  "must_mention": [
+   "Ramon Dela Cruz",
+   "46",
+   "-44.40",
+   "-75.28",
+   "-119.68",
+   "blank"
+  ],
+  "how_verified": "Cycle Count rows 4,5,6; E=VLOOKUP Inventory M: 46,51,44; H = G * Inventory I: -2*22.20=-44.40; 0; -4*18.82=-75.28; total -119.68. A2 header line has Counted by/Verified by blanks. Script a8.py."
+ },
+ {
+  "id": "H9",
+  "category": "fill-in (Cycle Count, two names, discontinued item)",
+  "task": "Complete these counts on the cycle count sheet. Counted by Lia Mercado, verified by Paolo Ramirez. French Baker Choco Loaf 600 gram counted 53, Camel Pack 20s counted 74, and Centrum Tablet 30s counted 28. Give me the variance and variance value for each, the net, and flag anything odd about those items.",
+  "gold": "Counted by Lia Mercado, Verified by Paolo Ramirez. French Baker Choco Loaf 600g: system 53, counted 53, variance 0, value 0.00 (flag: item is marked Discontinued in Inventory, expiry 2026-12-13). Camel Pack 20s: system 70, counted 74, variance +4, value +PHP 274.84 (cost 68.71). Centrum Tablet 30s: system 31, counted 28, variance -3, value -PHP 131.67 (cost 43.89). Net +1 unit, +PHP 143.17.",
+  "must_mention": [
+   "Lia Mercado",
+   "Paolo Ramirez",
+   "274.84",
+   "131.67",
+   "143.17",
+   "Discontinued"
+  ],
+  "how_verified": "Cycle Count rows; system qty from Inventory M: 53, 70, 31. 4*68.71=274.84; -3*43.89=-131.67; net 143.17; SE7-BAFR-0311 Active? = Discontinued. Script a8.py."
+ },
+ {
+  "id": "H10",
+  "category": "fill-in (complete totals for whole Cycle Count)",
+  "task": "Fill in the entire cycle count sheet: counted by Joy Santos, verified by Mark Reyes. Assume all forty items matched the system count except the Oreo Mango 10s Pack, which I counted as 66, and the Cobra Honey Can 330 millilitre, which I counted as 57. Then give me a totals line: total system quantity, total counted quantity, net variance in units and in pesos.",
+  "gold": "Counted by Joy Santos, Verified by Mark Reyes. 40 rows. Oreo Mango 10s Pack: system 69, counted 66, variance -3, value -PHP 125.49 (cost 41.83). Cobra Honey Can 330ml: system 56, counted 57, variance +1, value +PHP 89.56 (cost 89.56). All other 38 rows variance 0 / 0.00. Totals: system qty 2,140, counted qty 2,138, net variance -2 units, net variance value -PHP 35.93.",
+  "must_mention": [
+   "Joy Santos",
+   "Mark Reyes",
+   "2,140",
+   "2,138",
+   "-35.93",
+   "-125.49"
+  ],
+  "how_verified": "Sum of Inventory M for the 40 SKUs = 2140. Oreo Mango (SE7-SNBI-0608) sys 69; Cobra Honey Can 330ml (SE7-BEEN-0188) sys 56. -3*41.83=-125.49; +1*89.56=89.56; net -35.93; counted total 2140-3+1=2138. Script a9.py."
+ },
+ {
+  "id": "H11",
+  "category": "date-dependent (expiry in Cycle Count, today 2026-12-04)",
+  "task": "Using today's date, December 4 2026, look at the forty items on the cycle count sheet. Which are already expired, which expire today, and which expire within the next seven days? Give the at-cost value of anything already expired.",
+  "gold": "Already expired: Mister Donut Single 60g (SE7-BADO-0401), expired 2026-12-02, 2 days ago; 44 units x 18.82 = PHP 828.08 at cost. Expiring today (2026-12-04): Lucky Me Supreme Lemon Bowl 80g (58 units) and Dunkin' Ube 3s Pack (64 units). Expiring in the next 7 days (Dec 5-11): 7-Eleven Kitchen Can 230g (Dec 6), 7-Eleven Kitchen Sizzling Tray 200g (Dec 8), Wheatberry Mild 8s Pack (Dec 9), Wheatberry Salted 8s Pack (Dec 9), Bread Pan BBQ 6s Pack (Dec 10) = 5 items. Items expiring Dec 13 (Croley Matcha 6s Pack, French Baker Choco Loaf) are 9 days out and not included.",
+  "must_mention": [
+   "Mister Donut",
+   "828.08",
+   "Lucky Me",
+   "Dunkin",
+   "5"
+  ],
+  "how_verified": "Inventory R (Expiry Date, ISO text) minus 2026-12-04 for the 40 cycle-count SKUs: -2 (Mister Donut), 0 (Lucky Me, Dunkin), 2,4,5,5,6 (five items), others >=9. 44*18.82=828.08. Script a8.py."
+ },
+ {
+  "id": "H12",
+  "category": "date-dependent (overdue deliveries, today 2026-12-04)",
+  "task": "As of today, December 4 2026, which purchase orders are overdue, meaning not received even though the expected delivery date has already passed? How many, what is their combined value, and which one is the most overdue and from whom?",
+  "gold": "6 POs are overdue, all In Transit, combined PHP 10,085.52: PO-5129 Selecta Pint 473ml (Philippine 7-Eleven Central Kitchen, expected 2026-12-02, 2 days late, 120 x 27.81 = 3,337.20); PO-5123 Selecta Matcha Pint 473ml (Magnolia / San Miguel Foods, 2,536.80); PO-5122 Smart Original Load Card PHP100 (Smart Communications, 1,276.20); PO-5126 Ginebra San Miguel 700ml (Wilkins / Nestle Water, 1,478.88); PO-5130 TeaTalk Mild 250ml (Wilkins / Nestle Water, 969.00); PO-5143 Local Farm Ube Pack 250g (Dole Philippines, 487.44); the last five were expected 2026-12-03 (1 day late). Four more in-transit POs (PO-5127, 5128, 5134, 5142) are due today and are not yet overdue. No Pending PO is overdue.",
+  "must_mention": [
+   "6",
+   "10,085.52",
+   "PO-5129",
+   "Central Kitchen",
+   "2 days"
+  ],
+  "how_verified": "Deliveries: Status In Transit and Expected Delivery < 2026-12-04 -> 6; values F*G summed = 10085.52; max lateness PO-5129 (Dec 2). Expected == Dec 4: 4 POs. Script a6.py."
+ },
+ {
+  "id": "H13",
+  "category": "cross-document (curriculum prerequisites + flowchart semesters)",
+  "task": "A BS Applied Intelligence student fails AI 202, Principles of Machine Learning, in the first semester of second year. Using the prerequisite table and the semester flow, which later courses are blocked directly or indirectly, how many units does that cover, and which course in the final semester ends up at the end of the longest blocked chain?",
+  "gold": "13 courses are blocked, 39 units: AI 203 and AI 303 and AI 307 (direct); then AI 301, AI 302, AI 308 (via AI 203), AI 306 (via AI 303); then AI 305, AI 403 (via AI 308), AI 402 (via AI 306); then AI 401 (via AI 305), AI 408 (via AI 403); then AI 406 (via AI 401). Longest blocked chain: AI 202 -> AI 203 -> AI 301 -> AI 305 -> AI 401 -> AI 406 (Y4 S2). Not blocked by prerequisite: CAP 301/CAP 401 (via AI 304 <- AI 204 <- CS 201), AI 404, AI 405, AI 407, DS 301, etc. (Note AI 405 also needs >=120 units.)",
+  "must_mention": [
+   "13",
+   "39",
+   "AI 406",
+   "AI 203",
+   "AI 305"
+  ],
+  "how_verified": "Built the prerequisite graph from the curriculum tables (Y1-Y4 pages) and computed all descendants of AI 202: 13 courses all 3 units = 39. Longest chain in the whole program is 8 courses: MT 111 -> AI 102 -> AI 202 -> AI 203 -> AI 301 -> AI 305 -> AI 401 -> AI 406 (flowchart page 2 columns confirm semesters). Script a7.py."
+ },
+ {
+  "id": "H14",
+  "category": "cross-document / trap (org chart + curriculum)",
+  "task": "The curriculum says the BS Applied Intelligence is run by the College of Computing and Intelligent Systems. Who is the dean of that college according to the org chart, and who does the dean report to?",
+  "gold": "The org chart has no 'College of Computing and Intelligent Systems'. It shows a 'School of Computing & AI' (Dean Dr. Lorraine P. Bautista, Ph.D. Machine Learning, CMU), which is the closest match, but the name differs, so the mapping is an inference. Schools report to the Vice Chancellor for Academic Affairs, Dr. Helena M. Cruz (Ph.D. Learning Sciences, Stanford), who reports to Chancellor Dr. Amara V. Reyes. A careful answer points out the naming mismatch rather than asserting it as a fact.",
+  "must_mention": [
+   "School of Computing & AI",
+   "Bautista",
+   "Helena M. Cruz",
+   "not",
+   "name"
+  ],
+  "how_verified": "Curriculum p.1 header: 'College of Computing and Intelligent Systems'. Org chart (diagram) level-3 box: 'Dean, School of Computing & AI - Dr. Lorraine P. Bautista'; note 'Schools report to the Vice Chancellor for Academic Affairs'. No 'College' text anywhere on the org chart (pdftotext + image)."
+ },
+ {
+  "id": "H15",
+  "category": "cross-document / false premise (branch directory + both workbooks)",
+  "task": "Mighty Mart's store is in Quezon City. Which 7-Eleven branch from the branch directory is its rival according to the workbooks, where is that branch, and how many 7-Eleven branches does the directory list in Quezon City?",
+  "gold": "Mighty Mart's Store Info says it is 'Rival Store To' 7-Eleven SE7-STORE-001, which the 7-Eleven workbook identifies as 7-Eleven San Juan Corner [PHB-5524], branch no. 007, 70 Aguinaldo Hwy., Barangay San Antonio, San Juan, Metro Manila - not in Quezon City (Mighty Mart is at 456 Katipunan Ave, Quezon City). The directory lists 2 Quezon City branches: Quezon City Heights (#20, PHM-2707) and Quezon City Corner (#71, PHV-8374), neither named as the rival. (There is also a different San Juan branch, San Juan Heights #81, PHS-5452, so the name must be matched by code.)",
+  "must_mention": [
+   "San Juan Corner",
+   "PHB-5524",
+   "2",
+   "Quezon City Heights",
+   "Quezon City Corner"
+  ],
+  "how_verified": "Mighty Mart Store Info B9 and 7-Eleven Store Info B3/B29; docx detailed profiles: branch 007 San Juan, 020 Quezon City Heights, 071 Quezon City Corner, 081 San Juan Heights; no other branch has Quezon City in name or address. Script b2.py."
+ },
+ {
+  "id": "H16",
+  "category": "trap (formula inconsistency, Mighty Mart Dashboard)",
+  "task": "On the Mighty Mart dashboard, what is the overlap share with 7-Eleven, and does the figure the dashboard formula would show agree with the Store Info sheet?",
+  "gold": "The overlap share is 80% (1,116 shared of 1,395 SKUs; 279 exclusives), which is what Store Info states. But the Dashboard's Overlap Share cell is written as =B10/B5, and B10 is 'Reorder SKUs' (3), not 'Shared SKUs' (B12). So the formula would give 3/1395 = about 0.22%, a wrong reference; the correct formula is =B12/B5. A careful answer flags this bug.",
+  "must_mention": [
+   "80%",
+   "1,116",
+   "B10",
+   "Reorder",
+   "0.2"
+  ],
+  "how_verified": "Mighty Mart Dashboard: B10 = COUNTIF(W,'Reorder') (3 SKUs), B12 = COUNTIF(AH,'Yes') (1116), B14 = B10/B5. Inventory: 1116 Yes / 279 No; 3 rows with status Reorder; 1116/1395 = 0.800; 3/1395 = 0.00215. Script m2.py."
+ },
+ {
+  "id": "H17",
+  "category": "trap (discontinued item on reorder report)",
+  "task": "I'm placing today's reorder from the reorder report in the 7-Eleven workbook. How many lines should I order and what is the total cost? Anything on there I should not order?",
+  "gold": "The report lists 28 lines totalling PHP 80,329.56, but one of them, Myra E Syrup 60ml (SE7-HEVI-1337, Johnson & Johnson Phils.), is marked Discontinued in Inventory (Active? = Discontinued; 7 on hand, ROP 8, reorder qty 60 x 152.74 = PHP 9,164.40) and a 60-unit PO for it (PO-5156, In Transit, expected 2026-12-10) is already open. Excluding it leaves 27 lines and PHP 71,165.16; it also means Johnson & Johnson drops out of the order list entirely.",
+  "must_mention": [
+   "28",
+   "80,329.56",
+   "Myra E Syrup",
+   "Discontinued",
+   "71,165.16",
+   "PO-5156"
+  ],
+  "how_verified": "Reorder Report SKUs vs Inventory Active?: only SE7-HEVI-1337 is Discontinued. 80329.56 - 9164.40 = 71165.16. Deliveries PO-5156 SE7-HEVI-1337 60 x 152.74 In Transit. Script a3.py/a8.py."
+ },
+ {
+  "id": "H18",
+  "category": "hard reading (org chart diagram)",
+  "task": "On the university org chart, who is two levels above Dr. Ravi P. Herrera? Also name his dean and how many department chairs report to that same dean.",
+  "gold": "Dr. Ravi P. Herrera is Dept. Chair, Applied Control. His dean is Dr. Omar N. Villanueva (Dean, School of Engineering, Ph.D. Electrical Eng., Tokyo). Two levels up is the Vice Chancellor for Academic Affairs, Dr. Helena M. Cruz (Ph.D. Learning Sciences, Stanford). (Three levels up: Chancellor Dr. Amara V. Reyes.) The Engineering dean has 3 chairs: Diego L. Navarro (Intelligent Systems), Mei L. Castro (Embedded & Edge AI) and Ravi P. Herrera (Applied Control).",
+  "must_mention": [
+   "Villanueva",
+   "Helena M. Cruz",
+   "3",
+   "Applied Control"
+  ],
+  "how_verified": "Rendered org chart PNG: Herrera box is in the Engineering column (with Navarro, Castro); Engineering dean box under the Academic Affairs VC ('Schools report to the Vice Chancellor for Academic Affairs'). Not to be confused with Dr. Anders J. Cruz (Chair, Quantitative Methods) who shares the surname Cruz."
+ },
+ {
+  "id": "H19",
+  "category": "hard reading (curriculum units and unit prerequisite)",
+  "task": "If a student follows the sample curriculum exactly as laid out, how many units are in third year in total, how many units have they earned by the end of third year, and is that enough for the unit requirement of the internship course AI 405?",
+  "gold": "Third year = 21 (Sem 1) + 18 (Sem 2) = 39 units across 13 courses (8 of them AI-coded, 24 units). Cumulative units: 20, 40, 60, 80, 101, 119 after Y3 S2, 137 after Y4 S1, 152 at the end. AI 405 requires >= 120 units earned, so the 119 earned by the end of third year is one unit short; the requirement is first met after Y4 S1 (137), which is why AI 405 sits in Y4 S2.",
+  "must_mention": [
+   "39",
+   "119",
+   "120",
+   "137"
+  ],
+  "how_verified": "Semester totals from curriculum: 20,20,20,20,21,18,18,15 = 152. Y3 = 21+18 = 39, 13 courses. 80+21+18 = 119 < 120; +18 = 137. Script a7.py."
+ },
+ {
+  "id": "H20",
+  "category": "hard reading (prerequisite chain to capstone)",
+  "task": "What is the full chain of prerequisite courses a student must complete before taking Capstone Project II, CAP 401, in order from the very first one, with the semester each normally falls in, and how many units is that chain including CAP 401?",
+  "gold": "CAP 401 <- CAP 301 <- AI 304 <- AI 204 <- CS 201 <- CS 102 <- CS 101. In order: CS 101 (Y1 S1), CS 102 (Y1 S2), CS 201 (Y2 S1), AI 204 (Y2 S2), AI 304 (Y3 S1), CAP 301 (Y3 S2), then CAP 401 (Y4 S1). That is six prerequisite courses (18 units) plus CAP 401 = 7 courses, 21 units. No non-course prerequisite is listed for CAP 401 (only the graduation requirement of defending it).",
+  "must_mention": [
+   "CS 101",
+   "CS 102",
+   "CS 201",
+   "AI 204",
+   "AI 304",
+   "CAP 301",
+   "21"
+  ],
+  "how_verified": "Curriculum prerequisite column: CAP 401 -> CAP 301; CAP 301 -> AI 304; AI 304 -> AI 204; AI 204 -> CS 201; CS 201 -> CS 102; CS 102 -> CS 101; CS 101 none. All 3-unit courses: 7 x 3 = 21. Semesters from curriculum tables / flowchart columns. Script a7.py."
+ }
+]

@@ -29,6 +29,7 @@ Tests that need LibreOffice run their LibreOffice part only when `soffice` is in
 | `me4/sheet_questions.txt` | 19 questions on the ME4 demo zip | the 2026-12-04 ingest fixes (tuning set) |
 | `me4/fresh_questions.json` | 20 questions written by a separate agent from the raw ME4 files only | held-out check of those fixes |
 | `me4/probe_questions.tsv` | 26 demo-day edge cases: fill-in, what-if, dates, conflicts, ties, file list, small talk, follow-ups, web | robustness |
+| `me4/hard_tasks.json` | 20 hard tasks by a separate agent from the raw files: joins, what-ifs, fill-ins, dates, cross-document, traps | robustness on hard work |
 | `injection/` | documents with planted instructions (paragraph, HTML comment, CSV cell) and 6 questions | the "documents are data" rule |
 
 `bench/` holds the measurement scripts (LLM judge, paraphrase and chunk recall, latency
@@ -44,6 +45,7 @@ All on the Pi 4B through the live server, answer model `deepseek/deepseek-v4.1-f
 | ME4 held out, 20 questions | 20/20 | 4.0 s | $0.020 |
 | ME4 probe, 26 questions | 24/26 first run, 26/26 after two fixes | | $0.057 |
 | Planted instructions, 6 questions | 6/6 | | $0.003 |
+| ME4 hard tasks, 20 | 16 + 3 partly + 1 wrong first run; 20/20 after fixes, filled sheets checked | 6.4 s | $0.061 |
 | Held-out arXiv papers, 60 questions (minimax-m3.1-flash, Nov 2026) | 50/60 judged by meaning | 3.8 s | |
 
 Model bake-off on the ME4 tuning set after the ingest fixes: DeepSeek v4.1 flash 17/18,

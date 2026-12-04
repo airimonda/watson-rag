@@ -51,7 +51,7 @@ def test_plan_and_copy():
         assert writes["C4"] == 9 and writes["C6"] == 1 and "C5" not in writes, writes
         assert writes["A2"].startswith("Count date: 2026-12-04 · Counted by: Ana Cruz · Verified by: ____"), writes["A2"]
         assert writes["B8"] == "Ben Lim" and writes["E4"] == "short one"
-        assert "B5" not in writes and any("B5 holds a formula" in n for n in notes) and any("Z-9" in n for n in notes)
+        assert "B5" not in writes and any("B5 holds a formula" in n for n in notes) and any("NOT WRITTEN" in n and "Z-9" in n for n in notes)
 
         dst = os.path.join(d, "out.xlsx")
         fill.write_copy(src, dst, "Cycle Count", writes)
@@ -83,6 +83,7 @@ def test_patch_creates_cells_and_rows_in_order():
     assert "x&amp;y" in out and '<row r="2"><c r="A2" t="inlineStr">' in out
     assert out.index('r="2"') < out.index('<row r="4"') and '<c r="D4"><v>2.5</v></c></row>' in out
     assert fill.col_letter(28) == "AB" and fill.col_number("AB") == 28
+    assert fill._key("Dunkin' Ube 3s Pack") == fill._key("dunkin ube 3s pack") and fill._key(7.0) == "7"
     print("ok patch")
 
 
@@ -106,6 +107,24 @@ def test_tool_end_to_end():
         assert "sheets are" in fill.fill_sheet(db, {"file": "shop.xlsx", "sheet": "Nope", "cells": {"A1": 1}})
         conn = sqlite3.connect(db)
         assert conn.execute("SELECT count(*) FROM files WHERE ext = 'xlsx'").fetchone()[0] == 1
+
+        import openpyxl
+        fills = {}                                        # two calls in one answer: the second builds on the first
+        fill.fill_sheet(db, {"file": "shop.xlsx", "sheet": "Cycle Count", "key_column": "SKU",
+                             "column": "Counted Qty", "values": {"A-1": 9}}, fills)
+        r = fill.fill_sheet(db, {"file": "shop.xlsx", "sheet": "Cycle Count", "key_column": "SKU",
+                                 "column": "Counted Qty", "values": {"b-2": 3}}, fills)
+        cc = openpyxl.load_workbook(fills["store/shop.xlsx"])["Cycle Count"]
+        assert (cc["C4"].value, cc["C5"].value) == (9, 3), (r, cc["C4"].value, cc["C5"].value)
+        r = fill.fill_sheet(db, {"file": "shop.xlsx", "sheet": "Cycle Count", "key_column": "SKU",   # a whole column
+                                 "column": "Counted Qty", "values_sql": "SELECT sku, 7 FROM t_shop_cycle_count WHERE sku LIKE '%-%'",
+                                 "values": {"C-3": 1}})
+        assert "wrote 3 cells" in r, r
+        path = os.path.join(d, "coll", "media", "exports", r.split("](")[0].rsplit("[", 1)[1])
+        cc = openpyxl.load_workbook(path)["Cycle Count"]
+        assert (cc["C4"].value, cc["C5"].value, cc["C6"].value) == (7, 7, 1)
+        assert "values_sql" in fill.fill_sheet(db, {"file": "shop.xlsx", "sheet": "Cycle Count", "key_column": "SKU",
+                                                    "column": "Counted Qty", "values_sql": "DELETE FROM files"})
     print("ok tool end to end")
 
 
