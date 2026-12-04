@@ -1,56 +1,82 @@
 # watson-rag
 
-Watson Document QA.
+**Watson** is a voice assistant that answers spoken questions about a zip of documents it has never
+seen. It runs on a Raspberry Pi 4B (4 GB). It reads pdf (including scans), docx, pptx, xlsx, csv,
+md, txt, html, json, images, old and OpenDocument Office formats, and nested zips. It answers out
+loud and shows the full answer with sources on a screen. It uses the web only when the documents
+are not enough, and it can write a filled-in copy of a spreadsheet.
 
-A voice assistant for a Raspberry Pi 4B (4 GB) that answers questions about an unseen zip of
-documents (pdf, scanned pdf, docx, pptx, xlsx, csv, md, txt, html, json, images), and uses the
-web when the documents are not enough. Everything runs on the Pi except the language model
-(OpenRouter). The full answer is shown on a screen; short answers are spoken in full, long ones
-as a one-sentence gist.
+Everything runs on the Pi except two cloud model calls through OpenRouter: the model that writes
+the answer and the vision model that describes pictures.
 
 Built for an AI 231 machine exercise. It started inside the ME3 full-duplex voice agent
-(`airimonda/me3-full-duplex`) and was moved here because it does not use that code.
+(`airimonda/me3-full-duplex`) and moved here because it does not use that code.
 
-## How it works
+## Architecture
 
-1. **Ingest** (`docqa/ingest.py`): unzip, parse (MarkItDown for docx/pptx/html, PyMuPDF for pdf,
-   python-calamine for xlsx, csv/md/txt/json directly), chunk to ~1,600 characters with
-   `file › document title › heading` in front of every chunk, load spreadsheets as real SQL
-   tables with a searchable card listing column values, index chunks in SQLite FTS5 and embed
-   them with Model2Vec `potion-base-8M`. Images, figures and scanned pages are captioned by a
-   cloud vision model. Pages with a lot of mathematics are rendered too and transcribed as
-   LaTeX (see Equations below). Everything goes into one file: `data/<collection>/docs.sqlite`.
-2. **Search** (`docqa/store.py`): keyword (BM25, top 50) and meaning (vectors, top 20) merged
-   by reciprocal rank fusion, at most 3 chunks per file, top 8.
-3. **Answer** (`docqa/harness.py`, `docqa/llm.py`): our own agent loop. Pre-search with the
-   question, then stream `minimax/minimax-m3.1-flash` (reasoning effort medium; fallback
-   `anthropic/claude-haiku-5.5`) with three tools: `search_docs`, read-only `sql` and `web`.
-   At most 4 model calls or 30 s. The reply has a SAY part (spoken) and a SHOW part (screen).
-4. **Server and screen** (`docqa/server.py`, `docqa/ui/display.html`, `docqa/speak.py`): a FastAPI
-   server with one web page, the demo screen (see "Using the screen"). It shows every turn, typed
-   or spoken, with sources; you can upload a zip and type a question from it. Piper speaks on the
-   Pi speaker. Every turn is logged to `data/pilot_log.jsonl`.
+```mermaid
+flowchart LR
+    Q["Question<br/>(voice or typed)"] --> H
+    subgraph Pi["Raspberry Pi"]
+        Z["zip upload"] --> I["Ingest<br/>parse · chunk · tables · embed"]
+        I --> DB[("docs.sqlite<br/>chunks · FTS · vectors · SQL tables")]
+        H["Agent loop"] -->|search_docs| DB
+        H -->|sql| DB
+        H -->|fill_sheet| X["filled .xlsx copy"]
+        H -->|SAY| TTS["Piper"] --> SPK["speaker"]
+        H -->|SHOW| SCR["screen"]
+    end
+    I <-->|pictures, diagrams, math| V["Vision model"]
+    H <-->|stream + tool calls| L["Answer model"]
+    H <-->|outside facts| W["Web search"]
+```
 
-The full explanation, measurements and decisions are in `docs/plan_docqa.html`
-(also published as a private claude.ai artifact).
+Two paths:
 
-## Equations
+1. **Loading a zip** (`docqa/ingest.py`). Every file is read into one SQLite file per collection:
+   - Text is split at headings into ~1,600-character chunks that carry `file › title › heading`.
+   - Chunks are indexed for keyword search (FTS5) and embedded with Model2Vec `potion-base-8M`.
+   - Spreadsheets, CSVs, tables inside documents and repeated `Key: value` records become real SQL
+     tables, each with a searchable "table card".
+   - Workbooks saved without formula results are recalculated with LibreOffice first.
+   - Scans, pictures, diagram pages and math pages are described by the vision model in a second
+     phase. Questions can be asked while that runs.
+2. **Answering** (`docqa/harness.py`). Watson's own agent loop:
+   - The question is searched first (keyword + vector, fused by rank).
+   - The cloud model gets the top 8 excerpts, the table list and today's date. Most answers need
+     one call. Otherwise one round of tools: `search_docs`, read-only `sql`, `web`, `fill_sheet`.
+   - Limits: at most 4 calls or 30 s.
+   - The reply streams in two parts. SAY is spoken by Piper sentence by sentence while the model
+     is still writing. SHOW is markdown with citations for the screen.
 
-- **PDF**: a page is math-heavy when at least 3% of its characters are set in a math font (CMMI,
-  CMSY, CMEX, Latin Modern Math, newtx, STIX, Cambria Math, Symbol, ...) or are math symbols and
-  Greek letters, and at least two lines are mostly math (`ingest.pdf_math_share`). Those pages
-  (at most 30 per file, and `--max-images` still applies) go to the vision model with a MATH
-  prompt: every displayed and important inline equation as LaTeX with its equation number, then
-  what each symbol means. The result is a searchable chunk of kind `math` labelled `file p.N`,
-  next to the page's normal text. The count and cost are in the progress events (`math_pages`,
-  `math_cost_usd`).
-- **docx / html**: equations are lifted out before MarkItDown reads the file and put back as
-  `$...$` / `$$...$$` (`docqa/mathconv.py`): Word OMML and html MathML (or KaTeX annotations) are
-  converted to LaTeX. md and txt pass through as written.
-- **Answers**: SHOW writes formulas as LaTeX; the page typesets them with KaTeX, vendored in
-  `docqa/ui/katex/` (no network). SAY never holds symbols: it speaks formulas in words, and
-  `docqa/spoken.py` turns anything that slipped through (LaTeX, Unicode symbols, `x^2`, `a = b`)
-  into words just before Piper reads it.
+Voice in: USB mic, Silero VAD, Whisper tiny.en. No wake word; barge-in with "Watson, ..." or "stop".
+
+| Part | Choice |
+|---|---|
+| Answer model | `deepseek/deepseek-v4.1-flash`, reasoning medium; fallback `anthropic/claude-haiku-5.5` |
+| Vision model | `google/gemini-3.5-flash-lite` |
+| Search | SQLite FTS5 BM25 + `potion-base-8M` vectors, reciprocal rank fusion, top 8, max 3 per file |
+| Speech | Silero VAD + whisper.cpp tiny.en in; Piper `en_US-joe-medium` out |
+| Server | FastAPI, one page, server-sent events |
+
+**Typical figures:**
+- First spoken sentence about 3-4 s after the question.
+- About $0.001 per answer.
+- About 10 minutes and $0.37 to load ~1 GB / 480 files.
+
+## Documentation
+
+| Page | Covers |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | the whole system: parts, data model, both paths, design decisions, limits |
+| [docs/ingest.md](docs/ingest.md) | every file type, chunks, tables, formulas and LibreOffice, records, vision prompts, equations |
+| [docs/answering.md](docs/answering.md) | the agent loop, search, tools (incl. fill_sheet), prompt rules, streaming, model client |
+| [docs/voice.md](docs/voice.md) | microphone path, wake word, barge-in, echo, Whisper prompt, timings |
+| [docs/screen.md](docs/screen.md) | the demo screen and how to use it |
+| [docs/operations.md](docs/operations.md) | install, systemd service, settings, HTTP API, logs, troubleshooting |
+| [docs/evaluation.md](docs/evaluation.md) | tests, question sets, results |
+
+The earlier design notes and measurements are in `docs/plan_docqa.html`.
 
 ## Quick start
 
@@ -60,103 +86,27 @@ python -m venv .venv && .venv/bin/pip install -r docqa/requirements.txt
 export OPENROUTER_API_KEY=...                          # or put it in ~/me3/.env
 .venv/bin/python -m docqa.ingest my_docs.zip --db data/mydocs/docs.sqlite
 .venv/bin/python -m docqa.ask --db data/mydocs/docs.sqlite "What was the budget for 2026?"
-.venv/bin/python -m docqa.server --data data --port 8301   # the screen on 127.0.0.1:8301
+.venv/bin/python -m docqa.server --data data --port 8301   # the screen on 127.0.0.1:8301 (--voice for the mic)
 ```
 
-On the Pi the server runs as a systemd user service (`deploy/pi/watson-pilot.service`) bound
-to 127.0.0.1; open it from a laptop through a tunnel:
+For old Office and OpenDocument files and for workbooks with uncalculated formulas, install
+LibreOffice (`libreoffice-calc-nogui libreoffice-writer-nogui libreoffice-impress-nogui` on
+Debian). On the Pi the server runs as a systemd user service; see
+[docs/operations.md](docs/operations.md).
+
+## Tests
 
 ```bash
-ssh -N -L 8301:localhost:8301 <user>@<pi-address>   # then open http://localhost:8301
+for t in store vectors ingest harness server voice spoken fill; do python tests/test_docqa_$t.py; done
 ```
 
-## Spoken questions
+Question sets and results are in [docs/evaluation.md](docs/evaluation.md).
 
-`python -m docqa.server --voice` (the systemd unit passes it) adds a microphone front end in the same
-process (`docqa/voice.py`): USB mic -> Silero VAD -> Whisper tiny.en (whisper.cpp) -> the normal answer
-path. The page has a **Listening** switch and shows what state it is in (listening, hearing,
-transcribing, ignored) and what it heard; a question asked by voice shows up as a normal turn.
-
-- Just ask: **"How heavy is the parcel?"**. No wake word by default: any clear sentence of 3 or more
-  words heard while Watson is idle is a question (shorter ones and Whisper's noise tags such as
-  "[Inaudible]" are ignored, shown as "ignored: ..."). A leading "Watson" is stripped. Set
-  `WATSON_WAKE_WORD=on` to require the wake word again (Whisper's spellings "What's on," / "What'sen"
-  are accepted; up to 8 s after Watson finishes speaking a follow-up needs no wake word).
-- **Barge-in**: while Watson answers or speaks, "Watson, <new question>" replaces the answer, and
-  "Watson, stop", or just stop / wait / cancel / never mind / that's enough, silences it.
-- Whisper gets a short prompt built from the selected collection (document titles and its frequent
-  capitalised terms) so names come out right; each prompt character costs ~1.3 ms on a Pi 4B.
-- No echo cancellation: speech heard while Watson speaks, or within 0.4 s after, is treated as his own
-  voice and ignored unless it starts with "Watson" or is a stop word.
-  PipeWire's WebRTC echo cancel is an option if the speaker is loud next to the mic (module
-  `libpipewire-module-echo-cancel` with `monitor.mode = true`); it costs ~10% of a core and cut
-  the mic level ten-fold in our test, so it is off.
-- Test without a person: `POST /api/voice/wav` plays a WAV through the same path in real time;
-  `python bench/voice_wav_test.py` runs the three clips in `tests/voice_wavs/` (question, follow-up,
-  stop) and prints speech end -> transcript / first SAY / first audio. Every voice turn also logs
-  Whisper ms, `audio_ctx`, the transcript and those timings in `pilot_log.jsonl`.
-- Pi numbers (Nov 2026, demo collection): speech end -> transcript 1.3-1.6 s (0.6 s of that is the VAD
-  hangover, Whisper 0.7-1.0 s); the rest is the answer path. The service idles at ~10% of one core.
-
-## Using the screen
-
-There is one page. Through the tunnel open `http://localhost:8301/` on the Mac and go full screen
-with Cmd+Ctrl+F (`/display` still opens the same page, for old bookmarks). It follows every turn,
-typed or spoken, from `/api/events`, and shows four screens: reading documents (while an ingest
-runs), listening (idle: voice state, three example questions built from the collection's own
-titles, counts), looking it up (the question, "Let me check.", live steps) and the answer (SAY in
-big type, SHOW with KaTeX, sources with snippet / picture / SQL, steps, timings).
-
-- **Upload documents:** drop a `.zip` anywhere on the window, or use the collection chip in the
-  header, then "Upload documents...". A line under the header shows the upload; then the Reading
-  screen takes over. One zip is read at a time. As soon as the text is searchable the new
-  collection is selected, so you can ask while pictures are still being described.
-- **Switch collection or microphone:** click the collection chip (header, left). The menu lists the
-  collections (click one to switch) and turns the microphone on or off. Esc closes it.
-- **Type a question** (when the microphone fails): press `/`, or the small "Type a question"
-  button in the footer, type, Enter. Esc closes the box.
-- **Stop:** press Esc while Watson works or speaks, or say "stop".
-
-The audience view stays clean: the only things always visible are the chip's small arrow and the
-footer button. The page needs no internet (Inter and JetBrains Mono are in `docqa/ui/fonts/`, KaTeX
-in `docqa/ui/katex/`), reconnects by itself after a server restart and scales between 1280x720 and
-1920x1080. To check every screen without the model, run `python bench/display_replay.py serve`
-(the real server with scripted answers and a fake ingest) and
-`node bench/display_shots.mjs --out DIR` (headless Chrome, one PNG per state, including the menu,
-drag hint, upload and typed question).
-
-## Settings
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `WATSON_LLM_MODEL` | `minimax/minimax-m3.1-flash` | answer model |
-| `WATSON_LLM_FALLBACK` | `anthropic/claude-haiku-5.5` | used after 3 failures |
-| `WATSON_REASONING_EFFORT` | `medium` | `off` sends reasoning-off |
-| `WATSON_VISION_MODEL` | `google/gemini-3.5-flash-lite` | image captions |
-| `WATSON_EMBED_MODEL` | `models/potion-base-8M` if present | embedding model |
-| `WATSON_SEARCH` | hybrid | `bm25` = keyword only |
-| `WATSON_PIPER_VOICE` | `~/docqa-bench/voices/en_US-joe-medium.onnx` | Piper voice (low male, chosen to sound unlike the user) |
-| `WATSON_WHISPER_MODEL` | `~/docqa-bench/models/ggml-tiny.en-q5_1.bin` | Whisper model (`--voice`) |
-| `WATSON_VAD_MODEL` | `~/docqa-dev/models/silero_vad.onnx` | Silero VAD model (`--voice`) |
-| `WATSON_WHISPER_THREADS` | `4` | Whisper threads |
-
-## Tests and evaluation
-
-```bash
-for t in store vectors ingest harness server voice spoken; do python tests/test_docqa_$t.py; done
-```
-
-- `eval/` — test sets: a 25-file fictional company with 60 questions (`make_corpus.py`), a
-  480-file per-type scale corpus (`scale/`), and a held-out set of 60 natural questions over
-  20 real arXiv papers (`heldout/`, never used for tuning), and 15 questions about equations on
-  those papers (`math/`).
-- `bench/` — measurement scripts: LLM judge, paraphrase and answer-chunk recall, latency
-  breakdown, Pi speech benchmarks.
-- `results/` — recorded measurements.
-
-Current results (Nov 2026): 50/60 correct on the held-out papers (judged by meaning), first
-spoken sentence after 3.8 s median, ~1 GB / 480 files ingested on the Pi in 10 minutes for
-$0.37 of captions.
+On the ME4 demo zip (Pi, DeepSeek):
+- 19/19 on the tuning set and 20/20 on a held-out set written independently.
+- 26/26 on demo-day edge cases: fill-in, what-if, dates, contradictions between documents, small
+  talk, follow-ups.
+- 6/6 on planted instructions.
 
 ## Class RAG benchmark (crb)
 
