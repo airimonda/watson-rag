@@ -1,0 +1,27 @@
+# Hermes Agent config for Watson's background jobs on the Pi (copy to ~/.hermes/config.yaml).
+# Watson runs: hermes chat --oneshot ... -t file,terminal,code_execution, inside bubblewrap, in ~/sandbox/taskNN.
+# The OpenRouter key comes from Watson's environment (~/me3/.env), never from this file.
+model:
+  default: "z-ai/glm-5.3-flash"
+  provider: "openrouter"
+
+terminal:
+  backend: "local"
+  cwd: "."
+  timeout: 180
+
+code_execution:
+  timeout: 300
+  max_tool_calls: 50
+
+onboarding:
+  seen:
+    busy_input_prompt: true
+    tool_progress_prompt: true
+
+# MCP servers the agent may use.  fetch: read a web page as markdown.
+mcp_servers:
+  webfetch:
+    command: /home/abnunez/hermes-agent/.venv/bin/mcp-server-fetch
+    args: []
+    enabled: true

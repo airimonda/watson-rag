@@ -4,6 +4,7 @@
 
 ```bash
 for t in store vectors ingest harness server voice spoken fill; do python tests/test_docqa_$t.py; done
+python tests/test_agent_tasks.py
 ```
 
 | Test file | Covers |
@@ -15,6 +16,7 @@ for t in store vectors ingest harness server voice spoken fill; do python tests/
 | `test_docqa_server.py` | the HTTP API, events, uploads, collection selection, stop |
 | `test_docqa_voice.py` | decisions with and without the wake word, echo, repeat loops, barge-in, the Whisper prompt |
 | `test_docqa_spoken.py` | formulas and symbols turned into words |
+| `test_agent_tasks.py` | agent jobs: page text for a job, submit and poll with a fake agent, the delegate tool (data in `content`, refused when the user did not ask for a job), waiting for a Pages URL to go live |
 
 Tests that need LibreOffice run their LibreOffice part only when `soffice` is installed.
 

@@ -44,7 +44,8 @@ Two paths:
 2. **Answering** (`docqa/harness.py`). Watson's own agent loop:
    - The question is searched first (keyword + vector, fused by rank).
    - The cloud model gets the top 8 excerpts, the table list and today's date. Most answers need
-     one call. Otherwise one round of tools: `search_docs`, read-only `sql`, `web`, `fill_sheet`.
+     one call. Otherwise one round of tools: `search_docs`, read-only `sql`, `web`, `fill_sheet`, and
+     `delegate_task` for jobs such as a website, which a background agent builds and publishes on GitHub Pages.
    - Limits: at most 4 calls or 30 s.
    - The reply streams in two parts. SAY is spoken by Piper sentence by sentence while the model
      is still writing. SHOW is markdown with citations for the screen.
@@ -71,6 +72,7 @@ Voice in: USB mic, Silero VAD, Whisper tiny.en. No wake word; barge-in with "Wat
 | [docs/architecture.md](docs/architecture.md) | the whole system: parts, data model, both paths, design decisions, limits |
 | [docs/ingest.md](docs/ingest.md) | every file type, chunks, tables, formulas and LibreOffice, records, vision prompts, equations |
 | [docs/answering.md](docs/answering.md) | the agent loop, search, tools (incl. fill_sheet), prompt rules, streaming, model client |
+| [docs/agent_jobs.md](docs/agent_jobs.md) | jobs handed to a background agent; websites published on GitHub Pages |
 | [docs/voice.md](docs/voice.md) | microphone path, wake word, barge-in, echo, Whisper prompt, timings |
 | [docs/screen.md](docs/screen.md) | the demo screen and how to use it |
 | [docs/operations.md](docs/operations.md) | install, systemd service, settings, HTTP API, logs, troubleshooting |
