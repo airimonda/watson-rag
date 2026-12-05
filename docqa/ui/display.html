@@ -685,11 +685,9 @@ function viewListen() {
            '<p class="sub">Drop a .zip anywhere on this screen to start.</p></div></main>';
     return main;
   }
-  const ex = (st.examples || []).map((q) => "<span>“Watson, " + esc(q) + "”</span>").join("");
   main = '<main class="listen"><div class="ring' + (voiceOff ? " off" : "") + '"><div>' + icon(voiceOff ? "micoff" : "mic", 44) + '</div></div>' +
     '<div class="prompt"><p class="big">Ask me about your documents</p><p class="sub">' +
-    (voiceOff ? "Voice is off. Press / to type a question." : "Start with “Watson”, then your question.") + "</p></div>" +
-    '<div class="examples">' + ex + "</div></main>";
+    (voiceOff ? "Voice is off. Press / to type a question." : "Start with “Watson”, then your question.") + "</p></div></main>";
   const tile = (n, text) => '<div class="tile"><b>' + fmtInt(n) + "</b><span>" + text + "</span></div>";
   const tiles = '<section class="tiles"><div>' +
     tile(st.files, "files read, " + fmtInt(st.skipped) + " skipped") + tile(st.passages, "passages indexed") +
