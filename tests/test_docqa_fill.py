@@ -116,6 +116,7 @@ def test_tool_end_to_end():
                                  "column": "Counted Qty", "values": {"b-2": 3}}, fills)
         cc = openpyxl.load_workbook(fills["store/shop.xlsx"])["Cycle Count"]
         assert (cc["C4"].value, cc["C5"].value) == (9, 3), (r, cc["C4"].value, cc["C5"].value)
+        assert "earlier fills" in r, r
         r = fill.fill_sheet(db, {"file": "shop.xlsx", "sheet": "Cycle Count", "key_column": "SKU",   # a whole column
                                  "column": "Counted Qty", "values_sql": "SELECT sku, 7 FROM t_shop_cycle_count WHERE sku LIKE '%-%'",
                                  "values": {"C-3": 1}})
