@@ -38,6 +38,7 @@ which the server forwards to the speaker and the screen.
 | `sql(query)` | One `SELECT` or `WITH` statement over the loaded tables and `files`. Read-only in three layers: the file is opened `mode=ro`, an SQLite authorizer refuses anything but reads, and the text must be a single SELECT/WITH. At most 50 rows come back; the model is told to aggregate in SQL. | 2 s |
 | `web(query)` | A separate model call with OpenRouter's web plugin (5 results). Returns a short summary with source URLs. Only for outside facts. | 15 s |
 | `fill_sheet(file, sheet, ...)` | Writes values into a copy of a loaded workbook and returns a download link (below). | 10 s |
+| `delegate_task(request, content, pages, query)` | With `WATSON_AGENT=1`: hands a job (a website, slides, a quiz, code) to the background agent; a webpage is published on GitHub Pages. See [agent_jobs.md](agent_jobs.md). | 5 s |
 
 Tool results are clipped to about 1,500 tokens. A tool error is given back to the model as text,
 never raised, so one bad SQL statement costs a round, not the answer.

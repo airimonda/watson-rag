@@ -69,6 +69,7 @@ upload the zip again.
 | `WATSON_EMBED_MODEL` | `models/potion-base-8M` if present | embedding model |
 | `WATSON_SEARCH` | hybrid | `bm25` = keyword only |
 | `WATSON_WAKE_WORD` | `off` | `on` requires "Watson, ..." |
+| `WATSON_AGENT`, `WATSON_PAGES_REPO`, `WATSON_PAGES_URL`, ... | off | agent jobs and GitHub Pages publishing: see [agent_jobs.md](agent_jobs.md) |
 | `WATSON_PIPER_VOICE` | `~/docqa-bench/voices/en_US-joe-medium.onnx` | Piper voice |
 | `WATSON_WHISPER_MODEL` | `~/docqa-bench/models/ggml-tiny.en-q5_1.bin` | Whisper model (`--voice`) |
 | `WATSON_VAD_MODEL` | `~/docqa-dev/models/silero_vad.onnx` | Silero VAD model (`--voice`) |
