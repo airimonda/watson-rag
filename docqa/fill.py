@@ -338,7 +338,8 @@ def fill_sheet(db, args, fills=None):
         return "error: give file and sheet"
     try:
         fid, fname, src = find_workbook(db, file)
-        if fills is not None and fills.get(fname) and os.path.exists(fills[fname]):
+        chained = bool(fills is not None and fills.get(fname) and os.path.exists(fills[fname]))
+        if chained:
             src = fills[fname]
         values = dict(sql_values(db, args["values_sql"])) if args.get("values_sql") else {}
         values.update(args.get("values") or {})          # values the user gave win over the query's
@@ -362,7 +363,9 @@ def fill_sheet(db, args, fills=None):
         return "error: %s" % e
     url = "/api/media/%s/exports/%s" % (os.path.basename(collection_dir), out_name)
     shown = ", ".join("%s=%s" % (k, v) for k, v in list(writes.items())[:12])
-    return ("wrote %d cells into sheet %s of a copy of %s (%s%s). The copy recalculates its formulas when opened. "
+    return ("wrote %d cells into sheet %s of a copy of %s (%s%s). The copy recalculates its formulas when opened.%s "
             "Download link for SHOW: [%s](%s)%s" % (
-                len(writes), sheet, fname, shown, ", ..." if len(writes) > 12 else "", out_name, url,
+                len(writes), sheet, fname, shown, ", ..." if len(writes) > 12 else "",
+                " This copy also holds the earlier fills of this answer: show only this latest link." if chained else "",
+                out_name, url,
                 ("\nNotes: " + "; ".join(notes)) if notes else ""))

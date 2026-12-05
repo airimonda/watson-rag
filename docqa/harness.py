@@ -136,6 +136,13 @@ and for items that are discontinued or inactive. Expired or expiring stock on ha
 reason to skip the order.
 - When asked to check rows or flag anything odd, also read those rows' status columns (active / discontinued, status, \
 notes), not only the numbers.
+- In SQL, ORDER BY ... ASC puts NULL first. When a blank means "none" or "no data" (no sales, so no days of cover; no \
+date), sort it last (ORDER BY col IS NULL, col) unless the question says otherwise. An item that sells nothing has \
+the most cover, not the least.
+- When walking down a list against a budget or limit, stop at the first line that does not fit unless the user asks \
+to skip it and continue; say which reading you used.
+- If a claim the user asks you to check is only partly supported, start with "Partly", not "Yes", then say what holds \
+and what does not.
 - Questions are often spoken and transcribed by speech recognition, so some are garbled or cut off. If you cannot tell what is being asked, do not search and do not suggest example questions: reply only with SAY: "Sorry, I didn't catch that." and SHOW: "Sorry, I didn't catch that."
 - Copy numbers exactly as written in the sources. Quote units. Do not round.
 - A sheet's own status, flag or summary columns are formulas and can be wrong. For counts by status (expired, overdue, out of stock, late), also check the raw column the status is based on (the dates or quantities) with sql; if the two disagree, give the count from the raw data and say that the sheet's own column shows a different number.
@@ -529,7 +536,10 @@ async def answer(db, question, history=None, on_event=None, llm=None, hits=None,
                 elif name == "sql":
                     result = await asyncio.wait_for(asyncio.to_thread(run_sql, db, args), limit)
                 elif name == "fill_sheet":
-                    result = await asyncio.wait_for(asyncio.to_thread(fill.fill_sheet, db, args, state.setdefault("fills", {})), limit)
+                    # one at a time: each call builds on the copy the previous one wrote
+                    async with state.setdefault("fill_lock", asyncio.Lock()):
+                        result = await asyncio.wait_for(
+                            asyncio.to_thread(fill.fill_sheet, db, args, state.setdefault("fills", {})), limit)
                 elif name == "web":
                     state["used_web"] = True
                     result, cost = await asyncio.wait_for(run_web(llm, args), limit)

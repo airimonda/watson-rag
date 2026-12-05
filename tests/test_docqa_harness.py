@@ -274,6 +274,34 @@ async def t_fill_sheet_in_last_round(tmp):
     assert done["rounds"] == 5 and done["say"], done
 
 
+async def t_fill_calls_run_one_at_a_time(tmp):
+    """fill_sheet calls of one round run one after another, so each builds on the copy the last one wrote."""
+    import threading
+    import time as _time
+    db = make_db(tmp)
+    seen, lock = {"now": 0, "most": 0}, threading.Lock()
+
+    def slow_fill(db, args, fills):
+        with lock:
+            seen["now"] += 1
+            seen["most"] = max(seen["most"], seen["now"])
+        _time.sleep(0.05)
+        with lock:
+            seen["now"] -= 1
+        return "wrote 1 cell"
+
+    real = harness.fill.fill_sheet
+    harness.fill.fill_sheet = slow_fill
+    try:
+        calls = [call("fill_sheet", file="x.xlsx", sheet="S", cells={"A%d" % i: i}) for i in range(1, 5)]
+        fake = FakeLLM([calls, ["SAY: Filled.\nSHOW:\nlink"]])
+        events, done = await run(db, "fill in the sheet", fake)
+    finally:
+        harness.fill.fill_sheet = real
+    assert seen["most"] == 1, seen
+    assert [st["tool"] for st in done["steps"]] == ["fill_sheet"] * 4 and done["say"] == "Filled.", done["steps"]
+
+
 async def t_tool_call_text_is_never_spoken(tmp):
     """A model that writes its tool call as text (DeepSeek's DSML) gets asked again; the markup never
     reaches SAY or SHOW, also when it arrives split across deltas.  A plain '<' in an answer passes."""
@@ -590,7 +618,7 @@ def without_tmp(fn):
 TESTS = [test_scoring_rules, test_parser_labeled_and_split_everywhere, test_parser_emits_sentence_as_soon_as_it_ends,
          test_parser_without_labels_and_variants, test_screen_pointer_only_for_long_show]
 TESTS += [with_tmp(f) for f in (t_basic, t_say_streams_before_show_finishes, t_tools_parallel_and_filler_once,
-                                t_round_cap, t_fill_sheet_in_last_round, t_tool_call_text_is_never_spoken, t_reasoning_effort, t_wall_clock_cap, t_tool_timeout_and_errors, t_result_truncated,
+                                t_round_cap, t_fill_sheet_in_last_round, t_fill_calls_run_one_at_a_time, t_tool_call_text_is_never_spoken, t_reasoning_effort, t_wall_clock_cap, t_tool_timeout_and_errors, t_result_truncated,
                                 t_cancel_mid_stream, t_cancel_during_tools, t_llm_error_gives_spoken_fallback,
                                 t_images, t_history_keeps_last_four)]
 TESTS += [without_tmp(f) for f in (t_llm_stream_parses_text_and_tool_calls,

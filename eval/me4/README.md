@@ -93,3 +93,8 @@ Result (Pi, deepseek-v4.1-flash, microphone off): 17 right, 2 partly, 1 wrong; m
   one round ran in parallel, each building on the same earlier copy, so the last one won.
 - F16 partly: facts right (four 220 sqm branches tied), but opened with "Yes" where the gold
   answer is "only partly".
+
+After the final-set fixes (PR "Final-set fixes", re-run on 2026-12-05, microphone off): F6 right
+(5 lines, 13,517.28, zero-sales item no longer first); F11 right (three fill_sheet calls chained into
+one copy; invoices, status and date all in the file; "late/early" relative to 2026-12-05); F16 right
+(opens with "Partly"). Cost $0.011 for the three.
